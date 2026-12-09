@@ -1,0 +1,440 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/sticker_models.dart';
+import 'sticker_renderer.dart';
+import 'webp_animator.dart';
+import 'whatsapp_service.dart';
+
+/// Gère tous les packs de l'app sur disque.
+///
+/// Arborescence lue par le ContentProvider Android (WhatsApp) :
+/// ```
+/// sticker_data/
+///   contents.json            ← liste des packs + métadonnées
+///   <identifier>/tray.png    ← icône 96x96
+///   <identifier>/s_xxx.webp  ← stickers 512x512
+///   <identifier>/audio/…     ← sons (propres à Stikio)
+/// ```
+class PackStore extends ChangeNotifier {
+  late final Directory root;
+  final List<StickerPack> packs = [];
+
+  /// Dernier pack utilisé (création rapide depuis l'accueil).
+  String? lastPackId;
+
+  /// WhatsApp choisi la dernière fois (quand WhatsApp et Business sont installés).
+  String? _preferredWhatsApp;
+
+  WhatsAppTarget? get preferredWhatsApp =>
+      _preferredWhatsApp == null ? null : WhatsAppTarget.fromPackage(_preferredWhatsApp!);
+
+  Future<void> setPreferredWhatsApp(WhatsAppTarget target) async {
+    if (_preferredWhatsApp == target.packageName) return;
+    _preferredWhatsApp = target.packageName;
+    await _persist();
+  }
+
+  int _idCounter = 0;
+
+  File get _contentsFile => File('${root.path}/contents.json');
+
+  Directory dirOf(StickerPack p) => Directory('${root.path}/${p.identifier}');
+
+  File fileOf(StickerPack p, StickerItem s) => File('${dirOf(p).path}/${s.file}');
+
+  File trayFileOf(StickerPack p) => File('${dirOf(p).path}/${p.trayImageFile}');
+
+  File? audioOf(StickerPack p, StickerItem s) {
+    final a = s.audio;
+    if (a == null) return null;
+    final f = File('${dirOf(p).path}/$a');
+    return f.existsSync() ? f : null;
+  }
+
+  StickerPack? packById(String? id) {
+    if (id == null) return null;
+    for (final p in packs) {
+      if (p.identifier == id) return p;
+    }
+    return null;
+  }
+
+  StickerPack? get lastPack => packById(lastPackId) ?? (packs.isEmpty ? null : packs.first);
+
+  int get totalStickers => packs.fold(0, (a, p) => a + p.stickers.length);
+
+  String get defaultPublisher {
+    for (final p in packs) {
+      if (p.publisher.trim().isNotEmpty) return p.publisher;
+    }
+    return 'Stikio';
+  }
+
+  String _newId() {
+    _idCounter = (_idCounter + 1) % 1000;
+    return '${DateTime.now().millisecondsSinceEpoch}${_idCounter.toString().padLeft(3, '0')}';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Chargement / migration
+  // ---------------------------------------------------------------------------
+
+  Future<void> init() async {
+    root = Directory(await WhatsAppService.stickerDirPath());
+    await root.create(recursive: true);
+
+    if (await _contentsFile.exists()) {
+      try {
+        final j = Map<String, dynamic>.from(
+          jsonDecode(await _contentsFile.readAsString()) as Map,
+        );
+        packs
+          ..clear()
+          ..addAll(((j['packs'] as List?) ?? const []).map(
+            (e) => StickerPack.fromJson(Map<String, dynamic>.from(e as Map)),
+          ));
+        lastPackId = j['lastPackId'] as String?;
+        _preferredWhatsApp = j['preferredWhatsApp'] as String?;
+      } catch (_) {
+        // Fichier illisible : on garde une liste vide sans écraser le disque
+        // tant que l'utilisateur ne modifie rien.
+      }
+    }
+    await _migrateLegacySinglePack();
+  }
+
+  /// Version 1 de Stikio : un seul pack, fichiers à la racine + pack.json.
+  /// On déplace tout dans `<identifier>/` en gardant le même identifiant
+  /// (le pack déjà ajouté dans WhatsApp reste reconnu).
+  Future<void> _migrateLegacySinglePack() async {
+    final legacy = File('${root.path}/pack.json');
+    if (!await legacy.exists()) return;
+    try {
+      final pack = StickerPack.fromJson(
+        Map<String, dynamic>.from(jsonDecode(await legacy.readAsString()) as Map),
+      );
+      if (packById(pack.identifier) == null) {
+        final d = dirOf(pack);
+        await d.create(recursive: true);
+        for (final s in pack.stickers) {
+          await _moveIfExists(File('${root.path}/${s.file}'), File('${d.path}/${s.file}'));
+          final a = s.audio;
+          if (a != null) {
+            await Directory('${d.path}/audio').create(recursive: true);
+            await _moveIfExists(File('${root.path}/$a'), File('${d.path}/$a'));
+          }
+        }
+        await _moveIfExists(
+          File('${root.path}/${pack.trayImageFile}'),
+          File('${d.path}/${pack.trayImageFile}'),
+        );
+        packs.insert(0, pack);
+        lastPackId ??= pack.identifier;
+      }
+      await _persist();
+      await legacy.delete();
+    } catch (e) {
+      debugPrint('Migration pack.json impossible : $e');
+    }
+  }
+
+  Future<void> _moveIfExists(File from, File to) async {
+    if (!await from.exists()) return;
+    try {
+      await from.rename(to.path);
+    } catch (_) {
+      await from.copy(to.path);
+      await from.delete();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Packs
+  // ---------------------------------------------------------------------------
+
+  Future<StickerPack> createPack({String? name, String? publisher}) async {
+    final p = StickerPack(
+      identifier: 'pack_${_newId()}',
+      name: (name == null || name.trim().isEmpty) ? 'Mon pack ${packs.length + 1}' : name.trim(),
+      publisher: (publisher == null || publisher.trim().isEmpty)
+          ? defaultPublisher
+          : publisher.trim(),
+    );
+    await dirOf(p).create(recursive: true);
+    packs.insert(0, p);
+    lastPackId = p.identifier;
+    await _persist();
+    notifyListeners();
+    return p;
+  }
+
+  /// Pack de destination pour un nouveau sticker : le dernier utilisé s'il a
+  /// encore de la place, sinon un nouveau pack.
+  Future<StickerPack> packForNewSticker() async {
+    final last = lastPack;
+    if (last != null && !last.isFull) return last;
+    return createPack();
+  }
+
+  Future<void> updatePackInfo(StickerPack p, String name, String publisher) async {
+    p.name = name.trim();
+    p.publisher = publisher.trim();
+    await save(p);
+  }
+
+  Future<void> deletePack(StickerPack p) async {
+    packs.removeWhere((e) => e.identifier == p.identifier);
+    if (lastPackId == p.identifier) lastPackId = packs.isEmpty ? null : packs.first.identifier;
+    final d = dirOf(p);
+    if (await d.exists()) await d.delete(recursive: true);
+    await _persist();
+    notifyListeners();
+    unawaited(WhatsAppService.notifyPacksChanged());
+  }
+
+  Future<void> setTraySticker(StickerPack p, StickerItem s) async {
+    p.trayStickerId = s.id;
+    await save(p);
+  }
+
+  void markUsed(StickerPack p) {
+    if (lastPackId == p.identifier) return;
+    lastPackId = p.identifier;
+    unawaited(_persist());
+  }
+
+  // ---------------------------------------------------------------------------
+  // Stickers
+  // ---------------------------------------------------------------------------
+
+  Future<StickerItem> addSticker(
+    StickerPack pack, {
+    required Uint8List webp,
+    List<String>? emojis,
+    String label = '',
+    String? audioSourcePath,
+    bool animated = false,
+    bool persist = true,
+  }) async {
+    if (pack.isFull) {
+      throw StateError('Le pack contient déjà ${StickerPack.maxStickers} stickers.');
+    }
+    final id = _newId();
+    final fileName = 's_$id.webp';
+    await dirOf(pack).create(recursive: true);
+    await File('${dirOf(pack).path}/$fileName').writeAsBytes(webp, flush: true);
+
+    final audioRel =
+        audioSourcePath == null ? null : await _importAudio(pack, id, audioSourcePath);
+
+    final item = StickerItem(
+      id: id,
+      file: fileName,
+      emojis: emojis,
+      label: label,
+      audio: audioRel,
+      animated: animated,
+    );
+    pack.stickers.add(item);
+    lastPackId = pack.identifier;
+    if (persist) await save(pack);
+    return item;
+  }
+
+  Future<String> _importAudio(StickerPack pack, String id, String sourcePath) async {
+    final dot = sourcePath.lastIndexOf('.');
+    final slash = sourcePath.lastIndexOf(RegExp(r'[/\\]'));
+    final ext = (dot > slash && dot != -1) ? sourcePath.substring(dot) : '.m4a';
+    await Directory('${dirOf(pack).path}/audio').create(recursive: true);
+    final rel = 'audio/${id}_${DateTime.now().millisecondsSinceEpoch}$ext';
+    await File(sourcePath).copy('${dirOf(pack).path}/$rel');
+    return rel;
+  }
+
+  Future<void> updateSticker(
+    StickerPack pack,
+    StickerItem existing, {
+    Uint8List? webp,
+    List<String>? emojis,
+    String? label,
+    String? audioSourcePath,
+    bool removeAudio = false,
+    bool? animated,
+  }) async {
+    final idx = pack.stickers.indexWhere((e) => e.id == existing.id);
+    if (idx == -1) return;
+
+    if (webp != null) {
+      await fileOf(pack, existing).writeAsBytes(webp, flush: true);
+    }
+
+    String? audioRel = existing.audio;
+    final currentAudio = audioOf(pack, existing);
+    if (removeAudio) {
+      if (currentAudio != null) await currentAudio.delete();
+      audioRel = null;
+    } else if (audioSourcePath != null && audioSourcePath != currentAudio?.path) {
+      if (currentAudio != null) await currentAudio.delete();
+      audioRel = await _importAudio(pack, existing.id, audioSourcePath);
+    }
+
+    final newAnimated = animated ?? existing.animated;
+    pack.stickers[idx] = StickerItem(
+      id: existing.id,
+      file: existing.file,
+      emojis: emojis ?? existing.emojis,
+      label: label ?? existing.label,
+      audio: audioRel,
+      animated: newAnimated,
+      // Un nouveau rendu remplace le fichier : il n'est plus « emballé ».
+      wrapped: webp != null ? false : existing.wrapped,
+    );
+    await save(pack);
+  }
+
+  Future<void> setEmojis(StickerPack pack, StickerItem s, List<String> emojis) =>
+      updateSticker(pack, s, emojis: emojis);
+
+  Future<void> duplicateSticker(StickerPack pack, StickerItem s) async {
+    if (pack.isFull) return;
+    await copySticker(s, from: pack, to: pack);
+  }
+
+  /// Copie un sticker (image + son) dans [to]. Renvoie false si [to] est plein.
+  Future<bool> copySticker(
+    StickerItem s, {
+    required StickerPack from,
+    required StickerPack to,
+    bool persist = true,
+  }) async {
+    if (to.isFull) return false;
+    final id = _newId();
+    final fileName = 's_$id.webp';
+    await dirOf(to).create(recursive: true);
+    await fileOf(from, s).copy('${dirOf(to).path}/$fileName');
+    final audio = audioOf(from, s);
+    final audioRel = audio == null ? null : await _importAudio(to, id, audio.path);
+    to.stickers.add(StickerItem(
+      id: id,
+      file: fileName,
+      emojis: List<String>.from(s.emojis),
+      label: s.label,
+      audio: audioRel,
+      animated: s.animated,
+      wrapped: s.wrapped,
+    ));
+    if (persist) await save(to);
+    return true;
+  }
+
+  Future<bool> moveSticker(
+    StickerItem s, {
+    required StickerPack from,
+    required StickerPack to,
+  }) async {
+    if (from.identifier == to.identifier) return true;
+    final ok = await copySticker(s, from: from, to: to);
+    if (!ok) return false;
+    await removeSticker(from, s);
+    return true;
+  }
+
+  Future<void> reorderStickers(StickerPack pack, int oldIndex, int newIndex) async {
+    if (oldIndex == newIndex) return;
+    final item = pack.stickers.removeAt(oldIndex);
+    pack.stickers.insert(newIndex.clamp(0, pack.stickers.length), item);
+    await save(pack);
+  }
+
+  Future<void> removeSticker(StickerPack pack, StickerItem s) async {
+    pack.stickers.removeWhere((e) => e.id == s.id);
+    if (pack.trayStickerId == s.id) pack.trayStickerId = null;
+    final img = fileOf(pack, s);
+    if (await img.exists()) await img.delete();
+    final audio = audioOf(pack, s);
+    if (audio != null) await audio.delete();
+    await save(pack);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sauvegarde
+  // ---------------------------------------------------------------------------
+
+  /// Normalise le pack pour WhatsApp, régénère l'icône et écrit contents.json.
+  /// La version d'images est incrémentée pour que WhatsApp recharge les fichiers.
+  Future<void> save(StickerPack pack) async {
+    pack.imageDataVersion++;
+    await _normalizeAnimation(pack);
+    await _writeTray(pack);
+    await _persist();
+    notifyListeners();
+    unawaited(WhatsAppService.notifyPacksChanged());
+  }
+
+  /// WhatsApp refuse un pack qui mélange statique et animé :
+  /// - s'il contient au moins un vrai sticker animé, les statiques sont
+  ///   emballés en WebP animé 2 frames ;
+  /// - sinon, les stickers emballés redeviennent statiques (≤ 100 Ko).
+  Future<void> _normalizeAnimation(StickerPack pack) async {
+    final needsAnimated = pack.stickers.any((s) => s.isTrulyAnimated);
+    for (final s in pack.stickers) {
+      final f = fileOf(pack, s);
+      if (!await f.exists()) continue;
+      if (needsAnimated && !s.animated) {
+        final bytes = await f.readAsBytes();
+        if (!WebpAnimator.isAnimatedWebp(bytes)) {
+          await f.writeAsBytes(WebpAnimator.wrapStaticAsAnimated(bytes), flush: true);
+        }
+        s
+          ..animated = true
+          ..wrapped = true;
+      } else if (!needsAnimated && s.wrapped) {
+        final bytes = await f.readAsBytes();
+        await f.writeAsBytes(WebpAnimator.unwrapFirstFrame(bytes), flush: true);
+        s
+          ..animated = false
+          ..wrapped = false;
+      }
+    }
+    pack.animated = needsAnimated;
+  }
+
+  Future<void> _writeTray(StickerPack pack) async {
+    final tray = trayFileOf(pack);
+    final s = pack.traySticker;
+    if (s == null) {
+      if (await tray.exists()) await tray.delete();
+      return;
+    }
+    final src = fileOf(pack, s);
+    if (!await src.exists()) return;
+    try {
+      final png = await StickerRenderer.trayPng(await src.readAsBytes());
+      await tray.writeAsBytes(png, flush: true);
+    } catch (e) {
+      debugPrint('Icône du pack impossible : $e');
+    }
+  }
+
+  /// Écriture atomique : le ContentProvider ne lit jamais un JSON à moitié écrit.
+  Future<void> _persist() async {
+    final tmp = File('${_contentsFile.path}.tmp');
+    await tmp.writeAsString(
+      jsonEncode({
+        'version': 2,
+        'lastPackId': lastPackId,
+        'preferredWhatsApp': _preferredWhatsApp,
+        'packs': packs.map((p) => p.toJson()).toList(),
+      }),
+      flush: true,
+    );
+    await tmp.rename(_contentsFile.path);
+  }
+
+  /// Sauvegarde groupée après un import en lot (une seule réécriture).
+  Future<void> commitBatch(StickerPack pack) => save(pack);
+}

@@ -1,0 +1,159 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+/// Effets de voix appliqués au son d'un sticker (rendu natif, voir SoundEngine.kt).
+enum VoiceEffect {
+  none('Normal', '🎙️', ''),
+  chipmunk('Écureuil', '🐿️', 'chipmunk'),
+  giant('Géant', '👹', 'giant'),
+  robot('Robot', '🤖', 'robot'),
+  echo('Écho', '🏔️', 'echo'),
+  megaphone('Mégaphone', '📢', 'megaphone'),
+  reverse('À l’envers', '⏪', 'reverse');
+
+  const VoiceEffect(this.label, this.emoji, this.code);
+  final String label;
+  final String emoji;
+  final String code;
+}
+
+class AudioAnalysis {
+  const AudioAnalysis({required this.durationMs, required this.peaks});
+  final int durationMs;
+
+  /// Crêtes normalisées 0..1, une par barre de la forme d'onde.
+  final List<double> peaks;
+}
+
+enum GallerySaveResult { saved, needsPermission, failed }
+
+/// Pont vers le moteur son/vidéo natif (MediaCodec, sans FFmpeg).
+class SoundEngine {
+  static const MethodChannel _channel = MethodChannel('com.sonsticker/whatsapp');
+
+  static bool get supported => Platform.isAndroid;
+
+  /// Limites retenues pour les stickers sonores.
+  static const int minSoundMs = 500;
+  static const int recommendedSoundMs = 5000;
+  static const int maxSoundMs = 10000;
+
+  static Future<AudioAnalysis?> analyze(String path, {int buckets = 80}) async {
+    if (!supported) return null;
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>(
+        'analyzeAudio',
+        {'path': path, 'buckets': buckets},
+      );
+      if (res == null) return null;
+      return AudioAnalysis(
+        durationMs: (res['durationMs'] as num?)?.toInt() ?? 0,
+        peaks: ((res['peaks'] as List?) ?? const [])
+            .map((e) => (e as num).toDouble())
+            .toList(),
+      );
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Découpe [startMs, startMs+durationMs], applique l'effet, le volume et le
+  /// fondu, puis encode en AAC (.m4a). Renvoie le chemin du fichier produit.
+  static Future<({String path, int durationMs})> process({
+    required String input,
+    required int startMs,
+    required int durationMs,
+    VoiceEffect effect = VoiceEffect.none,
+    double gain = 1.0,
+    bool normalize = false,
+    int fadeOutMs = 120,
+  }) async {
+    final tmp = await getTemporaryDirectory();
+    final out = '${tmp.path}/snd_${DateTime.now().microsecondsSinceEpoch}.m4a';
+    final res = await _channel.invokeMapMethod<String, dynamic>('processAudio', {
+      'input': input,
+      'output': out,
+      'startMs': startMs,
+      'durationMs': durationMs.clamp(minSoundMs, maxSoundMs),
+      'effect': effect.code,
+      'gain': gain,
+      'normalize': normalize,
+      'fadeOutMs': fadeOutMs,
+    });
+    return (
+      path: (res?['path'] as String?) ?? out,
+      durationMs: (res?['durationMs'] as num?)?.toInt() ?? durationMs,
+    );
+  }
+
+  // ------------------------------------------------------------ Vidéo MP4
+
+  static Future<int> beginVideo({int width = 512, int height = 512}) async {
+    final id = await _channel.invokeMethod<int>('videoBegin', {
+      'width': width,
+      'height': height,
+    });
+    if (id == null) throw StateError('Encodeur vidéo indisponible');
+    return id;
+  }
+
+  /// [rgba] : image opaque width×height×4 octets.
+  static Future<void> addVideoFrame(int session, Uint8List rgba, int durationMs) {
+    return _channel.invokeMethod<int>('videoAddFrame', {
+      'session': session,
+      'rgba': rgba,
+      'durationMs': durationMs,
+    });
+  }
+
+  /// Encode le MP4. La durée suit celle du son (bornée à [minDurationMs, maxDurationMs]),
+  /// l'animation boucle pour la couvrir.
+  static Future<({String path, int durationMs, bool hasAudio})> finishVideo(
+    int session, {
+    required String outputPath,
+    String? audioPath,
+    int minDurationMs = 1000,
+    int maxDurationMs = maxSoundMs,
+  }) async {
+    final res = await _channel.invokeMapMethod<String, dynamic>('videoFinish', {
+      'session': session,
+      'output': outputPath,
+      'audioPath': audioPath,
+      'minDurationMs': minDurationMs,
+      'maxDurationMs': maxDurationMs,
+    });
+    return (
+      path: (res?['path'] as String?) ?? outputPath,
+      durationMs: (res?['durationMs'] as num?)?.toInt() ?? 0,
+      hasAudio: res?['hasAudio'] == true,
+    );
+  }
+
+  static Future<void> cancelVideo(int session) async {
+    try {
+      await _channel.invokeMethod<void>('videoCancel', {'session': session});
+    } on PlatformException {
+      // rien à nettoyer
+    }
+  }
+
+  /// Copie la vidéo dans Films/Stikio (visible par le sélecteur de WhatsApp).
+  static Future<GallerySaveResult> saveVideoToGallery(String path, {required String name}) async {
+    if (!supported) return GallerySaveResult.failed;
+    try {
+      final r = await _channel.invokeMethod<String>('saveVideoToGallery', {
+        'path': path,
+        'name': name,
+      });
+      return switch (r) {
+        'saved' => GallerySaveResult.saved,
+        'permission' => GallerySaveResult.needsPermission,
+        _ => GallerySaveResult.failed,
+      };
+    } on PlatformException {
+      return GallerySaveResult.failed;
+    }
+  }
+}

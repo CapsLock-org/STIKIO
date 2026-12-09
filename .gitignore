@@ -1,0 +1,109 @@
+# ─────────────────────────────────────────────────────────────
+# Stikio — fichiers à ne jamais versionner
+# (les sous-dossiers android/, ios/, macos/, linux/, windows/
+#  ont aussi leur propre .gitignore généré par Flutter)
+# ─────────────────────────────────────────────────────────────
+
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+*.orig
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# Windows
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# IntelliJ / Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+captures/
+*.hprof
+
+# VS Code / Cursor : on garde seulement les réglages partagés utiles
+.vscode/*
+!.vscode/launch.json
+!.vscode/extensions.json
+.cursor/*
+!.cursor/rules/
+
+# Claude Code : réglages locaux et personnels
+.claude/settings.local.json
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+**/build/
+/coverage/
+.fvm/flutter_sdk
+.fvmrc.local
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android / Gradle / Kotlin
+/android/app/debug
+/android/app/profile
+/android/app/release
+**/android/.gradle/
+**/android/.kotlin/
+**/android/local.properties
+**/android/app/.cxx/
+**/android/**/GeneratedPluginRegistrant.java
+**/android/key.properties
+.gradle/
+.kotlin/
+.cxx/
+.externalNativeBuild/
+
+# Binaires produits (APK, bundles, archives iOS)
+*.apk
+*.aab
+*.ipa
+*.dSYM.zip
+*.dSYM/
+
+# Secrets et clés de signature — ne jamais les publier
+key.properties
+*.keystore
+*.jks
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+.env
+.env.*
+!.env.example
+**/android/app/google-services.json
+**/ios/Runner/GoogleService-Info.plist
+**/ios/firebase_app_id_file.json
+
+# Widget Preview related
+.widget_preview/
