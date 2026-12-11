@@ -17,12 +17,20 @@ class HomeNavBar extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.onCreate,
+    this.stickersShowcase,
+    this.createShowcase,
+    this.soundsShowcase,
   });
 
   /// Onglet ouvert : 0 = Stickers, 1 = Sons.
   final int selected;
   final ValueChanged<int> onSelect;
   final VoidCallback onCreate;
+
+  /// Enveloppes Showcase optionnelles (tour d'accueil).
+  final Widget Function(Widget child)? stickersShowcase;
+  final Widget Function(Widget child)? createShowcase;
+  final Widget Function(Widget child)? soundsShowcase;
 
   /// Côté d'une tuile.
   static const double tileSize = 52;
@@ -34,6 +42,9 @@ class HomeNavBar extends StatelessWidget {
   static const double bottomGap = 16;
 
   static const double radius = 14;
+
+  static Widget _wrap(Widget Function(Widget child)? wrap, Widget child) =>
+      wrap == null ? child : wrap(child);
 
   @override
   Widget build(BuildContext context) {
@@ -49,33 +60,42 @@ class HomeNavBar extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _NavTile(
-              label: 'Stickers',
-              icon: Icons.collections_bookmark_outlined,
-              selectedIcon: Icons.collections_bookmark_rounded,
-              selected: selected == 0,
-              onTap: () => openTab(0),
+            _wrap(
+              stickersShowcase,
+              _NavTile(
+                label: 'Stickers',
+                icon: Icons.collections_bookmark_outlined,
+                selectedIcon: Icons.collections_bookmark_rounded,
+                selected: selected == 0,
+                onTap: () => openTab(0),
+              ),
             ),
             const SizedBox(width: gap),
-            _NavTile(
-              label: 'Créer un sticker',
-              icon: Icons.add_rounded,
-              color: StikioColors.soleil,
-              relief: StikioColors.soleilDark,
-              // Le « + » est plus maigre que les autres pictos à taille égale.
-              iconSize: 30,
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                onCreate();
-              },
+            _wrap(
+              createShowcase,
+              _NavTile(
+                label: 'Créer un sticker',
+                icon: Icons.add_rounded,
+                color: StikioColors.soleil,
+                relief: StikioColors.soleilDark,
+                // Le « + » est plus maigre que les autres pictos à taille égale.
+                iconSize: 30,
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  onCreate();
+                },
+              ),
             ),
             const SizedBox(width: gap),
-            _NavTile(
-              label: 'Sons',
-              icon: Icons.library_music_outlined,
-              selectedIcon: Icons.library_music_rounded,
-              selected: selected == 1,
-              onTap: () => openTab(1),
+            _wrap(
+              soundsShowcase,
+              _NavTile(
+                label: 'Sons',
+                icon: Icons.library_music_outlined,
+                selectedIcon: Icons.library_music_rounded,
+                selected: selected == 1,
+                onTap: () => openTab(1),
+              ),
             ),
           ],
         ),

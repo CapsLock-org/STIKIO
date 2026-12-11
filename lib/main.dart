@@ -136,7 +136,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               ),
             );
           }
-          return PacksScreen(store: _store, sounds: _sounds);
+          return PacksScreen(
+            store: _store,
+            sounds: _sounds,
+            // Après le splash : le tour d'accueil peut démarrer.
+            tourReady: !_showSplash,
+          );
         },
       ),
     );
