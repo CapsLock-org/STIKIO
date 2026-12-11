@@ -19,9 +19,11 @@ import android.media.MediaMuxer
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Log
+import android.webkit.MimeTypeMap
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -34,11 +36,27 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.UUID
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     companion object {
+        /** Image ou vidéo transmise par [ShareActivity] (URI dans ClipData). */
+        const val ACTION_OPEN_SHARED = "com.capslockdev.stikio.OPEN_SHARED"
+        const val EXTRA_SHARED_MIME = "com.capslockdev.stikio.SHARED_MIME"
+
+        /** Texte partagé (souvent un lien TikTok) transmis par [ShareActivity]. */
+        const val EXTRA_SHARED_TEXT = "com.capslockdev.stikio.SHARED_TEXT"
+        private val URL_PATTERN = Regex("""https?://[^\s"'<>]+""")
+        private const val SHARE_CHANNEL = "com.capslockdev.stikio/share"
+
+        /** Au-delà, une vidéo partagée n'est pas copiée (place sur le téléphone). */
+        private const val MAX_SHARED_BYTES = 512L * 1024 * 1024
+
+        /** Place à laisser libre après la copie d'un fichier partagé. */
+        private const val MIN_FREE_BYTES = 200L * 1024 * 1024
+
         private const val CHANNEL = "com.sonsticker/whatsapp"
         private const val TAG = "Stikio"
         private const val ADD_PACK_REQUEST = 2912
@@ -58,6 +76,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingAddResult: MethodChannel.Result? = null
+
+    /** Canal du partage ; Flutter y reprend le fichier avec « takeSharedMedia ». */
+    private var shareChannel: MethodChannel? = null
+
+    /** Dernier partage copié, pas encore repris par Flutter. */
+    private var pendingShare: Map<String, Any?>? = null
+
+    /** Copies de partage en cours (un retour dans l'appli ne doit pas les doubler). */
+    private var sharesInFlight = 0
 
     /** Appli WhatsApp visée par l'ajout en cours (suivi des sons déclarés). */
     private var pendingAddPackage: String? = null
@@ -84,6 +111,119 @@ class MainActivity : FlutterActivity() {
         super.onDestroy()
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Pas au retour depuis les récents ni après une recréation : déjà traité.
+        val fromHistory = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromHistory) receiveShared(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveShared(intent)
+    }
+
+    /** Copie en cache l'image ou la vidéo partagée, puis prévient Flutter. */
+    private fun receiveShared(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN_SHARED) return
+        val text = intent.getStringExtra(EXTRA_SHARED_TEXT)
+        if (text != null) {
+            // Un lien ne se télécharge pas : Flutter explique comment enregistrer la vidéo.
+            val url = URL_PATTERN.find(text)?.value?.trimEnd('.', ',', ')', ';', '!', '?')
+            deliverShare(if (url == null) mapOf("error" to "type") else mapOf("kind" to "link", "url" to url))
+            return
+        }
+        val uri = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri ?: return
+        val mime = intent.getStringExtra(EXTRA_SHARED_MIME)
+        sharesInFlight++
+        thread {
+            val shared = try {
+                copyShared(uri, mime)
+            } catch (e: Exception) {
+                Log.w(TAG, "Partage illisible", e)
+                mapOf("error" to "read")
+            }
+            runOnUiThread {
+                sharesInFlight--
+                deliverShare(shared)
+            }
+        }
+    }
+
+    /** Garde [shared] pour Flutter (« takeSharedMedia ») et le prévient. */
+    private fun deliverShare(shared: Map<String, Any?>) {
+        // Un partage précédent jamais repris : sa copie ne sert plus.
+        (pendingShare?.get("path") as? String)?.let { deleteSharedCopy(it) }
+        pendingShare = shared
+        shareChannel?.invokeMethod("onSharedMedia", null)
+    }
+
+    private fun copyShared(uri: Uri, intentMime: String?): Map<String, Any?> {
+        // Seulement le contenu d'une autre appli : jamais un fichier (file://) ni nos propres fichiers.
+        val authority = uri.authority ?: ""
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT || authority.startsWith(packageName)) {
+            return mapOf("error" to "type")
+        }
+        val mime = (intentMime?.takeUnless { it.endsWith("/*") } ?: contentResolver.getType(uri) ?: intentMime)
+            ?.lowercase()
+        val kind = when {
+            mime == null -> return mapOf("error" to "type")
+            mime.startsWith("video/") -> "video"
+            mime.startsWith("image/") -> "image"
+            else -> return mapOf("error" to "type")
+        }
+        val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+            ?.takeIf { it.matches(Regex("[a-z0-9]{1,5}")) }
+            ?: if (kind == "video") "mp4" else "jpg"
+        // Dossier nommé par un UUID : le ménage du démarrage (sweepPickerCache) le reconnaît.
+        val dir = File(cacheDir, UUID.randomUUID().toString())
+        if (!dir.mkdirs()) return mapOf("error" to "read")
+        val out = File(dir, "partage.$ext")
+        try {
+            val input = contentResolver.openInputStream(uri) ?: return mapOf("error" to "read").also { dir.delete() }
+            input.use { src ->
+                out.outputStream().use { dst ->
+                    val buf = ByteArray(256 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val n = src.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > MAX_SHARED_BYTES) {
+                            throw SharedCopyException("size")
+                        }
+                        if (cacheDir.usableSpace < MIN_FREE_BYTES) {
+                            throw SharedCopyException("space")
+                        }
+                        dst.write(buf, 0, n)
+                    }
+                }
+            }
+        } catch (e: SharedCopyException) {
+            deleteSharedCopy(out.absolutePath)
+            return mapOf("error" to e.message)
+        } catch (e: Exception) {
+            deleteSharedCopy(out.absolutePath)
+            throw e
+        }
+        if (out.length() == 0L) {
+            deleteSharedCopy(out.absolutePath)
+            return mapOf("error" to "read")
+        }
+        return mapOf("path" to out.absolutePath, "kind" to kind)
+    }
+
+    private class SharedCopyException(code: String) : Exception(code)
+
+    /** Supprime une copie de partage et son dossier (seulement dans le cache). */
+    private fun deleteSharedCopy(path: String) {
+        val file = File(path)
+        val dir = file.parentFile ?: return
+        if (dir.parentFile?.canonicalPath != cacheDir.canonicalPath) return
+        file.delete()
+        dir.delete()
+    }
+
     /**
      * Le fond de fenêtre (NormalTheme) reprend l'écran natif violet pour qu'aucun flash blanc
      * ne passe avant la première image Flutter. Le splash animé couvre ensuite l'écran plus de
@@ -100,6 +240,22 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "takeSharedMedia" -> {
+                        val shared = pendingShare
+                        pendingShare = null
+                        result.success(shared)
+                    }
+                    // Un partage arrive ou attend : l'accueil ne doit pas ouvrir autre chose.
+                    "hasIncomingShare" -> result.success(sharesInFlight > 0 || pendingShare != null)
+                    // « Retour à TikTok » : Stikio passe derrière, l'appli d'avant revient.
+                    "moveToBack" -> result.success(moveTaskToBack(true))
+                    else -> result.notImplemented()
+                }
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {

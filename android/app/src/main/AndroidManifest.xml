@@ -45,6 +45,27 @@
             </intent-filter>
         </activity>
 
+        <!-- Menu « Partager » d'Android : une image ou une vidéo ouvre la création,
+             un lien de vidéo affiche comment l'enregistrer d'abord.
+             Relais invisible vers MainActivity (voir ShareActivity.kt). -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="Stikio"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <!-- Lien d'une vidéo (TikTok…) : Stikio explique comment l'enregistrer. -->
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Packs de stickers lus par WhatsApp (ne pas renommer l'authority). -->
         <provider
             android:name=".StickerContentProvider"

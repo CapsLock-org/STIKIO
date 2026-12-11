@@ -12,3 +12,7 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+**/*.p12
+upload_certificate.pem
+KEYSTORE_BACKUP.local.txt
+*.local.txt

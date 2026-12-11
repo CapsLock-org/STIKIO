@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/sticker_models.dart';
 import '../services/pack_store.dart';
+import '../services/share_inbox.dart';
 import '../services/sound_library.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/create_flow.dart';
 import '../widgets/home_nav_bar.dart';
+import '../widgets/link_guide_sheet.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/whatsapp_flow.dart';
 import 'pack_screen.dart';
@@ -23,18 +27,113 @@ class PacksScreen extends StatefulWidget {
   State<PacksScreen> createState() => _PacksScreenState();
 }
 
-class _PacksScreenState extends State<PacksScreen> {
+class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
   final ImagePicker _picker = ImagePicker();
   final Map<String, PackWhatsAppStatus> _status = {};
   String? _publishingId;
   int _tab = 0;
+
+  /// Un partage est en cours de traitement (les suivants attendent leur tour).
+  bool _sharing = false;
+
+  /// Lien partagé : l'utilisateur est reparti enregistrer la vidéo (heure du départ).
+  DateTime? _savingSince;
+
+  /// Stikio est bien passé en arrière-plan depuis [_savingSince].
+  bool _awayToSave = false;
 
   PackStore get store => widget.store;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshStatuses();
+    // Image ou vidéo partagée depuis une autre appli : à l'ouverture et appli ouverte.
+    ShareInbox.listen(_takeShared);
+    _takeShared();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ShareInbox.listen(null);
+    super.dispose();
+  }
+
+  /// Retour après « Retour à TikTok » : la vidéo vient d'être enregistrée,
+  /// la galerie (vidéos, les plus récentes d'abord) s'ouvre toute seule.
+  /// Stikio ne lit pas la galerie lui-même : aucune permission n'est demandée.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final since = _savingSince;
+    if (since == null) return;
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      _awayToSave = true;
+      return;
+    }
+    if (state != AppLifecycleState.resumed || !_awayToSave) return;
+    _savingSince = null;
+    _awayToSave = false;
+    if (DateTime.now().difference(since) > const Duration(minutes: 15)) return;
+    _openSavedVideo();
+  }
+
+  Future<void> _openSavedVideo() async {
+    // Revenu en partageant la vidéo depuis la galerie : ce partage suffit.
+    if (_sharing || await ShareInbox.hasIncoming() || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    await _createFrom(CreateSource.video);
+  }
+
+  /// Ouvre la création sur chaque fichier partagé : « Couper » pour une vidéo,
+  /// le studio pour une image. Enregistré : le pack s'ouvre, comme avec « Créer ».
+  Future<void> _takeShared() async {
+    if (_sharing) return;
+    _sharing = true;
+    try {
+      while (mounted) {
+        final shared = await ShareInbox.take();
+        if (shared == null || !mounted) return;
+        if (shared.link != null) {
+          final choice = await showLinkGuideSheet(context, source: shared.linkSource);
+          if (!mounted) return;
+          if (choice == LinkGuideChoice.pick) {
+            await _createFrom(CreateSource.video);
+          } else if (choice == LinkGuideChoice.back) {
+            _savingSince = DateTime.now();
+            _awayToSave = false;
+            if (!await ShareInbox.moveToBack()) _savingSince = null;
+          }
+          continue;
+        }
+        final path = shared.path;
+        if (path == null) {
+          _snack(shared.errorMessage, isError: true);
+          continue;
+        }
+        final (pack, created) = await _targetPack();
+        if (!mounted) return;
+        final savedId = await createStickerFromShared(
+          context,
+          store: store,
+          sounds: widget.sounds,
+          pack: pack,
+          path: path,
+          isVideo: shared.isVideo,
+        );
+        if (savedId == null) {
+          await _dropIfUnused(pack, created);
+          continue;
+        }
+        if (!mounted) return;
+        setState(() => _tab = 0);
+        // Sans attendre : un autre partage peut arriver pendant que le pack est ouvert.
+        unawaited(_openPack(pack, justSavedId: savedId));
+      }
+    } finally {
+      _sharing = false;
+    }
   }
 
   Future<void> _refreshStatuses() async {
@@ -120,6 +219,11 @@ class _PacksScreenState extends State<PacksScreen> {
   Future<void> _create({PickedSound? sound}) async {
     final source = await showCreateSheet(context, sound: sound);
     if (source == null || !mounted) return;
+    await _createFrom(source, sound: sound);
+  }
+
+  /// Création depuis [source] dans le pack du moment ; enregistré, le pack s'ouvre.
+  Future<void> _createFrom(CreateSource source, {PickedSound? sound}) async {
     final (pack, created) = await _targetPack();
     if (!mounted) return;
     if (source == CreateSource.express) {

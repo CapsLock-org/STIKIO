@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -213,6 +215,55 @@ Future<String?> createSticker(
     return null;
   }
   if (!context.mounted) return null;
+  return _openEditor(
+    context,
+    store: store,
+    sounds: sounds,
+    pack: pack,
+    media: media,
+    sound: sound,
+    startWithText: source == CreateSource.text,
+  );
+}
+
+/// Création depuis le menu « Partager » d'Android : une vidéo passe par
+/// « Couper », une image ouvre le studio. La copie en cache est supprimée
+/// à l'annulation, après lecture (image) ou à la fermeture du studio (vidéo).
+Future<String?> createStickerFromShared(
+  BuildContext context, {
+  required PackStore store,
+  required SoundLibrary sounds,
+  required StickerPack pack,
+  required String path,
+  required bool isVideo,
+}) async {
+  StickerSource? media;
+  try {
+    if (isVideo) {
+      media = await MediaImport.fromVideo(context, path);
+    } else {
+      final bytes = await File(path).readAsBytes();
+      await MediaImport.discardPicked(path);
+      media = await MediaImport.fromImageBytes(bytes);
+    }
+  } catch (_) {
+    await MediaImport.discardPicked(path);
+    if (context.mounted) _message(context, 'Impossible d’ouvrir ce fichier.', error: true);
+    return null;
+  }
+  if (media == null || !context.mounted) return null;
+  return _openEditor(context, store: store, sounds: sounds, pack: pack, media: media);
+}
+
+Future<String?> _openEditor(
+  BuildContext context, {
+  required PackStore store,
+  required SoundLibrary sounds,
+  required StickerPack pack,
+  StickerSource? media,
+  PickedSound? sound,
+  bool startWithText = false,
+}) {
   return Navigator.of(context).push<String>(
     MaterialPageRoute(
       builder: (_) => EditorScreen(
@@ -221,7 +272,7 @@ Future<String?> createSticker(
         pack: pack,
         source: media,
         initialSound: sound,
-        startWithText: source == CreateSource.text,
+        startWithText: startWithText,
       ),
     ),
   );
