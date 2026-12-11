@@ -60,8 +60,7 @@ Future<void> offerSoundSticker(
                       Text('Ton sticker a du son 🔊', style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'Fais-en un sticker sonore WhatsApp : Stikio prépare tout, '
-                        'tu n’as plus qu’à valider dans WhatsApp.',
+                        'Le pack WhatsApp le joue sans son. La version sonore le garde.',
                         style: StikioTypography.caption(ctx),
                       ),
                     ],
@@ -71,7 +70,7 @@ Future<void> offerSoundSticker(
             ),
             const SizedBox(height: 16),
             StickerButton(
-              label: 'Créer le sticker sonore',
+              label: 'Créer la version sonore',
               icon: Icons.volume_up_rounded,
               expanded: true,
               onPressed: () => Navigator.pop(ctx, true),
@@ -108,7 +107,7 @@ Future<void> showSoundStickerSheet(
   }
   final audio = store.audioOf(pack, sticker);
   if (audio == null) {
-    snack('Ce sticker n’a pas encore de son : ajoute-le dans le studio, onglet « Son ».');
+    snack('Ajoute d’abord un son : Modifier › Son.');
     return;
   }
   final apps = await WhatsAppService.installedApps();
@@ -288,22 +287,20 @@ Future<void> _showWhatsAppGuide(
             ),
             const SizedBox(height: 4),
             Text(
-              'Elle est dans ta galerie (Films › Stikio). Dans ${target.label} :',
+              'Dans ta galerie (Films › Stikio). Dans ${target.label} :',
               style: StikioTypography.caption(ctx),
             ),
             const SizedBox(height: 16),
             // Parcours relevé sur WhatsApp Business 2.26.47 (déc. 2026).
-            step(1, 'Ouvre « Créer un sticker »',
-                'Dans une discussion : 😊 → onglet Stickers → icône « Créer » (carré +, en bas à droite).'),
-            step(2, 'Choisis la vidéo Stikio',
-                durationMs > 5000
-                    ? 'La 1re des « Récents ». À l’écran « Couper », WhatsApp garde environ 5 s : '
-                        'glisse la fenêtre sur le bon passage, puis « Terminé ».'
-                    : 'La 1re des « Récents ». À l’écran « Couper », elle tient déjà dans la fenêtre : '
-                        'touche « Terminé ».'),
-            step(3, 'Active le son, puis ajoute',
-                'Touche l’onde sonore en haut à droite : elle devient verte, ton son est gardé. '
-                    'Puis « Ajouter aux stickers » (carré +) ou envoie directement.'),
+            step(1, 'Créer un sticker', 'Discussion › 😊 › Stickers › Créer.'),
+            step(
+              2,
+              'Choisis la vidéo Stikio',
+              durationMs > 5000
+                  ? 'La 1re des « Récents ». Garde le bon passage (5 s), puis « Terminé ».'
+                  : 'La 1re des « Récents », puis « Terminé ».',
+            ),
+            step(3, 'Active le son', 'Touche l’onde sonore (elle devient verte), puis ajoute.'),
             Container(
               margin: const EdgeInsets.only(top: 4, bottom: 16),
               padding: const EdgeInsets.all(12),
@@ -318,9 +315,8 @@ Future<void> _showWhatsAppGuide(
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Pas d’onde sonore dans l’éditeur ? WhatsApp active les stickers sonores '
-                      'compte par compte (WhatsApp Business d’abord chez certains). '
-                      'Sinon, envoie-le en vidéo avec son : il se lit partout.',
+                      'Pas d’onde sonore ? WhatsApp l’active compte par compte. '
+                      'Envoie-le alors en vidéo.',
                       style: StikioTypography.caption(ctx),
                     ),
                   ),
@@ -393,13 +389,7 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('Sticker sonore WhatsApp', style: StikioTypography.subtitle(context)),
-            const SizedBox(height: 4),
-            Text(
-              'Stikio prépare une vidéo avec ton sticker et son son, que l’éditeur de '
-              'WhatsApp transforme en sticker sonore.',
-              style: StikioTypography.caption(context),
-            ),
+            Text('Version sonore', style: StikioTypography.subtitle(context)),
             const SizedBox(height: 16),
             Center(
               child: AnimatedContainer(
@@ -429,7 +419,7 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('FOND DE LA VIDÉO', style: StikioTypography.kicker(context)),
+            Text('FOND', style: StikioTypography.kicker(context)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
@@ -463,7 +453,7 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
             ),
             const SizedBox(height: 8),
             StickerButton(
-              label: 'Envoyer en vidéo avec son',
+              label: 'Envoyer en vidéo',
               icon: Icons.movie_outlined,
               variant: StickerButtonVariant.secondary,
               height: 46,

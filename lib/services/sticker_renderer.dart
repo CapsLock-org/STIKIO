@@ -389,6 +389,36 @@ class StickerPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Police d'un calque texte (aussi pour les aperçus du studio).
+  static TextStyle fontStyle(StickerFontOption font, double fontSize) {
+    final base = switch (font) {
+      StickerFontOption.bricolage => GoogleFonts.bricolageGrotesque(
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.03 * fontSize,
+        ),
+      StickerFontOption.dmSans => GoogleFonts.dmSans(
+          fontWeight: FontWeight.w700,
+        ),
+      StickerFontOption.bebas => GoogleFonts.bebasNeue(
+          fontWeight: FontWeight.w400,
+          letterSpacing: 1.5,
+        ),
+      StickerFontOption.anton => GoogleFonts.anton(),
+      StickerFontOption.bangers => GoogleFonts.bangers(letterSpacing: 1.2),
+      StickerFontOption.luckiest => GoogleFonts.luckiestGuy(),
+      StickerFontOption.marker => GoogleFonts.permanentMarker(),
+      StickerFontOption.pacifico => GoogleFonts.pacifico(
+          fontWeight: FontWeight.w400,
+        ),
+      StickerFontOption.lobster => GoogleFonts.lobster(),
+      StickerFontOption.pressStart => GoogleFonts.pressStart2p(),
+      StickerFontOption.mono => GoogleFonts.jetBrainsMono(
+          fontWeight: FontWeight.w700,
+        ),
+    };
+    return base.copyWith(fontSize: fontSize);
+  }
+
   void _paintTextLayer(Canvas canvas, double side, StickerTextLayer layer, int index) {
     final fontSize = side * 0.12 * layer.scale;
     final maxWidth = side * 0.90;
@@ -413,31 +443,7 @@ class StickerPainter extends CustomPainter {
     }
 
     TextStyle resolveStyle(Paint? foreground, Color? color) {
-      final base = switch (layer.font) {
-        StickerFontOption.bricolage => GoogleFonts.bricolageGrotesque(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.03 * fontSize,
-          ),
-        StickerFontOption.dmSans => GoogleFonts.dmSans(
-            fontWeight: FontWeight.w700,
-          ),
-        StickerFontOption.bebas => GoogleFonts.bebasNeue(
-            fontWeight: FontWeight.w400,
-            letterSpacing: 1.5,
-          ),
-        StickerFontOption.anton => GoogleFonts.anton(),
-        StickerFontOption.bangers => GoogleFonts.bangers(letterSpacing: 1.2),
-        StickerFontOption.luckiest => GoogleFonts.luckiestGuy(),
-        StickerFontOption.marker => GoogleFonts.permanentMarker(),
-        StickerFontOption.pacifico => GoogleFonts.pacifico(
-            fontWeight: FontWeight.w400,
-          ),
-        StickerFontOption.lobster => GoogleFonts.lobster(),
-        StickerFontOption.pressStart => GoogleFonts.pressStart2p(),
-        StickerFontOption.mono => GoogleFonts.jetBrainsMono(
-            fontWeight: FontWeight.w700,
-          ),
-      };
+      final base = fontStyle(layer.font, fontSize);
       return base.copyWith(
         fontSize: fontSize,
         height: 1.08,

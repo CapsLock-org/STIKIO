@@ -84,9 +84,15 @@ Future<WhatsAppTarget?> publishPackFlow(
     );
     if (r.added) {
       HapticFeedback.heavyImpact();
+      // Un pack tiers n'a pas de son (WhatsApp ne lit que l'image, l'emoji et
+      // le texte d'accessibilité) : on le dit tout de suite.
+      final withSound = pack.stickers.any((s) => store.audioOf(pack, s) != null);
       snack(
-        '« ${pack.name} » est dans ${target.label} ! '
-        'Discussion → 😊 → Stickers.',
+        withSound
+            ? '« ${pack.name} » est dans ${target.label}, sans le son '
+                '(WhatsApp le coupe dans les packs). « Version sonore » pour l’avoir.'
+            : '« ${pack.name} » est dans ${target.label} ! '
+                'Discussion → 😊 → Stickers.',
         isSuccess: true,
       );
       return target;
@@ -113,9 +119,6 @@ Future<WhatsAppTarget?> publishPackFlow(
   }
 }
 
-/// Ce que l'utilisateur veut faire après la synchro automatique.
-enum AfterSaveAction { none, createMore }
-
 /// Packs dont l'utilisateur a annulé l'ajout automatique : on ne relance plus
 /// l'écran WhatsApp à chaque sticker (pendant cette session).
 final Set<String> _autoAddDeclined = {};
@@ -123,11 +126,10 @@ final Set<String> _autoAddDeclined = {};
 /// Appelé juste après l'enregistrement d'un ou plusieurs stickers, comme
 /// Stickify : le pack part dans WhatsApp sans étape supplémentaire.
 ///
-/// - pack vide → on propose d'en créer un ;
 /// - pack déjà dans WhatsApp → rien à faire, WhatsApp relit le pack
 ///   (la version d'images a été incrémentée à l'enregistrement) ;
 /// - sinon → écran « Ajouter à WhatsApp » ouvert directement.
-Future<AfterSaveAction> syncPackAfterSave(
+Future<void> syncPackAfterSave(
   BuildContext context, {
   required PackStore store,
   required StickerPack pack,
@@ -135,29 +137,24 @@ Future<AfterSaveAction> syncPackAfterSave(
   VoidCallback? onDone,
   bool quietIfSynced = false,
 }) async {
-  if (!WhatsAppService.supported) return AfterSaveAction.none;
+  if (!WhatsAppService.supported || !pack.isPublishable) return;
   final apps = await WhatsAppService.installedApps();
-  if (apps.isEmpty || !context.mounted) return AfterSaveAction.none;
-
-  if (!pack.isPublishable) {
-    final more = await showPackProgressSheet(context, store: store, pack: pack);
-    return more == true ? AfterSaveAction.createMore : AfterSaveAction.none;
-  }
+  if (apps.isEmpty || !context.mounted) return;
 
   final status = await WhatsAppService.packStatus(pack.identifier);
-  if (!context.mounted) return AfterSaveAction.none;
+  if (!context.mounted) return;
   if (status.addedSomewhere) {
     if (!quietIfSynced) {
       final where = status.addedIn.entries.where((e) => e.value).map((e) => e.key.label).join(' et ');
-      snack('Enregistré ✓ Déjà disponible dans $where.', isSuccess: true);
+      snack('Enregistré ✓ Déjà dans $where.', isSuccess: true);
     }
     onDone?.call();
-    return AfterSaveAction.none;
+    return;
   }
 
   if (_autoAddDeclined.contains(pack.identifier)) {
-    if (!quietIfSynced) snack('Enregistré ✓ Touche « Ajouter à WhatsApp » quand tu es prêt.');
-    return AfterSaveAction.none;
+    if (!quietIfSynced) snack('Enregistré ✓');
+    return;
   }
 
   final target = await publishPackFlow(
@@ -170,7 +167,6 @@ Future<AfterSaveAction> syncPackAfterSave(
     usePreferred: true,
   );
   if (target == null) _autoAddDeclined.add(pack.identifier);
-  return AfterSaveAction.none;
 }
 
 /// Ouvre le WhatsApp qui contient le pack (choix si les deux l'ont).
@@ -193,164 +189,6 @@ Future<void> openPackInWhatsApp(
   if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
 }
 
-/// « Sticker enregistré, encore N » : les cases montrent ce qu'il manque pour
-/// atteindre le minimum WhatsApp. Renvoie true si l'utilisateur veut continuer.
-Future<bool?> showPackProgressSheet(
-  BuildContext context, {
-  required PackStore store,
-  required StickerPack pack,
-}) {
-  final missing = StickerPack.minStickers - pack.stickers.length;
-  return showModalBottomSheet<bool>(
-    context: context,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Sticker enregistré ✓',
-              style: StikioTypography.subtitle(ctx),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Encore $missing sticker${missing > 1 ? 's' : ''} et « ${pack.name} » '
-              'part tout seul dans WhatsApp.',
-              style: StikioTypography.caption(ctx),
-            ),
-            const SizedBox(height: 14),
-            PackMinimumSlots(store: store, pack: pack),
-            const SizedBox(height: 16),
-            StickerButton(
-              label: 'Créer le suivant',
-              icon: Icons.add_rounded,
-              expanded: true,
-              onPressed: () => Navigator.pop(ctx, true),
-            ),
-            const SizedBox(height: 8),
-            StickerButton(
-              label: 'Plus tard',
-              variant: StickerButtonVariant.secondary,
-              height: 46,
-              expanded: true,
-              onPressed: () => Navigator.pop(ctx, false),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Les 3 cases du minimum WhatsApp : stickers déjà faits + cases vides numérotées.
-class PackMinimumSlots extends StatelessWidget {
-  const PackMinimumSlots({super.key, required this.store, required this.pack});
-  final PackStore store;
-  final StickerPack pack;
-
-  @override
-  Widget build(BuildContext context) {
-    final done = pack.stickers.take(StickerPack.minStickers).toList();
-    return Row(
-      children: [
-        for (var i = 0; i < StickerPack.minStickers; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          Expanded(
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: i < done.length
-                  ? Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: StikioColors.lavande,
-                        borderRadius: BorderRadius.circular(StikioRadius.lg),
-                        border: Border.all(color: StikioColors.violet, width: 2),
-                      ),
-                      child: Image.file(
-                        store.fileOf(pack, done[i]),
-                        fit: BoxFit.contain,
-                        gaplessPlayback: true,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
-                    )
-                  : EmptyStickerSlot(number: i + 1),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Case vide en pointillés (grille d'un pack / progression).
-class EmptyStickerSlot extends StatelessWidget {
-  const EmptyStickerSlot({super.key, required this.number, this.onTap, this.caption});
-  final int number;
-  final VoidCallback? onTap;
-  final String? caption;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: CustomPaint(
-        painter: _DashedRRectPainter(color: StikioColors.violet.withValues(alpha: 0.45)),
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: StikioColors.papier,
-            borderRadius: BorderRadius.circular(StikioRadius.lg),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '$number',
-                style: StikioTypography.title(context, color: StikioColors.violet)
-                    .copyWith(fontSize: 22),
-              ),
-              if (caption != null)
-                Text(
-                  caption!,
-                  style: StikioTypography.caption(context).copyWith(fontSize: 10),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedRRectPainter extends CustomPainter {
-  _DashedRRectPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(1),
-      const Radius.circular(StikioRadius.lg),
-    );
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final metric in (Path()..addRRect(rrect)).computeMetrics()) {
-      var d = 0.0;
-      while (d < metric.length) {
-        canvas.drawPath(metric.extractPath(d, d + 7), paint);
-        d += 12;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRRectPainter old) => old.color != color;
-}
-
 /// « Envoyer dans WhatsApp » pour UN sticker, comme Sticker Maker / Stickify.
 ///
 /// Android ne permet pas à une appli d'insérer un sticker dans une discussion :
@@ -363,7 +201,6 @@ Future<void> useStickerInWhatsApp(
   required StickerPack pack,
   required StickerItem sticker,
   required SnackFn snack,
-  VoidCallback? onCreateMore,
   VoidCallback? onDone,
 }) async {
   if (!WhatsAppService.supported) {
@@ -398,20 +235,7 @@ Future<void> useStickerInWhatsApp(
     return;
   }
 
-  // 2. Pack vide : rien à envoyer.
-  if (!pack.isPublishable) {
-    await _showNeedMoreStickers(
-      context,
-      store: store,
-      pack: pack,
-      sticker: sticker,
-      snack: snack,
-      onCreateMore: onCreateMore,
-    );
-    return;
-  }
-
-  // 3. On ajoute le pack, puis on ouvre WhatsApp.
+  // 2. On ajoute le pack, puis on ouvre WhatsApp.
   final target = await publishPackFlow(
     context,
     store: store,
@@ -463,8 +287,7 @@ Future<void> showOpenWhatsAppTip(
                       Text('Prêt dans ${target.label} ✓', style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'Ouvre une discussion → 😊 → onglet Stickers → '
-                        'touche l’icône de « ${pack.name} », puis ton sticker.',
+                        'Discussion → 😊 → Stickers → « ${pack.name} ».',
                         style: StikioTypography.caption(ctx),
                       ),
                     ],
@@ -498,122 +321,6 @@ Future<void> showOpenWhatsAppTip(
       ),
     ),
   );
-}
-
-Future<void> _showNeedMoreStickers(
-  BuildContext context, {
-  required PackStore store,
-  required StickerPack pack,
-  required StickerItem sticker,
-  required SnackFn snack,
-  VoidCallback? onCreateMore,
-}) {
-  final missing = StickerPack.minStickers - pack.stickers.length;
-  return showModalBottomSheet<void>(
-    context: context,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Encore $missing sticker${missing > 1 ? 's' : ''} et c’est bon !',
-              style: StikioTypography.subtitle(ctx),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'WhatsApp n’accepte les stickers d’une appli que par pack. '
-              'Envoyé seul, un sticker arrive comme une simple photo.',
-              style: StikioTypography.caption(ctx),
-            ),
-            const SizedBox(height: 14),
-            PackMinimumSlots(store: store, pack: pack),
-            const SizedBox(height: 16),
-            if (onCreateMore != null) ...[
-              StickerButton(
-                label: 'Créer un autre sticker',
-                icon: Icons.add_rounded,
-                expanded: true,
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onCreateMore();
-                },
-              ),
-              const SizedBox(height: 8),
-            ],
-            StickerButton(
-              label: 'Envoyer quand même (photo)',
-              icon: Icons.image_outlined,
-              variant: StickerButtonVariant.secondary,
-              height: 46,
-              expanded: true,
-              onPressed: () {
-                Navigator.pop(ctx);
-                sendStickerToChat(context, store: store, pack: pack, sticker: sticker, snack: snack);
-              },
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// Partage les FICHIERS du sticker (image webp et/ou son) dans une discussion.
-/// Attention : WhatsApp les reçoit comme photo / fichier audio, pas comme sticker.
-Future<void> sendStickerToChat(
-  BuildContext context, {
-  required PackStore store,
-  required StickerPack pack,
-  required StickerItem sticker,
-  required SnackFn snack,
-  bool withAudio = false,
-  bool audioOnly = false,
-}) async {
-  if (!WhatsAppService.supported) {
-    snack("L'envoi direct est disponible sur Android.");
-    return;
-  }
-  final apps = await WhatsAppService.installedApps();
-  if (apps.isEmpty) {
-    snack("WhatsApp n'est pas installé sur cet appareil.", isError: true);
-    return;
-  }
-  WhatsAppTarget? target = apps.first;
-  if (apps.length > 1) {
-    if (!context.mounted) return;
-    target = await pickWhatsAppTarget(
-      context,
-      apps,
-      title: 'Envoyer avec…',
-      preferred: store.preferredWhatsApp,
-    );
-    if (target == null) return;
-  }
-
-  final img = store.fileOf(pack, sticker).path;
-  final audio = store.audioOf(pack, sticker)?.path;
-  final List<String> paths;
-  final String mime;
-  if (audioOnly) {
-    if (audio == null) return;
-    paths = [audio];
-    mime = 'audio/*';
-  } else if (withAudio && audio != null) {
-    paths = [img, audio];
-    mime = '*/*';
-  } else {
-    paths = [img];
-    mime = 'image/webp';
-  }
-  final ok = await WhatsAppService.shareToWhatsApp(
-    paths: paths,
-    mimeType: mime,
-    target: target,
-  );
-  if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
 }
 
 Future<WhatsAppTarget?> pickWhatsAppTarget(

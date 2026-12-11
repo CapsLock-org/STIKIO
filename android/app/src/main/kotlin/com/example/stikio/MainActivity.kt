@@ -19,6 +19,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -33,11 +34,11 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
-import kotlin.math.max
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.sonsticker/whatsapp"
+        private const val TAG = "Stikio"
         private const val ADD_PACK_REQUEST = 2912
         private const val ACTION_ADD_PACK = "com.whatsapp.intent.action.ENABLE_STICKER_PACK"
         private const val EXTRA_STICKER_PACK_ID = "sticker_pack_id"
@@ -148,12 +149,16 @@ class MainActivity : FlutterActivity() {
                                 val height = retriever.extractMetadata(
                                     MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT
                                 )?.toIntOrNull() ?: 0
+                                val rotation = retriever.extractMetadata(
+                                    MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
+                                )?.toIntOrNull() ?: 0
                                 runOnUiThread {
                                     result.success(
                                         mapOf(
                                             "durationMs" to durationMs,
                                             "width" to width,
                                             "height" to height,
+                                            "rotation" to rotation,
                                         )
                                     )
                                 }
@@ -166,49 +171,43 @@ class MainActivity : FlutterActivity() {
                     }
                     "extractVideoFrames" -> {
                         val path = call.argument<String>("path")
-                        val startMs = (call.argument<Number>("startMs") ?: 0).toLong()
-                        val endMs = (call.argument<Number>("endMs") ?: 3000).toLong()
-                        val count = (call.argument<Number>("count") ?: 12).toInt().coerceIn(1, 40)
-                        val maxSize = (call.argument<Number>("maxSize") ?: 512).toInt().coerceIn(64, 1024)
                         if (path.isNullOrBlank()) {
                             result.error("INVALID_PATH", "Missing video path", null)
                             return@setMethodCallHandler
                         }
+                        val times = call.argument<List<Number>>("times")
+                            ?.map { it.toLong().coerceAtLeast(0L) }
+                            ?.take(120)
+                            ?.toLongArray()
+                        if (times == null || times.isEmpty()) {
+                            result.error("INVALID_TIMES", "Missing frame times", null)
+                            return@setMethodCallHandler
+                        }
+                        val maxSize = (call.argument<Number>("maxSize") ?: 512).toInt().coerceIn(64, 1024)
+                        val quality = (call.argument<Number>("quality") ?: 90).toInt().coerceIn(50, 100)
+                        val keyframes = call.argument<Boolean>("keyframes") ?: false
                         thread {
-                            val retriever = MediaMetadataRetriever()
+                            val t0 = System.nanoTime()
                             try {
-                                retriever.setDataSource(path)
-                                val frames = ArrayList<ByteArray>(count)
-                                val span = (endMs - startMs).coerceAtLeast(1L)
-                                for (i in 0 until count) {
-                                    val timeMs = if (count == 1) startMs else startMs + (span * i) / (count - 1)
-                                    val bmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                                        retriever.getScaledFrameAtTime(
-                                            timeMs * 1000L,
-                                            MediaMetadataRetriever.OPTION_CLOSEST,
-                                            maxSize,
-                                            maxSize
-                                        )
-                                    } else {
-                                        retriever.getFrameAtTime(
-                                            timeMs * 1000L,
-                                            MediaMetadataRetriever.OPTION_CLOSEST
-                                        )
-                                    }
-                                    if (bmp != null) {
-                                        val scaled = scaleBitmapIfNeeded(bmp, maxSize)
-                                        val out = ByteArrayOutputStream()
-                                        scaled.compress(Bitmap.CompressFormat.JPEG, 88, out)
-                                        frames.add(out.toByteArray())
-                                        if (scaled !== bmp) scaled.recycle()
-                                        bmp.recycle()
+                                val frames = if (keyframes) {
+                                    VideoFrames.keyframes(path, times, maxSize, quality)
+                                } else {
+                                    try {
+                                        VideoFrames.sequence(path, times, maxSize, quality)
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "Décodage en un passage impossible ($e) : méthode lente.")
+                                        VideoFrames.closest(path, times, maxSize, quality)
                                     }
                                 }
+                                Log.i(
+                                    TAG,
+                                    "extractVideoFrames ${times.size} images " +
+                                        "(${if (keyframes) "clés" else "exactes"}) en " +
+                                        "${(System.nanoTime() - t0) / 1_000_000} ms",
+                                )
                                 runOnUiThread { result.success(frames) }
                             } catch (e: Exception) {
                                 runOnUiThread { result.error("FRAME_EXTRACT_ERROR", e.message, null) }
-                            } finally {
-                                try { retriever.release() } catch (_: Exception) {}
                             }
                         }
                     }
@@ -381,15 +380,6 @@ class MainActivity : FlutterActivity() {
             MediaScannerConnection.scanFile(this, arrayOf(dst.absolutePath), arrayOf("video/mp4"), null)
         }
         return "saved"
-    }
-
-    private fun scaleBitmapIfNeeded(bmp: Bitmap, maxSize: Int): Bitmap {
-        val largest = max(bmp.width, bmp.height)
-        if (largest <= maxSize) return bmp
-        val ratio = maxSize.toFloat() / largest.toFloat()
-        val w = (bmp.width * ratio).toInt().coerceAtLeast(1)
-        val h = (bmp.height * ratio).toInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(bmp, w, h, true)
     }
 
     /**

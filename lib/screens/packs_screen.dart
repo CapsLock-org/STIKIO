@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/sticker_models.dart';
 import '../services/pack_store.dart';
+import '../services/sound_library.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
+import '../widgets/create_flow.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/whatsapp_flow.dart';
-import 'editor_screen.dart';
 import 'pack_screen.dart';
+import 'sounds_screen.dart';
 
-/// Accueil : création express + liste de tous les packs.
+/// Accueil : onglets « Stickers » et « Sons », bouton « Créer » au centre.
 class PacksScreen extends StatefulWidget {
-  const PacksScreen({super.key, required this.store});
+  const PacksScreen({super.key, required this.store, required this.sounds});
   final PackStore store;
+  final SoundLibrary sounds;
 
   @override
   State<PacksScreen> createState() => _PacksScreenState();
@@ -24,6 +28,7 @@ class _PacksScreenState extends State<PacksScreen> {
   final ImagePicker _picker = ImagePicker();
   final Map<String, PackWhatsAppStatus> _status = {};
   String? _publishingId;
+  int _tab = 0;
 
   PackStore get store => widget.store;
 
@@ -43,9 +48,7 @@ class _PacksScreenState extends State<PacksScreen> {
 
   void _snack(String message, {bool isError = false, bool isSuccess = false}) {
     if (!mounted) return;
-    final bg = isError
-        ? StikioColors.erreur
-        : (isSuccess ? StikioColors.succes : StikioColors.encre);
+    final bg = isError ? StikioColors.erreur : (isSuccess ? StikioColors.succes : StikioColors.encre);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(backgroundColor: bg, content: Text(message)));
@@ -56,6 +59,7 @@ class _PacksScreenState extends State<PacksScreen> {
       MaterialPageRoute(
         builder: (_) => PackScreen(
           store: store,
+          sounds: widget.sounds,
           pack: p,
           justSavedId: justSavedId,
           syncOnOpen: syncOnOpen,
@@ -80,10 +84,7 @@ class _PacksScreenState extends State<PacksScreen> {
               autofocus: true,
               maxLength: 50,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Nom du pack',
-                hintText: 'Ex. Réactions de la team',
-              ),
+              decoration: const InputDecoration(labelText: 'Nom du pack'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -94,15 +95,8 @@ class _PacksScreenState extends State<PacksScreen> {
           ],
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
-          ),
-          StickerButton(
-            label: 'Créer',
-            height: 44,
-            onPressed: () => Navigator.pop(ctx, true),
-          ),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          StickerButton(label: 'Créer', height: 44, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -111,7 +105,7 @@ class _PacksScreenState extends State<PacksScreen> {
     if (mounted) _openPack(p);
   }
 
-  /// Pack cible d'une création rapide (+ indique s'il vient d'être créé).
+  /// Pack cible d'une création depuis l'accueil (+ indique s'il vient d'être créé).
   Future<(StickerPack, bool)> _targetPack() async {
     final before = store.packs.length;
     final pack = await store.packForNewSticker();
@@ -123,29 +117,34 @@ class _PacksScreenState extends State<PacksScreen> {
     if (created && pack.stickers.isEmpty) await store.deletePack(pack);
   }
 
-  Future<void> _quickStudio({bool text = false, bool sound = false}) async {
+  /// Bouton « Créer » (et « Créer un sticker » depuis l'onglet Sons).
+  Future<void> _create({PickedSound? sound}) async {
+    final source = await showCreateSheet(context, sound: sound);
+    if (source == null || !mounted) return;
     final (pack, created) = await _targetPack();
     if (!mounted) return;
-    final savedId = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        builder: (_) => EditorScreen(
-          store: store,
-          pack: pack,
-          startWithTextMode: text,
-          startOnSoundTab: sound,
-        ),
-      ),
-    );
-    if (savedId != null) {
-      if (mounted) _openPack(pack, justSavedId: savedId);
-    } else {
-      await _dropIfUnused(pack, created);
+    if (source == CreateSource.express) {
+      await _express(pack, created);
+      return;
     }
+    final savedId = await createSticker(
+      context,
+      store: store,
+      sounds: widget.sounds,
+      pack: pack,
+      source: source,
+      sound: sound,
+    );
+    if (savedId == null) {
+      await _dropIfUnused(pack, created);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _tab = 0);
+    _openPack(pack, justSavedId: savedId);
   }
 
-  Future<void> _quickExpress() async {
-    final (pack, created) = await _targetPack();
-    if (!mounted) return;
+  Future<void> _express(StickerPack pack, bool created) async {
     final remaining = StickerPack.maxStickers - pack.stickers.length;
     final opts = await showBatchOptionsSheet(context, remaining: remaining);
     if (opts == null || !mounted) {
@@ -171,19 +170,16 @@ class _PacksScreenState extends State<PacksScreen> {
     if (r == null || !mounted) return;
     if (r.created == 0) await _dropIfUnused(pack, created);
     _snack('${r.created} sticker(s) ajouté(s) à « ${pack.name} »', isSuccess: r.created > 0);
-    if (r.created > 0) _openPack(pack, syncOnOpen: true);
+    if (r.created > 0) {
+      setState(() => _tab = 0);
+      _openPack(pack, syncOnOpen: true);
+    }
   }
 
   Future<void> _quickPublish(StickerPack p) async {
     setState(() => _publishingId = p.identifier);
     try {
-      await publishPackFlow(
-        context,
-        store: store,
-        pack: p,
-        snack: _snack,
-        onDone: _refreshStatuses,
-      );
+      await publishPackFlow(context, store: store, pack: p, snack: _snack, onDone: _refreshStatuses);
     } finally {
       if (mounted) setState(() => _publishingId = null);
     }
@@ -191,162 +187,82 @@ class _PacksScreenState extends State<PacksScreen> {
 
   // ---------------------------------------------------------------------------
 
-  Widget _quickAction({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    bool accent = false,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-          decoration: BoxDecoration(
-            color: accent ? StikioColors.soleil : StikioColors.white,
-            borderRadius: BorderRadius.circular(StikioRadius.lg),
-            boxShadow: [
-              BoxShadow(
-                color: accent ? StikioColors.soleilDark : StikioColors.violet.withValues(alpha: 0.18),
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: accent ? StikioColors.encre : StikioColors.violet, size: 26),
-              const SizedBox(height: 8),
-              Text(title, style: StikioTypography.bodyBold(context).copyWith(fontSize: 14)),
-              Text(
-                subtitle,
-                style: StikioTypography.caption(context).copyWith(fontSize: 11),
-                maxLines: 2,
-              ),
-            ],
-          ),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            _buildStickersTab(),
+            SoundsTab(library: widget.sounds, onCreate: (p) => _create(sound: p)),
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _buildHero() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: StikioColors.violet,
-        borderRadius: BorderRadius.circular(StikioRadius.xl),
-        boxShadow: const [BoxShadow(color: StikioColors.violetDark, offset: Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Crée. Envoie. Fais rire.',
-            style: StikioTypography.title(context, color: StikioColors.white).copyWith(fontSize: 24),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Tes stickers arrivent dans WhatsApp en un seul tap.',
-            style: StikioTypography.caption(context, color: StikioColors.lavande),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              _quickAction(
-                icon: Icons.auto_awesome_rounded,
-                title: 'Pack express',
-                subtitle: 'Photos → stickers IA',
-                accent: true,
-                onTap: _quickExpress,
-              ),
-              const SizedBox(width: 10),
-              _quickAction(
-                icon: Icons.brush_outlined,
-                title: 'Studio',
-                subtitle: 'Photo, vidéo, GIF',
-                onTap: _quickStudio,
-              ),
-              const SizedBox(width: 10),
-              _quickAction(
-                icon: Icons.title_rounded,
-                title: 'Texte',
-                subtitle: 'Réactions animées',
-                onTap: () => _quickStudio(text: true),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _buildSoundBanner(),
-        ],
+      bottomNavigationBar: _HomeBar(
+        selected: _tab,
+        onSelect: (i) => setState(() => _tab = i),
+        onCreate: () => _create(),
       ),
     );
   }
 
-  /// Entrée « Sticker sonore » : photo / vidéo + voix, son ou bruitage.
-  Widget _buildSoundBanner() {
-    return Material(
-      color: StikioColors.encre,
-      borderRadius: BorderRadius.circular(StikioRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(StikioRadius.lg),
-        onTap: () => _quickStudio(sound: true),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(color: StikioColors.soleil, shape: BoxShape.circle),
-                child: const Icon(Icons.volume_up_rounded, color: StikioColors.encre),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildStickersTab() {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final packs = store.packs;
+        return CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 8, 10),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'Sticker sonore',
-                            overflow: TextOverflow.ellipsis,
-                            style: StikioTypography.bodyBold(context, color: StikioColors.white)
-                                .copyWith(fontSize: 15),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: StikioColors.soleil,
-                            borderRadius: BorderRadius.circular(StikioRadius.pill),
-                          ),
-                          child: Text(
-                            'NOUVEAU',
-                            style: StikioTypography.caption(context, color: StikioColors.encre)
-                                .copyWith(fontSize: 10, fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'Photo ou vidéo + ta voix, un son ou un bruitage',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: StikioTypography.caption(context, color: StikioColors.lavande)
-                          .copyWith(fontSize: 12),
+                    const StikioLogo(markSize: 30, fontSize: 26),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Nouveau pack',
+                      icon: const Icon(Icons.create_new_folder_outlined, color: StikioColors.encre),
+                      onPressed: _newPack,
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: StikioColors.white),
-            ],
+            ),
+            if (packs.isEmpty)
+              SliverFillRemaining(hasScrollBody: false, child: _buildEmpty())
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 16),
+                sliver: SliverList.builder(
+                  itemCount: packs.length,
+                  itemBuilder: (_, i) => _buildPackCard(packs[i]),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildEmpty() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 0, 32, 48),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const StikioMark(size: 72),
+          const SizedBox(height: 16),
+          Text('Aucun sticker', style: StikioTypography.subtitle(context)),
+          const SizedBox(height: 20),
+          StickerButton(
+            label: 'Créer un sticker',
+            icon: Icons.add_rounded,
+            onPressed: () => _create(),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -354,21 +270,10 @@ class _PacksScreenState extends State<PacksScreen> {
   Widget _buildPackCard(StickerPack p) {
     final n = p.stickers.length;
     final status = _status[p.identifier] ?? PackWhatsAppStatus.empty;
-    final previews = p.stickers.take(4).toList();
+    final previews = p.stickers.take(5).toList();
 
-    // État WhatsApp lisible d'un coup d'œil (comme Stickify : « Add » / « Added »).
-    final Widget trailing;
-    if (!p.isPublishable) {
-      final missing = StickerPack.minStickers - n;
-      trailing = _PackPill(
-        label: 'Encore $missing',
-        icon: Icons.add_rounded,
-        background: StikioColors.soleil,
-        foreground: StikioColors.encre,
-        relief: StikioColors.soleilDark,
-        onTap: () => _openPack(p),
-      );
-    } else if (status.addedSomewhere) {
+    Widget? trailing;
+    if (status.addedSomewhere) {
       trailing = _PackPill(
         label: 'Ouvrir',
         icon: Icons.check_circle_rounded,
@@ -376,10 +281,10 @@ class _PacksScreenState extends State<PacksScreen> {
         foreground: StikioColors.succes,
         onTap: () => openPackInWhatsApp(context, store: store, status: status, snack: _snack),
       );
-    } else {
+    } else if (p.isPublishable) {
       trailing = _PackPill(
         label: 'Ajouter',
-        icon: Icons.add_to_home_screen_rounded,
+        icon: Icons.add_rounded,
         background: StikioColors.whatsapp,
         foreground: StikioColors.white,
         relief: StikioColors.whatsappDark,
@@ -389,7 +294,7 @@ class _PacksScreenState extends State<PacksScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Material(
         color: StikioColors.white,
         borderRadius: BorderRadius.circular(StikioRadius.lg),
@@ -400,14 +305,14 @@ class _PacksScreenState extends State<PacksScreen> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(StikioRadius.lg),
-              border: Border.all(color: StikioColors.lavande, width: 2),
+              border: Border.all(color: StikioColors.lavande, width: 1.5),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    SizedBox(width: 56, height: 56, child: PackTrayThumb(store: store, pack: p)),
+                    SizedBox(width: 48, height: 48, child: PackTrayThumb(store: store, pack: p)),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -419,65 +324,44 @@ class _PacksScreenState extends State<PacksScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 2),
                           Text(
-                            '${p.publisher} · $n/${StickerPack.maxStickers}${p.animated ? ' · animé' : ''}',
+                            '$n sticker${n > 1 ? 's' : ''}${p.animated ? (n > 1 ? ' · animés' : ' · animé') : ''}',
                             style: StikioTypography.caption(context),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (status.addedSomewhere)
-                            Text(
-                              status.addedEverywhere
-                                  ? 'Dans WhatsApp ✓'
-                                  : 'Dans ${status.addedIn.entries.where((e) => e.value).map((e) => e.key.label).join(', ')} ✓',
-                              style: StikioTypography.caption(context, color: StikioColors.succes)
-                                  .copyWith(fontWeight: FontWeight.w700),
-                            ),
                         ],
                       ),
                     ),
-                    trailing,
+                    ?trailing,
                   ],
-                ),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(StikioRadius.pill),
-                  child: LinearProgressIndicator(
-                    minHeight: 6,
-                    value: n / StickerPack.maxStickers,
-                    color: p.isPublishable ? StikioColors.violet : StikioColors.soleilDark,
-                    backgroundColor: StikioColors.lavande,
-                  ),
                 ),
                 if (previews.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      for (final s in previews) ...[
+                      for (var i = 0; i < 5; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
                         Expanded(
                           child: AspectRatio(
                             aspectRatio: 1,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: StikioColors.papier,
-                                borderRadius: BorderRadius.circular(StikioRadius.md),
-                              ),
-                              child: Image.file(
-                                store.fileOf(p, s),
-                                fit: BoxFit.contain,
-                                gaplessPlayback: true,
-                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                              ),
-                            ),
+                            child: i < previews.length
+                                ? Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: StikioColors.papier,
+                                      borderRadius: BorderRadius.circular(StikioRadius.md),
+                                    ),
+                                    child: Image.file(
+                                      store.fileOf(p, previews[i]),
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                      ],
-                      for (var i = previews.length; i < 4; i++) ...[
-                        const Expanded(child: SizedBox()),
-                        const SizedBox(width: 6),
                       ],
                     ],
                   ),
@@ -489,119 +373,124 @@ class _PacksScreenState extends State<PacksScreen> {
       ),
     );
   }
+}
 
-  Widget _buildEmpty() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
-      child: Column(
-        children: [
-          const StikioMark(size: 64),
-          const SizedBox(height: 14),
-          Text('Aucun pack pour l’instant', style: StikioTypography.subtitle(context)),
-          const SizedBox(height: 6),
-          Text(
-            'Lance le Pack express : choisis quelques photos, Stikio les détoure et '
-            'les transforme en stickers WhatsApp.',
-            textAlign: TextAlign.center,
-            style: StikioTypography.body(context, color: StikioColors.encreDouce),
-          ),
-          const SizedBox(height: 18),
-          StickerButton(
-            label: 'Créer mon premier pack',
-            icon: Icons.add_rounded,
-            expanded: true,
-            onPressed: _newPack,
-          ),
-        ],
-      ),
-    );
-  }
+/// Barre du bas : Stickers · Créer · Sons.
+class _HomeBar extends StatelessWidget {
+  const _HomeBar({required this.selected, required this.onSelect, required this.onCreate});
+  final int selected;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onCreate;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        final packs = store.packs;
-        return Scaffold(
-          body: SafeArea(
-            child: CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                    child: Row(
-                      children: [
-                        const StikioLogo(markSize: 34, fontSize: 28),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: StikioColors.lavande,
-                            borderRadius: BorderRadius.circular(StikioRadius.pill),
-                          ),
-                          child: Text(
-                            '${packs.length} pack${packs.length > 1 ? 's' : ''} · ${store.totalStickers} stickers',
-                            style: StikioTypography.caption(context, color: StikioColors.violet)
-                                .copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ),
+    Widget item(int i, IconData icon, IconData activeIcon, String label) {
+      final on = selected == i;
+      final color = on ? StikioColors.violet : StikioColors.encreDouce;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: label,
+          excludeSemantics: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelect(i);
+            },
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 56,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: on ? StikioColors.lavande : Colors.transparent,
+                    borderRadius: BorderRadius.circular(StikioRadius.pill),
                   ),
+                  child: Icon(on ? activeIcon : icon, color: color, size: 23),
                 ),
-                SliverToBoxAdapter(child: _buildHero()),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('MES PACKS', style: StikioTypography.kicker(context)),
-                        ),
-                        StickerChip(
-                          label: 'Nouveau pack',
-                          selected: false,
-                          leading: const Icon(Icons.add_rounded, size: 18, color: StikioColors.violet),
-                          onTap: _newPack,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                if (packs.isEmpty)
-                  SliverToBoxAdapter(child: _buildEmpty())
-                else
-                  SliverList.builder(
-                    itemCount: packs.length,
-                    itemBuilder: (_, i) => _buildPackCard(packs[i]),
-                  ),
-                SliverToBoxAdapter(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
-                      child: Text(
-                        'FAIT PAR CAPSLOCK',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2.4,
-                          color: StikioColors.encreDouce,
-                        ),
-                      ),
-                    ),
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 12,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    color: color,
                   ),
                 ),
               ],
             ),
           ),
-        );
-      },
+        ),
+      );
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: StikioColors.white,
+        border: Border(top: BorderSide(color: StikioColors.lavande)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(
+            children: [
+              item(0, Icons.collections_bookmark_outlined, Icons.collections_bookmark_rounded, 'Stickers'),
+              Semantics(
+                button: true,
+                label: 'Créer un sticker',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.mediumImpact();
+                    onCreate();
+                  },
+                  child: SizedBox(
+                    width: 96,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 64,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: StikioColors.soleil,
+                            borderRadius: BorderRadius.circular(StikioRadius.pill),
+                            boxShadow: const [
+                              BoxShadow(color: StikioColors.soleilDark, offset: Offset(0, 3)),
+                            ],
+                          ),
+                          child: const Icon(Icons.add_rounded, color: StikioColors.encre, size: 28),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Créer',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: StikioColors.encre,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              item(1, Icons.graphic_eq_rounded, Icons.graphic_eq_rounded, 'Sons'),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-/// Bouton-pilule d'état d'un pack sur l'accueil.
+/// Pilule d'état d'un pack (Ajouter / Ouvrir).
 class _PackPill extends StatelessWidget {
   const _PackPill({
     required this.label,
@@ -626,11 +515,12 @@ class _PackPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: loading ? null : onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 40, minWidth: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(StikioRadius.pill),
@@ -641,8 +531,8 @@ class _PackPill extends StatelessWidget {
             children: [
               if (loading)
                 SizedBox(
-                  width: 18,
-                  height: 18,
+                  width: 16,
+                  height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2.2, color: foreground),
                 )
               else

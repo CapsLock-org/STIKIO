@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -6,29 +7,46 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import '../models/sticker_draft.dart';
 import '../models/sticker_models.dart';
+import '../services/media_import.dart';
 import '../services/pack_store.dart';
 import '../services/sound_engine.dart';
-import '../services/sound_fx.dart';
+import '../services/sound_library.dart';
 import '../services/sticker_renderer.dart';
 import '../services/webp_animator.dart';
-import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/audio_trimmer.dart';
 import '../widgets/crop_cut_dialog.dart';
 import '../widgets/emoji_picker_sheet.dart';
+import '../widgets/sound_browser.dart';
 import '../widgets/stikio_widgets.dart';
-import '../widgets/video_trim_sheet.dart';
+import '../widgets/tool_ui.dart';
 
-enum _StudioTab { source, style, text, draw, motion, audio, emoji }
+/// Outils du studio, du plus utile au moins utile (comme l'éditeur de
+/// stickers de WhatsApp : découpe, texte, son, emoji, dessin).
+enum EditorTool {
+  image('Image', Icons.image_outlined),
+  text('Texte', Icons.text_fields_rounded),
+  sound('Son', Icons.graphic_eq_rounded),
+  emoji('Emoji', Icons.emoji_emotions_outlined),
+  draw('Dessin', Icons.brush_outlined),
+  effects('Effets', Icons.auto_awesome_outlined);
 
-/// Outil actif sur le canvas.
+  const EditorTool(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+/// Pinceau actif sur la toile.
 enum _Brush { none, erase, restore, draw }
+
+/// Ce que déplace le geste en cours.
+enum _Drag { image, text, stamp, stroke }
 
 class _EditorSnapshot {
   _EditorSnapshot({
@@ -76,45 +94,49 @@ class EditorScreen extends StatefulWidget {
   const EditorScreen({
     super.key,
     required this.store,
+    required this.sounds,
     required this.pack,
     this.editingSticker,
-    this.startWithTextMode = false,
-    this.startOnSoundTab = false,
+    this.source,
+    this.initialSound,
+    this.startWithText = false,
+    this.startTool,
   });
 
   final PackStore store;
+  final SoundLibrary sounds;
 
   /// Pack de destination du sticker.
   final StickerPack pack;
   final StickerItem? editingSticker;
-  final bool startWithTextMode;
 
-  /// Ouvre directement l'onglet « Son » (parcours sticker sonore).
-  final bool startOnSoundTab;
+  /// Média choisi avant le studio (galerie, caméra, vidéo coupée).
+  final StickerSource? source;
+
+  /// Son choisi avant le studio (onglet « Sons »).
+  final PickedSound? initialSound;
+
+  /// Sticker texte : commence par un mot à taper.
+  final bool startWithText;
+  final EditorTool? startTool;
 
   @override
   State<EditorScreen> createState() => _EditorScreenState();
 }
 
-class _EditorScreenState extends State<EditorScreen>
-    with SingleTickerProviderStateMixin {
-  static const List<Color> _paletteColors = [
-    StikioColors.white,
-    StikioColors.encre,
-    StikioColors.violet,
-    StikioColors.soleil,
-    StikioColors.lavande,
-    StikioColors.erreur,
-    StikioColors.succes,
-    Color(0xFF00B4D8),
-  ];
+class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderStateMixin {
+  static const double _panelHeight = 190;
 
-  static const List<String> _quickTypoPresets = [
+  static const List<String> _quickWords = [
     'WOW', 'MDR', 'OUI', 'NON', 'GG', 'BRAVO', 'CHUT', 'TOP !',
   ];
 
-  final ImagePicker _picker = ImagePicker();
+  static const List<String> _quickEmojis = [
+    '😂', '🔥', '❤️', '😍', '👍', '💯', '✨', '😭', '🎉', '👀', '💀', '🙏', '😎', '💥', '👑',
+  ];
+
   final TextEditingController _textCtrl = TextEditingController();
+  final FocusNode _textFocus = FocusNode();
   final AudioPlayer _player = AudioPlayer();
   final AudioRecorder _recorder = AudioRecorder();
 
@@ -128,7 +150,10 @@ class _EditorScreenState extends State<EditorScreen>
   int _videoFrameDurationMs = 100;
   Timer? _videoTimer;
 
-  // Transform
+  /// Vidéo importée pendant cette séance et passage gardé (« Couper »).
+  VideoClip? _video;
+
+  // Transformation de l'image
   double _scale = 1.0;
   double _startScale = 1.0;
   Offset _offset = Offset.zero;
@@ -138,7 +163,7 @@ class _EditorScreenState extends State<EditorScreen>
   bool _flipV = false;
   bool _isDraggingCanvas = false;
 
-  // Style & Cadre
+  // Style
   StickerShape _shape = StickerShape.none;
   Color? _backgroundColor;
   double _outlineWidth = 0.0;
@@ -148,7 +173,7 @@ class _EditorScreenState extends State<EditorScreen>
   double _brightness = 0.0;
   double _contrast = 1.0;
 
-  // Détourage / Gomme / Dessin
+  // Détourage / gomme / dessin
   double _bgTolerance = 0.18;
   bool _bgRemoved = false;
   bool _aiCut = false;
@@ -156,19 +181,22 @@ class _EditorScreenState extends State<EditorScreen>
   String? _processingLabel;
   _Brush _brush = _Brush.none;
   bool get _eraserMode => _brush == _Brush.erase || _brush == _Brush.restore;
-  bool get _drawMode => _brush == _Brush.draw;
-  double _brushWidth = 24.0;
+  double _eraserWidth = 28.0;
+  double _drawWidth = 14.0;
   Color _brushColor = StikioColors.soleil;
   List<DoodleStroke> _eraserStrokes = [];
   List<DoodleStroke> _doodleStrokes = [];
   DoodleStroke? _activeStroke;
 
-  // Tampons & Textes
+  // Calques
   List<EmojiStamp> _stamps = [];
   List<StickerTextLayer> _textLayers = [];
   String? _selectedLayerId;
+  _Drag _drag = _Drag.image;
+  double _layerStartScale = 1;
+  double _layerStartRotation = 0;
 
-  // Animation (effets)
+  // Animation
   StickerMotion _motion = StickerMotion.none;
   int _motionFrameMs = 70;
   static const int _motionFrames = 16;
@@ -177,15 +205,24 @@ class _EditorScreenState extends State<EditorScreen>
     duration: const Duration(milliseconds: 1120),
   );
 
-  // Métadonnées WhatsApp & Audio
+  /// Emojis WhatsApp du sticker modifié (gardés tels quels).
   final List<String> _emojis = [];
 
+  // Son
   /// Son final (découpé + effets) enregistré avec le sticker.
   String? _audioPath;
 
   /// Son brut choisi (micro, fichier, vidéo, bruitage), avant traitement.
   String? _audioSrc;
+  String? _initialAudioSrc;
   String _audioSrcLabel = '';
+  SoundKind _audioKind = SoundKind.file;
+
+  /// Id dans « Mes sons » (null : le son n'y est pas encore).
+  String? _audioSavedId;
+
+  /// Son de la vidéo importée, pour pouvoir y revenir.
+  String? _videoAudioPath;
   AudioAnalysis? _audioInfo;
   int _trimStartMs = 0;
   int _trimDurMs = SoundEngine.recommendedSoundMs;
@@ -198,18 +235,21 @@ class _EditorScreenState extends State<EditorScreen>
   bool _processingAudio = false;
   int _playPosMs = 0;
   StreamSubscription<Duration>? _posSub;
-  static const int _maxRecordSeconds = 30;
 
   bool _recording = false;
   bool _playingAudio = false;
   int _recordSeconds = 0;
   Timer? _recordTimer;
 
-  // Historique Undo / Redo
+  // Historique
   final List<_EditorSnapshot> _undoStack = [];
   final List<_EditorSnapshot> _redoStack = [];
 
-  _StudioTab _tab = _StudioTab.source;
+  // Interface
+  EditorTool _tool = EditorTool.image;
+  int _textTab = 0;
+  bool _textAccentColor = false;
+  int _fxTab = 0;
   bool _saving = false;
 
   @override
@@ -226,16 +266,22 @@ class _EditorScreenState extends State<EditorScreen>
     _posSub = _player.onPositionChanged.listen((p) {
       if (mounted && _playingAudio) setState(() => _playPosMs = p.inMilliseconds);
     });
-    if (widget.startOnSoundTab) _tab = _StudioTab.audio;
-    _initFromExistingOrPreset();
+    _tool = widget.startTool ??
+        (widget.startWithText
+            ? EditorTool.text
+            : (widget.initialSound != null ? EditorTool.sound : EditorTool.image));
+    _init();
   }
 
-  Future<void> _initFromExistingOrPreset() async {
+  Future<void> _init() async {
     final existing = widget.editingSticker;
     if (existing != null) {
       _emojis.addAll(existing.emojis);
       final existingAudio = widget.store.audioOf(widget.pack, existing)?.path;
-      if (existingAudio != null) _loadExistingAudio(existingAudio);
+      if (existingAudio != null) {
+        _initialAudioSrc = existingAudio;
+        _loadExistingAudio(existingAudio);
+      }
       final file = widget.store.fileOf(widget.pack, existing);
       if (await file.exists()) {
         final bytes = await file.readAsBytes();
@@ -257,19 +303,36 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
 
-    if (widget.startWithTextMode) {
-      _activateTypoMode('WOW', bg: StikioColors.violet, textCol: StikioColors.white);
-      _tab = _StudioTab.text;
+    // Le son choisi dans « Sons » passe avant celui de la vidéo.
+    final sound = widget.initialSound;
+    if (sound != null) {
+      await _setAudioSource(
+        sound.path,
+        label: sound.label,
+        kind: sound.kind,
+        savedId: sound.savedId,
+        keepAll: true,
+      );
     }
+    final src = widget.source;
+    if (src != null) await _applySource(src, record: false);
+    if (!mounted) return;
+    if (widget.startWithText) {
+      _activateTypoMode('WOW', record: false);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _focusText(selectAll: true));
+    }
+    if (src != null && src.isPhoto) await _toggleAiCutout(auto: true);
   }
 
   @override
   void dispose() {
+    unawaited(MediaImport.discardPicked(_video?.path));
     _motionCtrl.dispose();
     _videoTimer?.cancel();
     _recordTimer?.cancel();
     _posSub?.cancel();
     _textCtrl.dispose();
+    _textFocus.dispose();
     _player.dispose();
     _recorder.dispose();
     super.dispose();
@@ -287,7 +350,7 @@ class _EditorScreenState extends State<EditorScreen>
       );
   }
 
-  // ---------- Undo / Redo ----------
+  // ---------------------------------------------------------------- historique
 
   _EditorSnapshot _captureSnapshot() => _EditorSnapshot(
         scale: _scale,
@@ -335,6 +398,11 @@ class _EditorScreenState extends State<EditorScreen>
       _doodleStrokes = s.doodleStrokes.map((e) => e.copy()).toList();
       _stamps = s.stamps.map((e) => e.copy()).toList();
       _textLayers = s.textLayers.map((e) => e.copy()).toList();
+      if (_selectedLayerId != null &&
+          !_stamps.any((x) => x.id == _selectedLayerId) &&
+          !_textLayers.any((x) => x.id == _selectedLayerId)) {
+        _selectedLayerId = null;
+      }
       _syncTextController();
     });
     _setMotion(s.motion, record: false);
@@ -383,7 +451,31 @@ class _EditorScreenState extends State<EditorScreen>
         showGuides: !forExport && _isDraggingCanvas,
       );
 
-  // ---------- Image & Détourage ----------
+  // --------------------------------------------------------------- outils
+
+  void _selectTool(EditorTool t) {
+    if (t != EditorTool.text) _textFocus.unfocus();
+    setState(() {
+      _tool = t;
+      _brush = switch (t) {
+        EditorTool.draw => _Brush.draw,
+        EditorTool.image => _eraserMode ? _brush : _Brush.none,
+        _ => _Brush.none,
+      };
+      if (t == EditorTool.text) {
+        if (!_textLayers.any((l) => l.id == _selectedLayerId)) {
+          _selectedLayerId = _textLayers.isEmpty ? null : _textLayers.last.id;
+        }
+        _syncTextController();
+      } else if (t == EditorTool.emoji) {
+        if (!_stamps.any((s) => s.id == _selectedLayerId)) _selectedLayerId = null;
+      } else {
+        _selectedLayerId = null;
+      }
+    });
+  }
+
+  // ------------------------------------------------------------- image
 
   void _stopVideoLoop() {
     _videoTimer?.cancel();
@@ -405,116 +497,114 @@ class _EditorScreenState extends State<EditorScreen>
     );
   }
 
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final x = await _picker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        maxHeight: 1600,
-      );
-      if (x == null) return;
-      final img = await StickerRenderer.decode(await x.readAsBytes());
-      _pushHistory();
-      _stopVideoLoop();
-      setState(() {
-        _videoFrames = [];
-        _originalImage = img;
-        _image = img;
-        _bgRemoved = false;
-        _scale = 1.0;
-        _offset = Offset.zero;
-        _rotation = 0.0;
-        _flipH = false;
-        _flipV = false;
-        _eraserStrokes = [];
-        _aiCut = false;
-        _videoFramesOriginal = [];
-      });
-    } catch (e) {
-      _snack("Impossible de charger l'image : $e", isError: true);
+  /// Nouveau média (photo, vidéo coupée, GIF) à la place de l'image actuelle.
+  Future<void> _applySource(StickerSource src, {bool record = true}) async {
+    if (record) _pushHistory();
+    _stopVideoLoop();
+    final animated = src.animated;
+    final previous = _video;
+    if (previous != null && previous.path != src.video?.path) {
+      unawaited(MediaImport.discardPicked(previous.path));
     }
-  }
-
-  /// Import d'un GIF ou WebP animé (ou d'une image fixe de ces formats).
-  Future<void> _pickAnimatedFile() async {
-    try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: const ['gif', 'webp', 'png', 'jpg', 'jpeg'],
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      final decoded = await StickerRenderer.decodeFrames(bytes);
-      if (decoded.frames.isEmpty || !mounted) return;
-      _pushHistory();
-      _stopVideoLoop();
-      final animated = decoded.frames.length > 1;
-      setState(() {
-        _videoFrames = animated ? decoded.frames : [];
-        _videoFramesOriginal = _videoFrames;
-        _videoFrameDurationMs = animated ? decoded.frameDurationMs : 100;
-        _videoFrameIndex = 0;
-        _originalImage = decoded.frames.first;
-        _image = decoded.frames.first;
-        _bgRemoved = false;
-        _aiCut = false;
-        _scale = 1.0;
-        _offset = Offset.zero;
-        _rotation = 0.0;
-        _flipH = false;
-        _flipV = false;
-        _eraserStrokes = [];
-      });
-      if (animated) {
-        _startVideoLoop();
-        _snack('${decoded.frames.length} images importées · sticker animé');
+    setState(() {
+      _video = src.video;
+      _videoFrames = animated ? src.frames : [];
+      _videoFramesOriginal = _videoFrames;
+      _videoFrameDurationMs = animated ? src.frameDurationMs : 100;
+      _videoFrameIndex = 0;
+      _originalImage = src.frames.first;
+      _image = src.frames.first;
+      _bgRemoved = false;
+      _aiCut = false;
+      _scale = 1.0;
+      _offset = Offset.zero;
+      _rotation = 0.0;
+      _flipH = false;
+      _flipV = false;
+      _eraserStrokes = [];
+      if (_eraserMode) _brush = _Brush.none;
+    });
+    if (animated) _startVideoLoop();
+    final videoAudio = src.audioPath;
+    if (videoAudio != null) {
+      _videoAudioPath = videoAudio;
+      // Le son de la vidéo ne remplace qu'un autre son de vidéo.
+      if (_audioSrc == null || _audioKind == SoundKind.video) {
+        await _setAudioSource(videoAudio, label: 'Son de la vidéo', kind: SoundKind.video, keepAll: true);
       }
-    } catch (e) {
-      _snack('Fichier illisible : $e', isError: true);
     }
   }
 
-  Future<void> _pickVideo() async {
-    if (!WhatsAppService.supported) {
-      _snack("L'import vidéo est disponible sur Android.");
+  Future<void> _pickMedia({bool camera = false, bool videoOnly = false}) async {
+    try {
+      final src = camera
+          ? await MediaImport.fromCamera()
+          : videoOnly
+              ? await MediaImport.fromVideoGallery(context)
+              : await MediaImport.fromGallery(context);
+      if (src == null || !mounted) return;
+      await _applySource(src);
+      if (src.isPhoto) await _toggleAiCutout(auto: true);
+    } on UnsupportedError {
+      _snack('La vidéo est disponible sur Android.');
+    } catch (e) {
+      _snack('Impossible d’ouvrir ce fichier : $e', isError: true);
+    }
+  }
+
+  /// Rouvre « Couper » sur le passage actuel : seules les images (et le son
+  /// s'il vient de la vidéo) changent ; cadrage, textes, emojis et effets restent.
+  Future<void> _retrimVideo() async {
+    final clip = _video;
+    if (clip == null || _processingBg || _saving) return;
+    if (!File(clip.path).existsSync()) {
+      setState(() => _video = null);
+      _snack('Vidéo introuvable : choisis-la à nouveau.', isError: true);
       return;
     }
+    final wasCut = _aiCut;
+    final videoSound = _audioSrc != null && _audioKind == SoundKind.video;
+    _stopVideoLoop();
+    await _stopPreview();
+    if (!mounted) return;
+    StickerSource? result;
     try {
-      final x = await _picker.pickVideo(source: ImageSource.gallery);
-      if (x == null || !mounted) return;
-      final res = await Navigator.of(context).push<VideoTrimResult>(
-        MaterialPageRoute(
-          fullscreenDialog: true,
-          builder: (_) => VideoTrimDialog(videoPath: x.path),
-        ),
-      );
-      if (res == null || res.frames.isEmpty || !mounted) return;
-      _pushHistory();
-      _stopVideoLoop();
-      setState(() {
-        _videoFrames = res.animated ? res.frames : [];
-        _videoFramesOriginal = _videoFrames;
-        _aiCut = false;
-        _videoFrameDurationMs = res.frameDurationMs;
-        _videoFrameIndex = 0;
-        _originalImage = res.frames.first;
-        _image = res.frames.first;
-        _bgRemoved = false;
-        _scale = 1.0;
-        _offset = Offset.zero;
-        _rotation = 0.0;
-        _flipH = false;
-        _flipV = false;
-        _eraserStrokes = [];
-      });
-      if (res.animated) _startVideoLoop();
-      final videoAudio = res.audioPath;
-      if (videoAudio != null) {
-        await _setAudioSource(videoAudio, label: '🎬 Son de la vidéo', keepAll: true);
-      }
+      result = await MediaImport.retrim(context, clip);
     } catch (e) {
-      _snack("Impossible d'importer la vidéo : $e", isError: true);
+      _snack('Impossible d’ouvrir la vidéo : $e', isError: true);
     }
+    if (!mounted) return;
+    final src = result;
+    if (src == null) {
+      if (_videoFrames.length > 1) _startVideoLoop();
+      return;
+    }
+    final animated = src.animated;
+    setState(() {
+      _video = src.video;
+      _videoFrames = animated ? src.frames : [];
+      _videoFramesOriginal = _videoFrames;
+      _videoFrameDurationMs = animated ? src.frameDurationMs : 100;
+      _videoFrameIndex = 0;
+      _originalImage = src.frames.first;
+      _image = src.frames.first;
+      _aiCut = false;
+      _bgRemoved = false;
+    });
+    if (animated) _startVideoLoop();
+    _videoAudioPath = src.audioPath;
+    if (videoSound) {
+      final voice = _voice;
+      final audio = src.audioPath;
+      if (audio == null) {
+        _removeAudio();
+      } else {
+        await _setAudioSource(audio, label: 'Son de la vidéo', kind: SoundKind.video, keepAll: true);
+        if (mounted && voice != VoiceEffect.none) _changeAudio(() => _voice = voice);
+      }
+    }
+    // Le détourage est refait sur les nouvelles images, sans toucher au cadrage.
+    if (wasCut && mounted) await _toggleAiCutout(auto: true, fit: false);
   }
 
   Future<void> _openCropCut() async {
@@ -540,11 +630,7 @@ class _EditorScreenState extends State<EditorScreen>
         _offset = Offset.zero;
         _rotation = 0.0;
         _eraserStrokes = [];
-        if (_outlineWidth == 0) {
-          _outlineWidth = 10;
-          _outlineColor = StikioColors.white;
-          _hasShadow = true;
-        }
+        _applyStickerLookIfNeeded();
       });
     } else if (_videoFrames.length > 1) {
       _startVideoLoop();
@@ -592,8 +678,9 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Détourage IA (ML Kit) : sujet principal, y compris pour chaque image
-  /// d'une vidéo / d'un GIF.
-  Future<void> _toggleAiCutout() async {
+  /// d'une vidéo / d'un GIF. [auto] : lancé à l'import d'une photo, sans
+  /// message si l'appareil ne sait pas faire.
+  Future<void> _toggleAiCutout({bool auto = false, bool fit = true}) async {
     final orig = _originalImage;
     if (orig == null || _processingBg) return;
     _stopVideoLoop();
@@ -607,23 +694,20 @@ class _EditorScreenState extends State<EditorScreen>
       if (_videoFrames.length > 1) _startVideoLoop();
       return;
     }
-    _pushHistory();
+    if (!auto) _pushHistory();
     setState(() {
       _processingBg = true;
-      _processingLabel = 'Détourage IA…';
-      _brush = _Brush.none;
+      _processingLabel = 'Détourage…';
+      if (_eraserMode) _brush = _Brush.none;
     });
     try {
       if (_videoFramesOriginal.length > 1) {
         final out = <ui.Image>[];
         for (var i = 0; i < _videoFramesOriginal.length; i++) {
           if (mounted) {
-            setState(() => _processingLabel = 'Détourage IA ${i + 1}/${_videoFramesOriginal.length}');
+            setState(() => _processingLabel = 'Détourage ${i + 1}/${_videoFramesOriginal.length}');
           }
-          final c = await StickerRenderer.removeBackgroundAI(
-            _videoFramesOriginal[i],
-            crop: false,
-          );
+          final c = await StickerRenderer.removeBackgroundAI(_videoFramesOriginal[i], crop: false);
           if (c == null) throw const _AiUnavailable();
           out.add(c);
         }
@@ -635,11 +719,11 @@ class _EditorScreenState extends State<EditorScreen>
           _bgRemoved = false;
           _applyStickerLookIfNeeded();
         });
-        await _autoFitToSubject(out.first);
+        if (fit) await _autoFitToSubject(out.first);
       } else {
         final cut = await StickerRenderer.removeBackgroundAI(orig, crop: false);
         if (cut == null) throw const _AiUnavailable();
-        if (!mounted) return;
+        if (!mounted || _originalImage != orig) return;
         setState(() {
           _image = cut;
           _aiCut = true;
@@ -647,16 +731,17 @@ class _EditorScreenState extends State<EditorScreen>
           _eraserStrokes = [];
           _applyStickerLookIfNeeded();
         });
-        await _autoFitToSubject(cut);
+        if (fit) await _autoFitToSubject(cut);
       }
     } on _AiUnavailable {
-      _snack(
-        "Détourage IA indisponible (module Google en cours de téléchargement ou "
-        "appareil non compatible). Essaie « Fond uni » ou la gomme.",
-        isError: true,
-      );
+      if (!auto) {
+        _snack(
+          'Détourage indisponible sur cet appareil pour l’instant. Essaie « Fond uni » ou la gomme.',
+          isError: true,
+        );
+      }
     } catch (e) {
-      _snack('Détourage impossible : $e', isError: true);
+      if (!auto) _snack('Détourage impossible : $e', isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -683,19 +768,12 @@ class _EditorScreenState extends State<EditorScreen>
       _aiCut = false;
     });
     try {
-      final cut = await StickerRenderer.removeBackgroundFloodFill(
-        orig,
-        tolerance: _bgTolerance,
-      );
+      final cut = await StickerRenderer.removeBackgroundFloodFill(orig, tolerance: _bgTolerance);
       if (mounted) {
         setState(() {
           _image = cut;
           _bgRemoved = true;
-          if (_outlineWidth == 0) {
-            _outlineWidth = 10;
-            _outlineColor = StikioColors.white;
-            _hasShadow = true;
-          }
+          _applyStickerLookIfNeeded();
         });
       }
     } catch (e) {
@@ -705,12 +783,15 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
+  // ------------------------------------------------------------- texte
+
   void _activateTypoMode(
     String word, {
     Color bg = StikioColors.violet,
     Color textCol = StikioColors.white,
+    bool record = true,
   }) {
-    _pushHistory();
+    if (record) _pushHistory();
     final layer = StickerTextLayer(
       id: 'txt_${DateTime.now().millisecondsSinceEpoch}',
       text: word,
@@ -730,8 +811,6 @@ class _EditorScreenState extends State<EditorScreen>
     });
   }
 
-  // ---------- Textes & Tampons ----------
-
   StickerTextLayer? get _activeTextLayer {
     for (final l in _textLayers) {
       if (l.id == _selectedLayerId) return l;
@@ -739,12 +818,26 @@ class _EditorScreenState extends State<EditorScreen>
     return _textLayers.isNotEmpty ? _textLayers.last : null;
   }
 
+  EmojiStamp? get _selectedStamp {
+    for (final s in _stamps) {
+      if (s.id == _selectedLayerId) return s;
+    }
+    return null;
+  }
+
   void _syncTextController() {
-    final active = _activeTextLayer;
-    final next = active?.text ?? '';
+    final next = _activeTextLayer?.text ?? '';
     if (_textCtrl.text != next) {
       _textCtrl.text = next;
       _textCtrl.selection = TextSelection.collapsed(offset: next.length);
+    }
+  }
+
+  void _focusText({bool selectAll = false}) {
+    if (!mounted) return;
+    _textFocus.requestFocus();
+    if (selectAll) {
+      _textCtrl.selection = TextSelection(baseOffset: 0, extentOffset: _textCtrl.text.length);
     }
   }
 
@@ -753,8 +846,9 @@ class _EditorScreenState extends State<EditorScreen>
     final id = 'txt_${DateTime.now().millisecondsSinceEpoch}';
     final layer = StickerTextLayer(
       id: id,
-      text: initial.isEmpty ? 'STIKIO !' : initial,
-      offset: _textLayers.isEmpty ? const Offset(0, 0.28) : Offset.zero,
+      text: initial.isEmpty ? 'TEXTE' : initial,
+      // 1er texte sous le sujet, façon mème ; les suivants au centre.
+      offset: _textLayers.isEmpty && _image != null ? const Offset(0, 0.3) : Offset.zero,
     );
     setState(() {
       _textLayers.add(layer);
@@ -762,25 +856,68 @@ class _EditorScreenState extends State<EditorScreen>
       _brush = _Brush.none;
       _syncTextController();
     });
+    if (initial.isEmpty) _focusText(selectAll: true);
+  }
+
+  /// Mot tout prêt : sticker texte si la toile est vide, sinon un calque.
+  void _addQuickText(String word, int index) {
+    final blank = _image == null &&
+        _backgroundColor == null &&
+        _textLayers.isEmpty &&
+        _stamps.isEmpty &&
+        _doodleStrokes.isEmpty;
+    if (blank) {
+      _activateTypoMode(
+        word,
+        bg: index.isEven ? StikioColors.violet : StikioColors.soleil,
+        textCol: index.isEven ? StikioColors.white : StikioColors.encre,
+      );
+    } else {
+      _addTextLayer(word);
+    }
+  }
+
+  void _deleteSelectedLayer() {
+    final id = _tool == EditorTool.text ? _activeTextLayer?.id : _selectedLayerId;
+    if (id == null) return;
+    _pushHistory();
+    setState(() {
+      _textLayers.removeWhere((l) => l.id == id);
+      _stamps.removeWhere((s) => s.id == id);
+      _selectedLayerId = _tool == EditorTool.text && _textLayers.isNotEmpty ? _textLayers.last.id : null;
+      _syncTextController();
+    });
   }
 
   void _addStamp(String emoji) {
     _pushHistory();
     final id = 'stp_${DateTime.now().millisecondsSinceEpoch}';
+    // Chaque nouveau tampon prend une place libre pour ne pas cacher le précédent.
+    const spots = [
+      Offset.zero,
+      Offset(-0.24, -0.24),
+      Offset(0.24, -0.24),
+      Offset(-0.24, 0.24),
+      Offset(0.24, 0.24),
+    ];
     final stamp = EmojiStamp(
       id: id,
       emoji: emoji,
-      offset: Offset.zero,
+      offset: spots[_stamps.length % spots.length],
       scale: 1.1,
     );
     setState(() {
       _stamps.add(stamp);
       _selectedLayerId = id;
-      _brush = _Brush.none;
     });
   }
 
-  // ---------- Animation ----------
+  Future<void> _pickAnyEmoji() async {
+    final e = await showSingleEmojiPicker(context);
+    if (e != null && mounted) _addStamp(e);
+  }
+
+  // --------------------------------------------------------- animation
 
   void _setMotion(StickerMotion m, {bool record = true}) {
     if (record && m != _motion) _pushHistory();
@@ -802,7 +939,7 @@ class _EditorScreenState extends State<EditorScreen>
       ..repeat();
   }
 
-  // ---------- Son ----------
+  // --------------------------------------------------------------- son
 
   Future<void> _startRecording() async {
     try {
@@ -810,22 +947,16 @@ class _EditorScreenState extends State<EditorScreen>
         _snack('Autorise le micro pour enregistrer un son.', isError: true);
         return;
       }
-      if (_playingAudio) {
-        await _player.stop();
-        _playingAudio = false;
-      }
+      await _stopPreview();
       final tmp = await getTemporaryDirectory();
       final path = '${tmp.path}/rec_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc),
-        path: path,
-      );
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
       _recordSeconds = 0;
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         setState(() => _recordSeconds++);
-        if (_recordSeconds >= _maxRecordSeconds) _stopRecording();
+        if (_recordSeconds >= kMaxRecordSeconds) _stopRecording();
       });
       setState(() => _recording = true);
     } catch (e) {
@@ -839,14 +970,78 @@ class _EditorScreenState extends State<EditorScreen>
     final path = await _recorder.stop();
     if (!mounted) return;
     setState(() => _recording = false);
-    if (path != null) await _setAudioSource(path, label: '🎙️ Ta voix', keepAll: true);
+    if (path != null) {
+      await _adoptNewSound(path, kind: SoundKind.voice, fallbackMs: _recordSeconds * 1000);
+    }
   }
 
-  Future<void> _pickAudioFile() async {
+  /// Garde le son dans « Mes sons » puis l'attache au sticker.
+  Future<void> _adoptNewSound(String path, {required SoundKind kind, String? name, int fallbackMs = 0}) async {
+    try {
+      final info = await SoundEngine.analyze(path);
+      if (SoundEngine.supported && (info == null || info.durationMs <= 0)) {
+        _snack('Ce son est illisible sur cet appareil.', isError: true);
+        return;
+      }
+      final s = await widget.sounds.add(
+        path,
+        kind: kind,
+        name: name,
+        durationMs: info?.durationMs ?? fallbackMs,
+      );
+      await _setAudioSource(
+        widget.sounds.fileOf(s).path,
+        label: s.name,
+        kind: kind,
+        savedId: s.id,
+        keepAll: kind == SoundKind.voice,
+      );
+    } catch (e) {
+      _snack('Impossible de garder ce son : $e', isError: true);
+    }
+  }
+
+  Future<void> _importAudio() async {
     final file = await FilePicker.pickFile(type: FileType.audio);
     final path = file?.path;
     if (path == null) return;
-    await _setAudioSource(path, label: path.split(RegExp(r'[/\\]')).last);
+    await _adoptNewSound(path, kind: SoundKind.file, name: SoundLibrary.nameFromPath(path));
+  }
+
+  Future<void> _pickFromLibrary(int tab) async {
+    await _stopPreview();
+    if (!mounted) return;
+    final p = await showSoundPicker(context, library: widget.sounds, initialTab: tab);
+    if (p == null || !mounted) return;
+    await _setAudioSource(
+      p.path,
+      label: p.label,
+      kind: p.kind,
+      savedId: p.savedId,
+      keepAll: p.kind != SoundKind.file,
+    );
+  }
+
+  Future<void> _keepSound() async {
+    final src = _audioSrc;
+    if (src == null) return;
+    try {
+      final s = await widget.sounds.add(
+        src,
+        kind: _audioKind,
+        name: _audioKind == SoundKind.fx ? _audioSrcLabel : null,
+        durationMs: _audioInfo?.durationMs ?? 0,
+      );
+      if (!mounted) return;
+      setState(() {
+        _audioSavedId = s.id;
+        _audioSrcLabel = s.name;
+      });
+      HapticFeedback.mediumImpact();
+      _snack('« ${s.name} » ajouté à Mes sons');
+    } catch (e) {
+      _snack('Impossible de garder ce son : $e', isError: true);
+    }
   }
 
   Future<void> _stopPreview() async {
@@ -862,12 +1057,20 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Nouveau son brut : on l'analyse et on propose une découpe par défaut
   /// ([keepAll] : tout garder jusqu'à 10 s, sinon les 5 premières secondes).
-  Future<void> _setAudioSource(String path, {required String label, bool keepAll = false}) async {
+  Future<void> _setAudioSource(
+    String path, {
+    required String label,
+    required SoundKind kind,
+    String? savedId,
+    bool keepAll = false,
+  }) async {
     await _stopPreview();
     if (!mounted) return;
     setState(() {
       _audioSrc = path;
       _audioSrcLabel = label;
+      _audioKind = kind;
+      _audioSavedId = savedId;
       _audioPath = path;
       _audioInfo = null;
       _trimStartMs = 0;
@@ -883,7 +1086,7 @@ class _EditorScreenState extends State<EditorScreen>
         _audioPath = null;
         _audioDirty = false;
       });
-      _snack('Ce fichier audio est illisible sur cet appareil.', isError: true);
+      _snack('Ce son est illisible sur cet appareil.', isError: true);
       return;
     }
     setState(() {
@@ -893,6 +1096,8 @@ class _EditorScreenState extends State<EditorScreen>
         _trimDurMs = math.min(info.durationMs, cap);
       }
     });
+    final saved = widget.sounds.byId(savedId);
+    if (saved != null && info != null) unawaited(widget.sounds.setDuration(saved, info.durationMs));
   }
 
   /// Son déjà enregistré avec le sticker modifié : rien à retraiter tant
@@ -900,7 +1105,8 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _loadExistingAudio(String path) async {
     _audioSrc = path;
     _audioPath = path;
-    _audioSrcLabel = '🔊 Son du sticker';
+    _audioSrcLabel = 'Son du sticker';
+    _audioKind = SoundKind.file;
     final info = await SoundEngine.analyze(path);
     if (!mounted || _audioSrc != path || info == null) return;
     setState(() {
@@ -915,6 +1121,7 @@ class _EditorScreenState extends State<EditorScreen>
       _audioSrc = null;
       _audioPath = null;
       _audioInfo = null;
+      _audioSavedId = null;
       _audioDirty = false;
       _playingAudio = false;
       _playPosMs = 0;
@@ -980,70 +1187,7 @@ class _EditorScreenState extends State<EditorScreen>
     });
   }
 
-  Future<void> _openSfxLibrary() async {
-    await _stopPreview();
-    if (!mounted) return;
-    final preview = AudioPlayer();
-    var closed = false;
-    SoundFx? playing;
-    final picked = await showModalBottomSheet<SoundFx>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Bruitages Stikio', style: StikioTypography.subtitle(ctx)),
-                const SizedBox(height: 4),
-                Text(
-                  'Touche pour écouter, puis « Utiliser ». Libres de droits, créés par Stikio.',
-                  style: StikioTypography.caption(ctx),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final fx in SoundFx.values)
-                      StickerChip(
-                        label: fx.label,
-                        selected: playing == fx,
-                        leading: Text(fx.emoji, style: const TextStyle(fontSize: 18)),
-                        onTap: () async {
-                          setSheet(() => playing = fx);
-                          final f = await SoundFxLibrary.file(fx);
-                          if (closed) return;
-                          await preview.stop();
-                          await preview.play(DeviceFileSource(f.path));
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                StickerButton(
-                  label: playing == null ? 'Choisis un bruitage' : 'Utiliser « ${playing!.label} »',
-                  icon: Icons.check_rounded,
-                  expanded: true,
-                  onPressed: playing == null ? null : () => Navigator.pop(ctx, playing),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    closed = true;
-    await preview.dispose();
-    if (picked == null || !mounted) return;
-    final f = await SoundFxLibrary.file(picked);
-    await _setAudioSource(f.path, label: '${picked.emoji} ${picked.label}', keepAll: true);
-  }
-
-  // ---------- Sauvegarde ----------
+  // ---------------------------------------------------------- enregistrement
 
   bool get _hasVisualContent =>
       _image != null ||
@@ -1052,22 +1196,27 @@ class _EditorScreenState extends State<EditorScreen>
       _stamps.isNotEmpty ||
       _textLayers.any((t) => t.text.trim().isNotEmpty);
 
+  bool get _isAnimated => _videoFrames.length > 1 || _motion != StickerMotion.none;
+
+  /// Quitter sans enregistrer perdrait quelque chose.
+  bool get _hasUnsavedWork => widget.editingSticker == null
+      ? _hasVisualContent || _audioSrc != null
+      : _undoStack.isNotEmpty || _audioSrc != _initialAudioSrc || _audioDirty;
+
   Future<void> _save() async {
-    if (!_hasVisualContent) {
-      _snack('Ajoute une image, une vidéo, un texte ou un dessin.');
-      return;
-    }
+    if (!_hasVisualContent) return;
     if (_recording) await _stopRecording();
+    _textFocus.unfocus();
 
     final hasVideo = _videoFrames.length > 1;
-    final isAnimated = hasVideo || _motion != StickerMotion.none;
+    final isAnimated = _isAnimated;
 
     // WhatsApp refuse les packs mixtes : prévenir avant de convertir le pack.
     final staticOthers = widget.pack.stickers
         .where((s) => s.id != widget.editingSticker?.id && !s.isTrulyAnimated)
         .length;
-    final othersAnimated = widget.pack.stickers
-        .any((s) => s.id != widget.editingSticker?.id && s.isTrulyAnimated);
+    final othersAnimated =
+        widget.pack.stickers.any((s) => s.id != widget.editingSticker?.id && s.isTrulyAnimated);
     if (isAnimated && staticOthers > 0 && !othersAnimated) {
       if (!mounted) return;
       final go = await showDialog<bool>(
@@ -1075,21 +1224,13 @@ class _EditorScreenState extends State<EditorScreen>
         builder: (ctx) => AlertDialog(
           title: Text('Pack animé', style: StikioTypography.title(ctx)),
           content: Text(
-            'WhatsApp n’accepte pas les packs qui mélangent stickers fixes et animés. '
-            'Stikio convertira les $staticOthers sticker(s) fixe(s) de « ${widget.pack.name} » '
-            'au format animé (ils resteront immobiles). C’est réversible.',
+            'WhatsApp ne mélange pas fixes et animés : les $staticOthers sticker(s) '
+            'fixe(s) de « ${widget.pack.name} » passeront au format animé, sans bouger.',
             style: StikioTypography.body(ctx),
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
-            ),
-            StickerButton(
-              label: 'Continuer',
-              height: 44,
-              onPressed: () => Navigator.pop(ctx, true),
-            ),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+            StickerButton(label: 'Continuer', height: 44, onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
       );
@@ -1097,14 +1238,19 @@ class _EditorScreenState extends State<EditorScreen>
     }
 
     await _stopPreview();
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _selectedLayerId = null;
+    });
     _stopVideoLoop();
     try {
       // Son final : découpé, avec effets, ≤ 10 s (repli sur le son brut).
       final audioToSave = _audioSrc == null ? null : (await _renderAudio() ?? _audioSrc);
 
-      late final Uint8List webp;
+      // Polices des textes chargées avant le rendu (sinon police de secours).
+      await GoogleFonts.pendingFonts();
 
+      late final Uint8List webp;
       if (isAnimated) {
         final frameCount = hasVideo ? _videoFrames.length : _motionFrames;
         final frameMs = hasVideo ? _videoFrameDurationMs : _motionFrameMs;
@@ -1120,18 +1266,12 @@ class _EditorScreenState extends State<EditorScreen>
             ),
           );
         }
-        webp = await WebpAnimator.encodeAnimatedFromPngs(
-          pngFrames,
-          frameDurationMs: frameMs,
-        );
+        webp = await WebpAnimator.encodeAnimatedFromPngs(pngFrames, frameDurationMs: frameMs);
       } else {
         webp = await StickerRenderer.renderWebp(_painter(forExport: true, motionT: 0));
       }
 
-      final label = _textLayers
-          .map((e) => e.text.trim())
-          .where((e) => e.isNotEmpty)
-          .join(' ');
+      final label = _textLayers.map((e) => e.text.trim()).where((e) => e.isNotEmpty).join(' ');
       final emojisToSave = _emojis.isEmpty ? const ['✨'] : List<String>.from(_emojis);
 
       final existing = widget.editingSticker;
@@ -1169,19 +1309,72 @@ class _EditorScreenState extends State<EditorScreen>
     }
   }
 
-  // ---------- Gestes Canvas ----------
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          widget.editingSticker == null ? 'Abandonner ce sticker ?' : 'Abandonner les modifications ?',
+          style: StikioTypography.title(ctx),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Continuer')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Abandonner', style: TextStyle(color: StikioColors.erreur)),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.pop(context);
+  }
+
+  // ------------------------------------------------------------- gestes
+
+  /// Calque sous le doigt (textes au-dessus des emojis), ou null.
+  String? _layerAt(Offset p, double side) {
+    Offset centerOf(Offset o) => Offset(side / 2 + o.dx * side, side / 2 + o.dy * side);
+    for (final l in _textLayers.reversed) {
+      final t = l.text.trim();
+      if (t.isEmpty) continue;
+      final fs = side * 0.12 * l.scale;
+      final c = centerOf(l.offset);
+      final halfW = math.min(side * 0.46, math.max(fs * 0.8, t.length * fs * 0.32));
+      if ((p.dx - c.dx).abs() <= halfW && (p.dy - c.dy).abs() <= fs * 0.8) return l.id;
+    }
+    for (final s in _stamps.reversed) {
+      final fs = side * 0.18 * s.scale;
+      if ((p - centerOf(s.offset)).distance <= fs * 0.75) return s.id;
+    }
+    return null;
+  }
+
+  void _onCanvasTap(TapUpDetails d, double side) {
+    if (_brush != _Brush.none) return;
+    final id = _layerAt(d.localPosition, side);
+    if (id == null) {
+      if (_selectedLayerId != null) setState(() => _selectedLayerId = null);
+      return;
+    }
+    final isText = _textLayers.any((l) => l.id == id);
+    _selectTool(isText ? EditorTool.text : EditorTool.emoji);
+    setState(() {
+      _selectedLayerId = id;
+      _syncTextController();
+    });
+  }
+
+  Offset _norm(Offset p, double side) =>
+      Offset((p.dx / side).clamp(0.0, 1.0), (p.dy / side).clamp(0.0, 1.0));
 
   void _onCanvasScaleStart(ScaleStartDetails d, double side) {
-    if (_eraserMode || _drawMode) {
+    if (_brush != _Brush.none) {
       _pushHistory();
-      final norm = Offset(
-        (d.localFocalPoint.dx / side).clamp(0.0, 1.0),
-        (d.localFocalPoint.dy / side).clamp(0.0, 1.0),
-      );
+      _drag = _Drag.stroke;
       _activeStroke = DoodleStroke(
-        points: [norm],
+        points: [_norm(d.localFocalPoint, side)],
         color: _brushColor,
-        width: _brushWidth,
+        width: _eraserMode ? _eraserWidth : _drawWidth,
         kind: switch (_brush) {
           _Brush.erase => StrokeKind.erase,
           _Brush.restore => StrokeKind.restore,
@@ -1199,43 +1392,56 @@ class _EditorScreenState extends State<EditorScreen>
     }
 
     _pushHistory();
-    _startScale = _scale;
-    _startRotation = _rotation;
-    setState(() => _isDraggingCanvas = true);
+    final text = _tool == EditorTool.text ? _activeTextLayer : null;
+    final stamp = _tool == EditorTool.emoji ? _selectedStamp : null;
+    if (text != null) {
+      _drag = _Drag.text;
+      _layerStartScale = text.scale;
+      _layerStartRotation = text.rotation;
+    } else if (stamp != null) {
+      _drag = _Drag.stamp;
+      _layerStartScale = stamp.scale;
+      _layerStartRotation = stamp.rotation;
+    } else {
+      _drag = _Drag.image;
+      _startScale = _scale;
+      _startRotation = _rotation;
+      setState(() => _isDraggingCanvas = true);
+    }
   }
 
   void _onCanvasScaleUpdate(ScaleUpdateDetails d, double side) {
-    if ((_eraserMode || _drawMode) && _activeStroke != null) {
-      final norm = Offset(
-        (d.localFocalPoint.dx / side).clamp(0.0, 1.0),
-        (d.localFocalPoint.dy / side).clamp(0.0, 1.0),
-      );
-      setState(() => _activeStroke!.points.add(norm));
-      return;
+    switch (_drag) {
+      case _Drag.stroke:
+        final s = _activeStroke;
+        if (s != null) setState(() => s.points.add(_norm(d.localFocalPoint, side)));
+      case _Drag.text:
+        final l = _activeTextLayer;
+        if (l == null) return;
+        setState(() {
+          l.offset += d.focalPointDelta / side;
+          if (d.pointerCount >= 2) {
+            l.scale = (_layerStartScale * d.scale).clamp(0.4, 3.5);
+            l.rotation = _layerStartRotation + d.rotation;
+          }
+        });
+      case _Drag.stamp:
+        final s = _selectedStamp;
+        if (s == null) return;
+        setState(() {
+          s.offset += d.focalPointDelta / side;
+          if (d.pointerCount >= 2) {
+            s.scale = (_layerStartScale * d.scale).clamp(0.4, 4.0);
+            s.rotation = _layerStartRotation + d.rotation;
+          }
+        });
+      case _Drag.image:
+        setState(() {
+          _scale = (_startScale * d.scale).clamp(0.2, 6.0).toDouble();
+          if (d.pointerCount >= 2) _rotation = _startRotation + d.rotation;
+          _offset += d.focalPointDelta / side;
+        });
     }
-
-    // Si on est sur l'onglet Texte ou Tampon et qu'un calque est sélectionné, on le déplace
-    if (_tab == _StudioTab.text && _activeTextLayer != null && d.pointerCount == 1) {
-      setState(() {
-        _activeTextLayer!.offset += d.focalPointDelta / side;
-      });
-      return;
-    }
-    if (_tab == _StudioTab.draw && _selectedLayerId != null && d.pointerCount == 1) {
-      final stamp = _stamps.where((s) => s.id == _selectedLayerId).firstOrNull;
-      if (stamp != null) {
-        setState(() => stamp.offset += d.focalPointDelta / side);
-        return;
-      }
-    }
-
-    setState(() {
-      _scale = (_startScale * d.scale).clamp(0.2, 6.0).toDouble();
-      if (d.pointerCount >= 2) {
-        _rotation = _startRotation + d.rotation;
-      }
-      _offset += d.focalPointDelta / side;
-    });
   }
 
   void _onCanvasScaleEnd(ScaleEndDetails _) {
@@ -1243,1114 +1449,893 @@ class _EditorScreenState extends State<EditorScreen>
     if (_isDraggingCanvas) setState(() => _isDraggingCanvas = false);
   }
 
-  // ---------- UI ----------
+  // --------------------------------------------------------------------- UI
 
-  Widget _buildCanvas() {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 310, maxHeight: 310),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final side = c.maxWidth;
-              return Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(StikioRadius.lg),
-                  border: Border.all(color: StikioColors.lavande, width: 2),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(StikioRadius.lg - 2),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CustomPaint(painter: _CheckerPainter()),
-                      GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onScaleStart: (d) => _onCanvasScaleStart(d, side),
-                        onScaleUpdate: (d) => _onCanvasScaleUpdate(d, side),
-                        onScaleEnd: _onCanvasScaleEnd,
-                        child: AnimatedBuilder(
-                          animation: _motionCtrl,
-                          builder: (_, _) => CustomPaint(painter: _painter()),
-                        ),
-                      ),
-                      if (_processingBg)
-                        Container(
-                          color: StikioColors.encre.withValues(alpha: 0.45),
-                          alignment: Alignment.center,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const CircularProgressIndicator(color: StikioColors.soleil),
-                              const SizedBox(height: 12),
-                              Text(
-                                _processingLabel ?? 'Traitement…',
-                                style: StikioTypography.bodyBold(
-                                  context,
-                                  color: StikioColors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (!_hasVisualContent)
-                        Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Démarrer un sticker',
-                                  style: StikioTypography.bodyBold(context),
-                                ),
-                                const SizedBox(height: 12),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  alignment: WrapAlignment.center,
-                                  children: [
-                                    _QuickSourceCard(
-                                      icon: Icons.photo_library_outlined,
-                                      label: 'Photo',
-                                      onTap: () => _pickImage(ImageSource.gallery),
-                                    ),
-                                    _QuickSourceCard(
-                                      icon: Icons.photo_camera_outlined,
-                                      label: 'Caméra',
-                                      onTap: () => _pickImage(ImageSource.camera),
-                                    ),
-                                    _QuickSourceCard(
-                                      icon: Icons.video_library_outlined,
-                                      label: 'Vidéo',
-                                      accent: true,
-                                      onTap: _pickVideo,
-                                    ),
-                                    _QuickSourceCard(
-                                      icon: Icons.gif_box_outlined,
-                                      label: 'GIF',
-                                      onTap: _pickAnimatedFile,
-                                    ),
-                                    _QuickSourceCard(
-                                      icon: Icons.title_rounded,
-                                      label: 'Texte',
-                                      onTap: () {
-                                        _activateTypoMode('WOW');
-                                        setState(() => _tab = _StudioTab.text);
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      if (_brush != _Brush.none)
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _brush = _Brush.none),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: StikioColors.encre,
-                                borderRadius: BorderRadius.circular(StikioRadius.pill),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    switch (_brush) {
-                                      _Brush.erase => Icons.cleaning_services,
-                                      _Brush.restore => Icons.healing_rounded,
-                                      _ => Icons.brush,
-                                    },
-                                    size: 14,
-                                    color: StikioColors.soleil,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    switch (_brush) {
-                                      _Brush.erase => 'Gomme active · Terminer',
-                                      _Brush.restore => 'Restauration · Terminer',
-                                      _ => 'Dessin actif · Terminer',
-                                    },
-                                    style: const TextStyle(
-                                      color: StikioColors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      canPop: !_hasUnsavedWork || _saving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: AbsorbPointer(
+            absorbing: _saving,
+            child: Column(
+              children: [
+                _buildTopBar(),
+                Expanded(child: _buildCanvasArea()),
+                _buildPanel(),
+                if (!keyboard) _buildToolBar(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildTabBar() {
-    const items = [
-      (_StudioTab.source, Icons.photo_library_outlined, 'Source'),
-      (_StudioTab.style, Icons.auto_fix_high_outlined, 'Style'),
-      (_StudioTab.text, Icons.title_rounded, 'Texte'),
-      (_StudioTab.draw, Icons.brush_outlined, 'Déco'),
-      (_StudioTab.motion, Icons.animation_rounded, 'Anim'),
-      (_StudioTab.audio, Icons.graphic_eq_rounded, 'Son'),
-      (_StudioTab.emoji, Icons.emoji_emotions_outlined, 'Emoji'),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+  Widget _buildTopBar() {
+    final isEditing = widget.editingSticker != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 12, 2),
       child: Row(
         children: [
-          for (final item in items) ...[
-            StickerChip(
-              label: item.$1 == _StudioTab.audio && _audioSrc != null ? 'Son ✓' : item.$3,
-              selected: _tab == item.$1,
-              leading: Icon(
-                item.$2,
-                size: 18,
-                color: _tab == item.$1 ? StikioColors.violet : StikioColors.encre,
-              ),
-              onTap: () => setState(() {
-                _tab = item.$1;
-                if (item.$1 != _StudioTab.source && _eraserMode) _brush = _Brush.none;
-                if (item.$1 != _StudioTab.draw && _drawMode) _brush = _Brush.none;
-              }),
-            ),
-            const SizedBox(width: 8),
-          ],
+          IconButton(
+            tooltip: 'Fermer',
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => Navigator.maybePop(context),
+          ),
+          IconButton(
+            tooltip: 'Annuler',
+            icon: const Icon(Icons.undo_rounded),
+            onPressed: _undoStack.isEmpty ? null : _undo,
+          ),
+          IconButton(
+            tooltip: 'Rétablir',
+            icon: const Icon(Icons.redo_rounded),
+            onPressed: _redoStack.isEmpty ? null : _redo,
+          ),
+          const Spacer(),
+          StickerButton(
+            label: isEditing ? 'Enregistrer' : 'Ajouter',
+            icon: Icons.check_rounded,
+            height: 44,
+            loading: _saving,
+            onPressed: _saving || !_hasVisualContent ? null : _save,
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSourceTab() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: StickerButton(
-                label: 'Galerie',
-                icon: Icons.photo_library_outlined,
-                variant: StickerButtonVariant.secondary,
-                height: 48,
-                onPressed: () => _pickImage(ImageSource.gallery),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: StickerButton(
-                label: 'Caméra',
-                icon: Icons.photo_camera_outlined,
-                variant: StickerButtonVariant.secondary,
-                height: 48,
-                onPressed: () => _pickImage(ImageSource.camera),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: StickerButton(
-                label: 'Vidéo',
-                icon: Icons.video_library_outlined,
-                variant: StickerButtonVariant.accent,
-                height: 48,
-                onPressed: _pickVideo,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: StickerButton(
-                label: 'GIF / WebP',
-                icon: Icons.gif_box_outlined,
-                variant: StickerButtonVariant.accent,
-                height: 48,
-                onPressed: _pickAnimatedFile,
-              ),
-            ),
-          ],
-        ),
-        if (_image != null) ...[
-          const SizedBox(height: 16),
-          Text('TRANSFORMATION & RECADRAGE', style: StikioTypography.kicker(context)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              StickerChip(
-                label: 'Rogner / Ciseaux',
-                selected: false,
-                leading: const Icon(Icons.content_cut_rounded, size: 18),
-                onTap: _openCropCut,
-              ),
-              StickerChip(
-                label: 'Pivoter 90°',
-                selected: false,
-                leading: const Icon(Icons.rotate_right_rounded, size: 18),
-                onTap: () {
-                  _pushHistory();
-                  setState(() => _rotation += math.pi / 2);
-                },
-              ),
-              StickerChip(
-                label: 'Miroir H',
-                selected: _flipH,
-                leading: const Icon(Icons.flip_rounded, size: 18),
-                onTap: () {
-                  _pushHistory();
-                  setState(() => _flipH = !_flipH);
-                },
-              ),
-              StickerChip(
-                label: 'Miroir V',
-                selected: _flipV,
-                leading: const Icon(Icons.swap_vert_rounded, size: 18),
-                onTap: () {
-                  _pushHistory();
-                  setState(() => _flipV = !_flipV);
-                },
-              ),
-              StickerChip(
-                label: 'Centrer',
-                selected: false,
-                leading: const Icon(Icons.center_focus_strong_outlined, size: 18),
-                onTap: () {
-                  _pushHistory();
-                  setState(() {
-                    _scale = 1.0;
-                    _offset = Offset.zero;
-                    _rotation = 0.0;
-                  });
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Text('DÉTOURAGE', style: StikioTypography.kicker(context)),
-          const SizedBox(height: 8),
-          StickerButton(
-            label: _aiCut
-                ? 'Annuler le détourage IA'
-                : (_videoFrames.length > 1
-                    ? 'Détourage IA de l’animation'
-                    : 'Détourage IA (sujet principal)'),
-            icon: _aiCut ? Icons.undo_rounded : Icons.auto_awesome_rounded,
-            variant: _aiCut ? StickerButtonVariant.secondary : StickerButtonVariant.primary,
-            height: 48,
-            expanded: true,
-            loading: _processingBg && _processingLabel != null,
-            onPressed: _processingBg ? null : _toggleAiCutout,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (_videoFrames.length <= 1)
-                StickerChip(
-                  label: _processingBg && _processingLabel == null
-                      ? 'Détourage…'
-                      : (_bgRemoved ? 'Restaurer le fond' : 'Fond uni'),
-                  selected: _bgRemoved,
-                  leading: const Icon(Icons.format_color_reset_outlined, size: 18),
-                  onTap: _processingBg ? () {} : _toggleMagicBgRemoval,
-                ),
-              if (_videoFrames.length <= 1) ...[
-                StickerChip(
-                  label: 'Gomme',
-                  selected: _brush == _Brush.erase,
-                  leading: const Icon(Icons.cleaning_services_outlined, size: 18),
-                  onTap: () => setState(() {
-                    _brush = _brush == _Brush.erase ? _Brush.none : _Brush.erase;
-                  }),
-                ),
-                StickerChip(
-                  label: 'Restaurer',
-                  selected: _brush == _Brush.restore,
-                  leading: const Icon(Icons.healing_rounded, size: 18),
-                  onTap: () => setState(() {
-                    _brush = _brush == _Brush.restore ? _Brush.none : _Brush.restore;
-                  }),
-                ),
-              ],
-              if (_eraserStrokes.isNotEmpty)
-                StickerChip(
-                  label: 'Effacer les retouches',
-                  selected: false,
-                  leading: const Icon(Icons.refresh_rounded, size: 18),
-                  onTap: () {
-                    _pushHistory();
-                    setState(() => _eraserStrokes.clear());
-                  },
-                ),
-            ],
-          ),
-          if (_brush == _Brush.restore)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Repasse au doigt sur les zones effacées par erreur pour les faire réapparaître.',
-                style: StikioTypography.caption(context),
-              ),
-            ),
-          if (_bgRemoved || _eraserMode) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Text(
-                  _eraserMode ? 'Taille du pinceau' : 'Tolérance fond',
-                  style: StikioTypography.caption(context),
-                ),
-                Expanded(
-                  child: Slider(
-                    value: _eraserMode ? _brushWidth.clamp(8, 64) : _bgTolerance,
-                    min: _eraserMode ? 8 : 0.06,
-                    max: _eraserMode ? 64 : 0.42,
-                    activeColor: StikioColors.violet,
-                    onChanged: (v) => setState(() {
-                      if (_eraserMode) {
-                        _brushWidth = v;
-                      } else {
-                        _bgTolerance = v;
-                      }
-                    }),
-                    onChangeEnd: (_) {
-                      if (!_eraserMode && _bgRemoved) {
-                        _bgRemoved = false;
-                        _toggleMagicBgRemoval();
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-        const SizedBox(height: 16),
-        Text('FORME DE DÉCOUPE', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final s in StickerShape.values)
-              StickerChip(
-                label: s.label,
-                selected: _shape == s,
-                leading: Icon(
-                  s.icon,
-                  size: 18,
-                  color: _shape == s ? StikioColors.violet : StikioColors.encre,
-                ),
-                onTap: () {
-                  _pushHistory();
-                  setState(() => _shape = s);
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Text('MODÈLES STICKER TEXTE RAPIDES', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var i = 0; i < _quickTypoPresets.length; i++)
-              StickerChip(
-                label: _quickTypoPresets[i],
-                selected: false,
-                onTap: () {
-                  final bg = i.isEven ? StikioColors.violet : StikioColors.soleil;
-                  final fg = i.isEven ? StikioColors.white : StikioColors.encre;
-                  _activateTypoMode(_quickTypoPresets[i], bg: bg, textCol: fg);
-                },
-              ),
-          ],
-        ),
-      ],
+  Widget _buildCanvasArea() {
+    return LayoutBuilder(
+      builder: (context, c) {
+        final side = math.max(0.0, math.min(c.maxWidth - 24, c.maxHeight - 16));
+        return Center(
+          child: SizedBox(width: side, height: side, child: _buildCanvas(side)),
+        );
+      },
     );
   }
 
-  Widget _buildStyleTab() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('CONTOUR AUTOCOLLANT (DIE-CUT)', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 6),
-        Row(
+  Widget _buildCanvas(double side) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(StikioRadius.lg),
+        boxShadow: [
+          BoxShadow(
+            color: StikioColors.violet.withValues(alpha: 0.10),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(StikioRadius.lg),
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            Text('Épaisseur', style: StikioTypography.caption(context)),
-            Expanded(
-              child: Slider(
-                value: _outlineWidth,
-                min: 0,
-                max: 24,
-                activeColor: StikioColors.violet,
-                onChanged: (v) => setState(() => _outlineWidth = v),
+            CustomPaint(painter: _CheckerPainter()),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => _onCanvasTap(d, side),
+              onScaleStart: (d) => _onCanvasScaleStart(d, side),
+              onScaleUpdate: (d) => _onCanvasScaleUpdate(d, side),
+              onScaleEnd: _onCanvasScaleEnd,
+              child: AnimatedBuilder(
+                animation: _motionCtrl,
+                builder: (_, _) => CustomPaint(painter: _painter()),
               ),
             ),
-            Text('${_outlineWidth.round()} px', style: StikioTypography.caption(context)),
+            if (!_hasVisualContent && !_processingBg)
+              Center(
+                child: ToolTile(
+                  label: 'Galerie',
+                  icon: Icons.add_photo_alternate_rounded,
+                  tone: ToolTone.accent,
+                  onTap: _pickMedia,
+                ),
+              ),
+            if (_processingBg)
+              Container(
+                color: StikioColors.encre.withValues(alpha: 0.42),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(color: StikioColors.soleil),
+                    const SizedBox(height: 12),
+                    Text(
+                      _processingLabel ?? 'Détourage…',
+                      style: StikioTypography.bodyBold(context, color: StikioColors.white),
+                    ),
+                  ],
+                ),
+              ),
+            if (_audioSrc != null && _tool != EditorTool.sound)
+              Positioned(
+                left: 8,
+                top: 8,
+                child: _CanvasBadge(
+                  label: _audioInfo == null
+                      ? 'Son'
+                      : formatSoundMs(math.min(_trimDurMs, _audioInfo!.durationMs)),
+                  onTap: () => _selectTool(EditorTool.sound),
+                ),
+              ),
           ],
         ),
-        _buildColorRow(
-          selected: _outlineColor,
-          onSelect: (c) {
-            _pushHistory();
-            setState(() {
-              _outlineColor = c!;
-              if (_outlineWidth == 0) _outlineWidth = 10;
-            });
-          },
+      ),
+    );
+  }
+
+  Widget _buildPanel() {
+    final Widget content = switch (_tool) {
+      EditorTool.image => _buildImagePanel(),
+      EditorTool.text => _buildTextPanel(),
+      EditorTool.sound => _buildSoundPanel(),
+      EditorTool.emoji => _buildEmojiPanel(),
+      EditorTool.draw => _buildDrawPanel(),
+      EditorTool.effects => _buildEffectsPanel(),
+    };
+    return Container(
+      height: _panelHeight,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: StikioColors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(StikioRadius.xl)),
+        boxShadow: [
+          BoxShadow(
+            color: StikioColors.violet.withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 160),
+        child: KeyedSubtree(
+          key: ValueKey(_tool),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 16, bottom: 8),
+            child: content,
+          ),
         ),
-        const SizedBox(height: 12),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text('Ombre portée douce', style: StikioTypography.bodyBold(context)),
-          value: _hasShadow,
-          activeThumbColor: StikioColors.violet,
-          onChanged: (v) {
-            _pushHistory();
-            setState(() => _hasShadow = v);
-          },
+      ),
+    );
+  }
+
+  Widget _buildToolBar() {
+    return Container(
+      decoration: const BoxDecoration(
+        color: StikioColors.white,
+        border: Border(top: BorderSide(color: StikioColors.lavande)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: EditorToolBar(
+          items: [
+            for (final t in EditorTool.values)
+              ToolBarItem(
+                icon: t.icon,
+                label: t.label,
+                dot: (t == EditorTool.sound && _audioSrc != null) ||
+                    (t == EditorTool.effects && _motion != StickerMotion.none),
+              ),
+          ],
+          selected: _tool.index,
+          onSelect: (i) => _selectTool(EditorTool.values[i]),
         ),
-        const SizedBox(height: 12),
-        Text('FOND DE LA TUILE', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 8),
-        _buildColorRow(
-          includeTransparent: true,
-          selected: _backgroundColor,
-          onSelect: (c) {
-            _pushHistory();
-            setState(() => _backgroundColor = c);
-          },
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ Image
+
+  Widget _buildImagePanel() {
+    if (_image == null) {
+      return ToolRow(
+        children: [
+          ToolTile(label: 'Galerie', icon: Icons.photo_library_rounded, onTap: _pickMedia),
+          ToolTile(
+            label: 'Vidéo',
+            icon: Icons.video_library_rounded,
+            onTap: () => _pickMedia(videoOnly: true),
+          ),
+          ToolTile(
+            label: 'Caméra',
+            icon: Icons.photo_camera_rounded,
+            onTap: () => _pickMedia(camera: true),
+          ),
+        ],
+      );
+    }
+    final still = _videoFrames.length <= 1;
+    final aiBusy = _processingBg && _processingLabel != null;
+    return Column(
+      children: [
+        ToolRow(
+          children: [
+            if (_video != null)
+              ToolTile(
+                label: 'Couper',
+                icon: Icons.content_cut_rounded,
+                tone: ToolTone.accent,
+                onTap: _processingBg ? null : _retrimVideo,
+              ),
+            ToolTile(
+              label: 'Détourer',
+              icon: Icons.auto_awesome_rounded,
+              active: _aiCut,
+              busy: aiBusy,
+              onTap: _processingBg ? null : _toggleAiCutout,
+            ),
+            if (still) ...[
+              ToolTile(
+                label: 'Gomme',
+                icon: Icons.cleaning_services_rounded,
+                active: _brush == _Brush.erase,
+                onTap: () => setState(() {
+                  _brush = _brush == _Brush.erase ? _Brush.none : _Brush.erase;
+                }),
+              ),
+              ToolTile(
+                label: 'Restaurer',
+                icon: Icons.healing_rounded,
+                active: _brush == _Brush.restore,
+                onTap: () => setState(() {
+                  _brush = _brush == _Brush.restore ? _Brush.none : _Brush.restore;
+                }),
+              ),
+              ToolTile(
+                label: 'Fond uni',
+                icon: Icons.format_color_reset_rounded,
+                active: _bgRemoved,
+                busy: _processingBg && _processingLabel == null,
+                onTap: _processingBg ? null : _toggleMagicBgRemoval,
+              ),
+              ToolTile(label: 'Recadrer', icon: Icons.crop_rounded, onTap: _openCropCut),
+            ],
+            ToolTile(
+              label: 'Pivoter',
+              icon: Icons.rotate_90_degrees_cw_rounded,
+              onTap: () {
+                _pushHistory();
+                setState(() => _rotation += math.pi / 2);
+              },
+            ),
+            ToolTile(
+              label: 'Miroir',
+              icon: Icons.flip_rounded,
+              active: _flipH,
+              onTap: () {
+                _pushHistory();
+                setState(() => _flipH = !_flipH);
+              },
+            ),
+            ToolTile(
+              label: 'Centrer',
+              icon: Icons.center_focus_strong_rounded,
+              onTap: () {
+                _pushHistory();
+                setState(() {
+                  _scale = 1.0;
+                  _offset = Offset.zero;
+                  _rotation = 0.0;
+                });
+              },
+            ),
+            ToolTile(label: 'Remplacer', icon: Icons.swap_horiz_rounded, onTap: _pickMedia),
+          ],
         ),
-        if (_image != null) ...[
-          const SizedBox(height: 18),
-          Text('FILTRES & LUMIÈRE', style: StikioTypography.kicker(context)),
+        if (_eraserMode) ...[
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final f in StickerFilter.values)
-                StickerChip(
-                  label: f.label,
-                  selected: _filter == f,
-                  onTap: () {
-                    _pushHistory();
-                    setState(() => _filter = f);
-                  },
-                ),
-            ],
+          CompactSlider(
+            icon: Icons.line_weight_rounded,
+            label: 'Taille du pinceau',
+            value: _eraserWidth,
+            min: 8,
+            max: 72,
+            onChanged: (v) => setState(() => _eraserWidth = v),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              SizedBox(
-                width: 82,
-                child: Text('Luminosité', style: StikioTypography.caption(context)),
-              ),
-              Expanded(
-                child: Slider(
-                  value: _brightness,
-                  min: -0.35,
-                  max: 0.35,
-                  activeColor: StikioColors.violet,
-                  onChanged: (v) => setState(() => _brightness = v),
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              SizedBox(
-                width: 82,
-                child: Text('Contraste', style: StikioTypography.caption(context)),
-              ),
-              Expanded(
-                child: Slider(
-                  value: _contrast,
-                  min: 0.6,
-                  max: 1.6,
-                  activeColor: StikioColors.violet,
-                  onChanged: (v) => setState(() => _contrast = v),
-                ),
-              ),
-            ],
+        ] else if (_bgRemoved) ...[
+          const SizedBox(height: 8),
+          CompactSlider(
+            icon: Icons.tune_rounded,
+            label: 'Tolérance du fond',
+            value: _bgTolerance,
+            min: 0.06,
+            max: 0.42,
+            onChanged: (v) => setState(() => _bgTolerance = v),
+            onChangeEnd: (_) {
+              _bgRemoved = false;
+              _toggleMagicBgRemoval();
+            },
           ),
         ],
       ],
     );
   }
 
-  Widget _buildTextTab() {
+  // ------------------------------------------------------------ Texte
+
+  Widget _buildTextPanel() {
     final active = _activeTextLayer;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text('CALQUES TEXTE', style: StikioTypography.kicker(context)),
-            ),
-            StickerChip(
-              label: '+ Nouveau texte',
-              selected: false,
-              onTap: () => _addTextLayer(),
-            ),
-          ],
-        ),
-        if (_textLayers.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (var i = 0; i < _textLayers.length; i++) ...[
-                  StickerChip(
-                    label: _textLayers[i].text.trim().isEmpty
-                        ? 'Texte ${i + 1}'
-                        : _textLayers[i].text.trim(),
-                    selected: active?.id == _textLayers[i].id,
-                    onTap: () => setState(() {
-                      _selectedLayerId = _textLayers[i].id;
-                      _syncTextController();
-                    }),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        TextField(
-          controller: _textCtrl,
-          maxLength: 50,
-          decoration: InputDecoration(
-            hintText: 'Écris ton texte ici…',
-            suffixIcon: active != null
-                ? IconButton(
-                    icon: const Icon(Icons.delete_outline, color: StikioColors.erreur),
-                    onPressed: () {
-                      _pushHistory();
-                      setState(() {
-                        _textLayers.removeWhere((l) => l.id == active.id);
-                        _selectedLayerId =
-                            _textLayers.isNotEmpty ? _textLayers.last.id : null;
-                        _syncTextController();
-                      });
-                    },
-                  )
-                : null,
-          ),
-          onChanged: (val) {
-            if (active == null) {
-              _addTextLayer(val);
-            } else {
-              setState(() => active.text = val);
-            }
-          },
-        ),
-        if (active != null) ...[
-          const SizedBox(height: 8),
-          Text('STYLE & POLICE', style: StikioTypography.kicker(context)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
             children: [
-              for (final st in StickerTextStyleType.values)
-                StickerChip(
-                  label: st.label,
-                  selected: active.styleType == st,
-                  onTap: () {
-                    _pushHistory();
-                    setState(() => active.styleType = st);
+              Expanded(
+                child: TextField(
+                  controller: _textCtrl,
+                  focusNode: _textFocus,
+                  maxLength: 50,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Ton texte',
+                    counterText: '',
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  ),
+                  onChanged: (val) {
+                    final l = _activeTextLayer;
+                    if (l == null) {
+                      if (val.trim().isNotEmpty) _addTextLayer(val);
+                    } else {
+                      setState(() => l.text = val);
+                    }
                   },
                 ),
+              ),
+              const SizedBox(width: 8),
+              StickerCircleButton(
+                icon: Icons.add_rounded,
+                tooltip: 'Nouveau texte',
+                onPressed: () => _addTextLayer(),
+              ),
+              if (active != null) ...[
+                const SizedBox(width: 6),
+                StickerCircleButton(
+                  icon: Icons.delete_outline_rounded,
+                  tooltip: 'Supprimer ce texte',
+                  iconColor: StikioColors.erreur,
+                  onPressed: _deleteSelectedLayer,
+                ),
+              ],
             ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (active == null)
+          ToolRow(
+            children: [
+              for (var i = 0; i < _quickWords.length; i++)
+                OptionChip(
+                  label: _quickWords[i],
+                  selected: false,
+                  onTap: () => _addQuickText(_quickWords[i], i),
+                ),
+            ],
+          )
+        else ...[
+          SegmentTabs(
+            labels: const ['Police', 'Style', 'Couleur', 'Taille'],
+            selected: _textTab,
+            onSelect: (i) => setState(() => _textTab = i),
           ),
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final f in StickerFontOption.values)
-                StickerChip(
-                  label: f.label,
-                  selected: active.font == f,
-                  onTap: () {
-                    _pushHistory();
-                    setState(() => active.font = f);
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text('Couleur du texte', style: StikioTypography.caption(context)),
-          const SizedBox(height: 6),
-          _buildColorRow(
-            selected: active.color,
-            onSelect: (c) {
+          switch (_textTab) {
+            0 => _buildFontRow(active),
+            1 => _buildTextStyleRow(active),
+            2 => _buildTextColorRow(active),
+            _ => Column(
+                children: [
+                  CompactSlider(
+                    icon: Icons.format_size_rounded,
+                    label: 'Taille du texte',
+                    value: active.scale,
+                    min: 0.4,
+                    max: 3.5,
+                    onChangeStart: (_) => _pushHistory(),
+                    onChanged: (v) => setState(() => active.scale = v),
+                  ),
+                  CompactSlider(
+                    icon: Icons.rotate_right_rounded,
+                    label: 'Angle du texte',
+                    value: active.rotation,
+                    min: -math.pi / 2,
+                    max: math.pi / 2,
+                    onChangeStart: (_) => _pushHistory(),
+                    onChanged: (v) => setState(() => active.rotation = v),
+                  ),
+                ],
+              ),
+          },
+        ],
+      ],
+    );
+  }
+
+  Widget _buildFontRow(StickerTextLayer active) {
+    return ToolRow(
+      children: [
+        for (final f in StickerFontOption.values)
+          ToolTile(
+            label: f.label,
+            active: active.font == f,
+            preview: Text(
+              'Aa',
+              maxLines: 1,
+              style: StickerPainter.fontStyle(f, f == StickerFontOption.pressStart ? 13 : 21)
+                  .copyWith(
+                color: active.font == f ? StikioColors.white : StikioColors.encre,
+                height: 1.1,
+              ),
+            ),
+            onTap: () {
               _pushHistory();
-              setState(() => active.color = c!);
+              setState(() => active.font = f);
             },
           ),
-          if (active.styleType != StickerTextStyleType.plain) ...[
-            const SizedBox(height: 10),
-            Text('Couleur du contour / fond', style: StikioTypography.caption(context)),
-            const SizedBox(height: 6),
-            _buildColorRow(
-              selected: active.accentColor,
-              onSelect: (c) {
-                _pushHistory();
-                setState(() => active.accentColor = c!);
-              },
+      ],
+    );
+  }
+
+  Widget _buildTextStyleRow(StickerTextLayer active) {
+    return ToolRow(
+      children: [
+        for (final st in StickerTextStyleType.values)
+          ToolTile(
+            label: st.label,
+            active: active.styleType == st,
+            preview: _TextStylePreview(style: st, selected: active.styleType == st),
+            onTap: () {
+              _pushHistory();
+              setState(() => active.styleType = st);
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTextColorRow(StickerTextLayer active) {
+    final hasAccent = active.styleType != StickerTextStyleType.plain;
+    final accent = hasAccent && _textAccentColor;
+    final accentLabel = switch (active.styleType) {
+      StickerTextStyleType.pill => 'Fond',
+      StickerTextStyleType.shadow => 'Ombre',
+      _ => 'Contour',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hasAccent) ...[
+          ToolRow(
+            children: [
+              OptionChip(
+                label: 'Texte',
+                selected: !accent,
+                onTap: () => setState(() => _textAccentColor = false),
+              ),
+              OptionChip(
+                label: accentLabel,
+                selected: accent,
+                onTap: () => setState(() => _textAccentColor = true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+        ],
+        ColorDots(
+          selected: accent ? active.accentColor : active.color,
+          onSelect: (c) {
+            if (c == null) return;
+            _pushHistory();
+            setState(() {
+              if (accent) {
+                active.accentColor = c;
+              } else {
+                active.color = c;
+              }
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------- Son
+
+  Widget _buildSoundPanel() {
+    if (_recording) {
+      final mm = (_recordSeconds ~/ 60).toString();
+      final ss = (_recordSeconds % 60).toString().padLeft(2, '0');
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            RecordHaloButton(recording: true, onTap: _stopRecording),
+            const SizedBox(width: 28),
+            Text('$mm:$ss', style: StikioTypography.display(context, color: StikioColors.erreur)),
+          ],
+        ),
+      );
+    }
+
+    if (_audioSrc == null) {
+      return ToolRow(
+        children: [
+          ToolTile(
+            label: 'Enregistrer',
+            icon: Icons.mic_rounded,
+            tone: ToolTone.record,
+            onTap: _startRecording,
+          ),
+          ToolTile(
+            label: 'Mes sons',
+            icon: Icons.library_music_rounded,
+            onTap: () => _pickFromLibrary(0),
+          ),
+          ToolTile(
+            label: 'Bruitages',
+            icon: Icons.celebration_rounded,
+            onTap: () => _pickFromLibrary(1),
+          ),
+          ToolTile(label: 'Importer', icon: Icons.upload_file_rounded, onTap: _importAudio),
+          if (_videoAudioPath != null)
+            ToolTile(
+              label: 'Vidéo',
+              icon: Icons.movie_rounded,
+              onTap: () => _setAudioSource(
+                _videoAudioPath!,
+                label: 'Son de la vidéo',
+                kind: SoundKind.video,
+                keepAll: true,
+              ),
+            ),
+        ],
+      );
+    }
+
+    final info = _audioInfo;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 12, right: 4),
+          child: Row(
+            children: [
+              _processingAudio
+                  ? const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Padding(
+                        padding: EdgeInsets.all(11),
+                        child: CircularProgressIndicator(strokeWidth: 2.6, color: StikioColors.violet),
+                      ),
+                    )
+                  : StickerCircleButton(
+                      icon: _playingAudio ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                      tooltip: _playingAudio ? 'Arrêter' : 'Écouter',
+                      backgroundColor: StikioColors.violet,
+                      iconColor: StikioColors.white,
+                      onPressed: _togglePreviewAudio,
+                    ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _audioSrcLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: StikioTypography.bodyBold(context).copyWith(fontSize: 15),
+                    ),
+                    Text(
+                      info == null
+                          ? '…'
+                          : '${formatSoundMs(math.min(_trimDurMs, info.durationMs))} / ${formatSoundMs(info.durationMs)}',
+                      style: StikioTypography.caption(context),
+                    ),
+                  ],
+                ),
+              ),
+              if (_audioSavedId == null)
+                IconButton(
+                  tooltip: 'Garder dans Mes sons',
+                  icon: const Icon(Icons.bookmark_add_outlined, color: StikioColors.violet),
+                  onPressed: _keepSound,
+                ),
+              IconButton(
+                tooltip: 'Retirer le son',
+                icon: const Icon(Icons.close_rounded, color: StikioColors.erreur),
+                onPressed: _removeAudio,
+              ),
+            ],
+          ),
+        ),
+        if (info != null && info.peaks.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: AudioTrimmer(
+              height: 52,
+              peaks: info.peaks,
+              totalMs: info.durationMs,
+              startMs: _trimStartMs,
+              durationMs: math.min(_trimDurMs, info.durationMs),
+              minMs: SoundEngine.minSoundMs,
+              maxMs: SoundEngine.maxSoundMs,
+              progress: _playingAudio && _trimDurMs > 0 ? _playPosMs / _trimDurMs : null,
+              onChanged: (s, d) => _changeAudio(() {
+                _trimStartMs = s;
+                _trimDurMs = d;
+              }),
+            ),
+          )
+        else
+          const SizedBox(height: 10),
+        ToolRow(
+          children: [
+            for (final v in VoiceEffect.values)
+              OptionChip(
+                label: v.label,
+                leading: v.emoji,
+                selected: _voice == v,
+                onTap: () => _changeAudio(() => _voice = v),
+              ),
+            OptionChip(
+              label: 'Boost',
+              leading: '🔊',
+              selected: _boost,
+              onTap: () => _changeAudio(() => _boost = !_boost),
+            ),
+            OptionChip(
+              label: 'Fondu',
+              leading: '🌙',
+              selected: _fadeOut,
+              onTap: () => _changeAudio(() => _fadeOut = !_fadeOut),
             ),
           ],
-          const SizedBox(height: 10),
-          Row(
+        ),
+      ],
+    );
+  }
+
+  // ------------------------------------------------------------ Emoji
+
+  Widget _buildEmojiPanel() {
+    final stamp = _selectedStamp;
+    return Column(
+      children: [
+        SizedBox(
+          height: 56,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             children: [
-              SizedBox(
-                width: 64,
-                child: Text('Taille', style: StikioTypography.caption(context)),
-              ),
-              Expanded(
-                child: Slider(
-                  value: active.scale,
-                  min: 0.5,
-                  max: 2.5,
-                  activeColor: StikioColors.violet,
-                  onChanged: (v) => setState(() => active.scale = v),
+              for (final e in _quickEmojis)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Semantics(
+                    button: true,
+                    label: 'Ajouter $e',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(StikioRadius.lg),
+                      onTap: () => _addStamp(e),
+                      child: Ink(
+                        width: 54,
+                        decoration: BoxDecoration(
+                          color: StikioColors.lavande,
+                          borderRadius: BorderRadius.circular(StikioRadius.lg),
+                        ),
+                        child: Center(child: Text(e, style: const TextStyle(fontSize: 28))),
+                      ),
+                    ),
+                  ),
+                ),
+              Semantics(
+                button: true,
+                label: 'Tous les emojis',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(StikioRadius.lg),
+                  onTap: _pickAnyEmoji,
+                  child: Ink(
+                    width: 54,
+                    decoration: BoxDecoration(
+                      color: StikioColors.white,
+                      borderRadius: BorderRadius.circular(StikioRadius.lg),
+                      border: Border.all(color: StikioColors.violet, width: 2),
+                    ),
+                    child: const Icon(Icons.add_rounded, color: StikioColors.violet),
+                  ),
                 ),
               ),
             ],
           ),
+        ),
+        if (stamp != null) ...[
+          const SizedBox(height: 10),
           Row(
             children: [
-              SizedBox(
-                width: 64,
-                child: Text('Angle', style: StikioTypography.caption(context)),
-              ),
               Expanded(
-                child: Slider(
-                  value: active.rotation,
-                  min: -math.pi / 2,
-                  max: math.pi / 2,
-                  activeColor: StikioColors.violet,
-                  onChanged: (v) => setState(() => active.rotation = v),
+                child: CompactSlider(
+                  icon: Icons.photo_size_select_small_rounded,
+                  label: 'Taille de l’emoji',
+                  value: stamp.scale,
+                  min: 0.4,
+                  max: 4.0,
+                  onChangeStart: (_) => _pushHistory(),
+                  onChanged: (v) => setState(() => stamp.scale = v),
                 ),
               ),
+              IconButton(
+                tooltip: 'Supprimer cet emoji',
+                icon: const Icon(Icons.delete_outline_rounded, color: StikioColors.erreur),
+                onPressed: _deleteSelectedLayer,
+              ),
+              const SizedBox(width: 6),
             ],
+          ),
+          CompactSlider(
+            icon: Icons.rotate_right_rounded,
+            label: 'Angle de l’emoji',
+            value: stamp.rotation,
+            min: -math.pi,
+            max: math.pi,
+            onChangeStart: (_) => _pushHistory(),
+            onChanged: (v) => setState(() => stamp.rotation = v),
           ),
         ],
       ],
     );
   }
 
-  Widget _buildDrawTab() {
+  // ----------------------------------------------------------- Dessin
+
+  Widget _buildDrawPanel() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('PINCEAU DE DESSIN', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            StickerChip(
-              label: _drawMode ? 'Arrêter dessin' : 'Dessiner sur le sticker',
-              selected: _drawMode,
-              leading: const Icon(Icons.brush_rounded, size: 18),
-              onTap: () => setState(() {
-                _brush = _drawMode ? _Brush.none : _Brush.draw;
-              }),
-            ),
-            if (_doodleStrokes.isNotEmpty)
-              StickerChip(
-                label: 'Effacer dessins',
-                selected: false,
-                leading: const Icon(Icons.delete_sweep_outlined, size: 18),
-                onTap: () {
-                  _pushHistory();
-                  setState(() => _doodleStrokes.clear());
-                },
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        _buildColorRow(
+        ColorDots(
           selected: _brushColor,
           onSelect: (c) => setState(() {
-            _brushColor = c!;
+            if (c != null) _brushColor = c;
             _brush = _Brush.draw;
           }),
         ),
+        const SizedBox(height: 10),
         Row(
           children: [
-            Text('Épaisseur', style: StikioTypography.caption(context)),
             Expanded(
-              child: Slider(
-                value: _brushWidth,
-                min: 6,
+              child: CompactSlider(
+                icon: Icons.line_weight_rounded,
+                label: 'Épaisseur du trait',
+                value: _drawWidth,
+                min: 4,
                 max: 48,
-                activeColor: StikioColors.violet,
-                onChanged: (v) => setState(() => _brushWidth = v),
+                onChanged: (v) => setState(() => _drawWidth = v),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text('TAMPONS EMOJI (GLISSE SUR LE CANVAS)', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final e in const ['🔥', '💥', '✨', '💯', '👑', '❤️', '😂', '🎵', '⚡', '👀'])
-              GestureDetector(
-                onTap: () => _addStamp(e),
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: StikioColors.lavande,
-                    borderRadius: BorderRadius.circular(StikioRadius.md),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(e, style: const TextStyle(fontSize: 22)),
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              child: Container(
+                width: (_drawWidth / 48 * 28).clamp(4, 28),
+                height: (_drawWidth / 48 * 28).clamp(4, 28),
+                decoration: BoxDecoration(
+                  color: _brushColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: StikioColors.encre.withValues(alpha: 0.2)),
                 ),
               ),
+            ),
+            IconButton(
+              tooltip: 'Effacer les dessins',
+              icon: const Icon(Icons.delete_sweep_outlined),
+              onPressed: _doodleStrokes.isEmpty
+                  ? null
+                  : () {
+                      _pushHistory();
+                      setState(() => _doodleStrokes.clear());
+                    },
+            ),
+            const SizedBox(width: 6),
           ],
         ),
-        if (_stamps.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final st in _stamps)
-                StickerChip(
-                  label: '${st.emoji} Supprimer',
-                  selected: _selectedLayerId == st.id,
-                  onTap: () {
-                    _pushHistory();
-                    setState(() => _stamps.removeWhere((x) => x.id == st.id));
-                  },
-                ),
-            ],
-          ),
-        ],
       ],
     );
   }
 
-  static String _fmtMs(int ms) {
-    final s = ms / 1000;
-    if (s < 60) return '${s.toStringAsFixed(1).replaceAll('.', ',')} s';
-    final m = s ~/ 60;
-    final r = (s - m * 60).floor().toString().padLeft(2, '0');
-    return '$m:$r';
-  }
+  // ----------------------------------------------------------- Effets
 
-  Widget _buildAudioAndEmojiTab() {
-    final mins = (_recordSeconds ~/ 60).toString().padLeft(2, '0');
-    final secs = (_recordSeconds % 60).toString().padLeft(2, '0');
-    final info = _audioInfo;
-    final hasSound = _audioSrc != null;
-
+  Widget _buildEffectsPanel() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('STICKER SONORE', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 4),
-        Text(
-          'Ta voix, un son importé, le son de la vidéo ou un bruitage : '
-          'Stikio en fait un sticker sonore WhatsApp.',
-          style: StikioTypography.caption(context),
+        SegmentTabs(
+          labels: const ['Anim', 'Contour', 'Fond', 'Forme', 'Filtre', 'Lumière'],
+          selected: _fxTab,
+          onSelect: (i) => setState(() => _fxTab = i),
         ),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: StikioColors.lavande,
-            borderRadius: BorderRadius.circular(StikioRadius.lg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  RecordHaloButton(
-                    recording: _recording,
-                    onTap: _recording ? _stopRecording : _startRecording,
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _recording
-                              ? 'Enregistrement… $mins:$secs'
-                              : (hasSound ? 'Son prêt !' : 'Enregistre ta voix'),
-                          style: StikioTypography.bodyBold(context),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _recording
-                              ? 'Touche stop quand tu as fini ($_maxRecordSeconds s max).'
-                              : (hasSound
-                                  ? 'Réenregistre, ou choisis un autre son ci-dessous.'
-                                  : 'Touche le micro rouge, importe un son ou prends un bruitage.'),
-                          style: StikioTypography.caption(context),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: StickerButton(
-                      label: 'Fichier',
-                      icon: Icons.audio_file_outlined,
-                      variant: StickerButtonVariant.secondary,
-                      height: 48,
-                      onPressed: _recording ? null : _pickAudioFile,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: StickerButton(
-                      label: 'Bruitages',
-                      icon: Icons.library_music_outlined,
-                      variant: StickerButtonVariant.accent,
-                      height: 48,
-                      onPressed: _recording ? null : _openSfxLibrary,
-                    ),
-                  ),
-                ],
-              ),
-              if (hasSound) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 4, 12),
-                  decoration: BoxDecoration(
-                    color: StikioColors.white,
-                    borderRadius: BorderRadius.circular(StikioRadius.md),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          _processingAudio
-                              ? const SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.6,
-                                      color: StikioColors.violet,
-                                    ),
-                                  ),
-                                )
-                              : StickerCircleButton(
-                                  icon: _playingAudio ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                                  tooltip: 'Écouter le résultat',
-                                  backgroundColor: StikioColors.violet,
-                                  iconColor: StikioColors.white,
-                                  onPressed: _togglePreviewAudio,
-                                ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _audioSrcLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: StikioTypography.bodyBold(context),
-                                ),
-                                Text(
-                                  info == null
-                                      ? 'Analyse du son…'
-                                      : 'Extrait de ${_fmtMs(_trimDurMs)} sur ${_fmtMs(info.durationMs)}',
-                                  style: StikioTypography.caption(context),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Retirer le son',
-                            icon: const Icon(Icons.close_rounded, color: StikioColors.erreur),
-                            onPressed: _removeAudio,
-                          ),
-                        ],
-                      ),
-                      if (info != null && info.peaks.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: AudioTrimmer(
-                            peaks: info.peaks,
-                            totalMs: info.durationMs,
-                            startMs: _trimStartMs,
-                            durationMs: math.min(_trimDurMs, info.durationMs),
-                            minMs: SoundEngine.minSoundMs,
-                            maxMs: SoundEngine.maxSoundMs,
-                            progress: _playingAudio && _trimDurMs > 0
-                                ? _playPosMs / _trimDurMs
-                                : null,
-                            onChanged: (s, d) => _changeAudio(() {
-                              _trimStartMs = s;
-                              _trimDurMs = d;
-                            }),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(_fmtMs(_trimStartMs), style: StikioTypography.caption(context)),
-                              Text(
-                                'Glisse la fenêtre ou ses bords',
-                                style: StikioTypography.caption(context, color: StikioColors.textDisabled),
-                              ),
-                              Text(
-                                _fmtMs(math.min(_trimStartMs + _trimDurMs, info.durationMs)),
-                                style: StikioTypography.caption(context),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (info.durationMs > 1500) ...[
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final d in const [2000, 3000, 5000, 10000])
-                                if (d <= info.durationMs || d == 2000)
-                                  StickerChip(
-                                    label: '${d ~/ 1000} s',
-                                    selected: _trimDurMs == math.min(d, info.durationMs),
-                                    onTap: () => _changeAudio(() {
-                                      _trimDurMs = math.min(d, info.durationMs);
-                                      _trimStartMs = math.min(
-                                        _trimStartMs,
-                                        math.max(0, info.durationMs - _trimDurMs),
-                                      );
-                                    }),
-                                  ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if (hasSound) ...[
-          const SizedBox(height: 18),
-          Text('VOIX & EFFETS', style: StikioTypography.kicker(context)),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final v in VoiceEffect.values)
-                StickerChip(
-                  label: v.label,
-                  selected: _voice == v,
-                  leading: Text(v.emoji, style: const TextStyle(fontSize: 16)),
-                  onTap: () => _changeAudio(() => _voice = v),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              StickerChip(
-                label: 'Volume boosté',
-                selected: _boost,
-                leading: Icon(
-                  Icons.volume_up_rounded,
-                  size: 18,
-                  color: _boost ? StikioColors.violet : StikioColors.encre,
-                ),
-                onTap: () => _changeAudio(() => _boost = !_boost),
-              ),
-              StickerChip(
-                label: 'Fondu final',
-                selected: _fadeOut,
-                leading: Icon(
-                  Icons.trending_down_rounded,
-                  size: 18,
-                  color: _fadeOut ? StikioColors.violet : StikioColors.encre,
-                ),
-                onTap: () => _changeAudio(() => _fadeOut = !_fadeOut),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: StikioColors.soleil.withValues(alpha: 0.22),
-              borderRadius: BorderRadius.circular(StikioRadius.md),
+        switch (_fxTab) {
+          0 => _buildMotionTab(),
+          1 => _buildOutlineTab(),
+          2 => ColorDots(
+              allowNone: true,
+              selected: _backgroundColor,
+              onSelect: (c) {
+                _pushHistory();
+                setState(() => _backgroundColor = c);
+              },
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          3 => ToolRow(
               children: [
-                const Text('💡', style: TextStyle(fontSize: 18)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Une fois le sticker ajouté, Stikio te propose d’en faire un sticker '
-                    'sonore WhatsApp. Vise 2 à 5 s : c’est plus percutant, et WhatsApp le rejoue plusieurs fois.',
-                    style: StikioTypography.caption(context, color: StikioColors.encre),
+                for (final s in StickerShape.values)
+                  ToolTile(
+                    label: s.label,
+                    icon: s.icon,
+                    active: _shape == s,
+                    onTap: () {
+                      _pushHistory();
+                      setState(() => _shape = s);
+                    },
                   ),
+              ],
+            ),
+          4 => _buildFilterTab(),
+          _ => Column(
+              children: [
+                CompactSlider(
+                  icon: Icons.light_mode_rounded,
+                  label: 'Luminosité',
+                  value: _brightness,
+                  min: -0.35,
+                  max: 0.35,
+                  onChangeStart: (_) => _pushHistory(),
+                  onChanged: (v) => setState(() => _brightness = v),
+                ),
+                CompactSlider(
+                  icon: Icons.tonality_rounded,
+                  label: 'Contraste',
+                  value: _contrast,
+                  min: 0.6,
+                  max: 1.6,
+                  onChangeStart: (_) => _pushHistory(),
+                  onChanged: (v) => setState(() => _contrast = v),
                 ),
               ],
             ),
-          ),
-        ],
+        },
       ],
     );
   }
@@ -2359,332 +2344,160 @@ class _EditorScreenState extends State<EditorScreen>
     final hasVideo = _videoFrames.length > 1;
     final hasText = _textLayers.any((t) => t.text.trim().isNotEmpty);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('ANIMER LE STICKER', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 6),
-        Text(
-          'Transforme n’importe quelle photo ou texte en sticker animé WhatsApp.',
-          style: StikioTypography.caption(context),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        ToolRow(
           children: [
             for (final m in StickerMotion.values)
               if (!m.textOnly || hasText || m == _motion)
-                StickerChip(
+                ToolTile(
                   label: m.label,
-                  selected: _motion == m,
-                  leading: Icon(
-                    m.icon,
-                    size: 18,
-                    color: _motion == m ? StikioColors.violet : StikioColors.encre,
-                  ),
+                  icon: m.icon,
+                  active: _motion == m,
                   onTap: () => _setMotion(m),
                 ),
           ],
         ),
-        if (!hasText)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              'Ajoute un texte pour débloquer Arc-en-ciel, Machine à écrire et Clignote.',
-              style: StikioTypography.caption(context),
-            ),
+        if (hasVideo)
+          CompactSlider(
+            icon: Icons.speed_rounded,
+            label: 'Vitesse',
+            value: (335 - _videoFrameDurationMs).clamp(35, 300).toDouble(),
+            min: 35,
+            max: 300,
+            onChanged: (v) => setState(() => _videoFrameDurationMs = 335 - v.round()),
+            onChangeEnd: (_) {
+              _startVideoLoop();
+              _restartMotionPreview();
+            },
+          )
+        else if (_motion != StickerMotion.none)
+          CompactSlider(
+            icon: Icons.speed_rounded,
+            label: 'Vitesse',
+            value: (160 - _motionFrameMs).toDouble(),
+            min: 40,
+            max: 120,
+            valueText: formatSoundMs(_motionFrames * _motionFrameMs),
+            onChanged: (v) => setState(() => _motionFrameMs = (160 - v).round()),
+            onChangeEnd: (_) => _restartMotionPreview(),
           ),
-        if (_motion != StickerMotion.none && !hasVideo) ...[
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Text('Vitesse', style: StikioTypography.caption(context)),
-              Expanded(
-                child: Slider(
-                  value: (160 - _motionFrameMs).toDouble(),
-                  min: 40,
-                  max: 120,
-                  activeColor: StikioColors.violet,
-                  onChanged: (v) => setState(() => _motionFrameMs = (160 - v).round()),
-                  onChangeEnd: (_) => _restartMotionPreview(),
-                ),
-              ),
-              Text(
-                '${(_motionFrames * _motionFrameMs / 1000).toStringAsFixed(1)} s',
-                style: StikioTypography.caption(context),
-              ),
-            ],
-          ),
-        ],
-        if (hasVideo) ...[
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: StikioColors.lavande,
-              borderRadius: BorderRadius.circular(StikioRadius.md),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.movie_outlined, color: StikioColors.violet),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Animation source : ${_videoFrames.length} images · '
-                    '${(_videoFrames.length * _videoFrameDurationMs / 1000).toStringAsFixed(1)} s. '
-                    'L’effet choisi s’ajoute par-dessus.',
-                    style: StikioTypography.caption(context, color: StikioColors.encre),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Text('Vitesse vidéo', style: StikioTypography.caption(context)),
-              Expanded(
-                child: Slider(
-                  value: _videoFrameDurationMs.clamp(35, 300).toDouble(),
-                  min: 35,
-                  max: 300,
-                  activeColor: StikioColors.violet,
-                  onChanged: (v) => setState(() => _videoFrameDurationMs = v.round()),
-                  onChangeEnd: (_) {
-                    _startVideoLoop();
-                    _restartMotionPreview();
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
 
-  Widget _buildEmojiTab() {
-    const suggestions = ['😂', '❤️', '👍', '😎', '🔥', '😭', '🙏', '🎉', '😡', '🤔', '👀', '💯'];
+  Widget _buildOutlineTab() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('EMOJIS WHATSAPP (1 À 3)', style: StikioTypography.kicker(context)),
-        const SizedBox(height: 6),
-        Text(
-          'WhatsApp propose ton sticker quand quelqu’un tape ces emojis.',
-          style: StikioTypography.caption(context),
-        ),
-        const SizedBox(height: 12),
-        GestureDetector(
-          onTap: () async {
-            final next = await showEmojiPicker(context, initial: _emojis);
-            if (next != null) {
-              setState(() => _emojis
-                ..clear()
-                ..addAll(next));
-            }
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: StikioColors.white,
-              borderRadius: BorderRadius.circular(StikioRadius.md),
-              border: Border.all(color: StikioColors.violet, width: 2),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _emojis.isEmpty ? 'Choisir des emojis…' : _emojis.join('  '),
-                    style: _emojis.isEmpty
-                        ? StikioTypography.body(context, color: StikioColors.encreDouce)
-                        : const TextStyle(fontSize: 26),
-                  ),
-                ),
-                const Icon(Icons.edit_outlined, color: StikioColors.violet),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text('Suggestions', style: StikioTypography.caption(context)),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Row(
           children: [
-            for (final e in suggestions)
-              GestureDetector(
-                onTap: () => setState(() {
-                  if (_emojis.contains(e)) {
-                    _emojis.remove(e);
-                  } else {
-                    if (_emojis.length >= StickerItem.maxEmojis) _emojis.removeAt(0);
-                    _emojis.add(e);
-                  }
-                }),
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: _emojis.contains(e) ? StikioColors.white : StikioColors.lavande,
-                    borderRadius: BorderRadius.circular(StikioRadius.md),
-                    border: Border.all(
-                      color: _emojis.contains(e) ? StikioColors.violet : Colors.transparent,
-                      width: 2,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(e, style: const TextStyle(fontSize: 22)),
-                ),
+            Expanded(
+              child: CompactSlider(
+                icon: Icons.border_outer_rounded,
+                label: 'Épaisseur du contour',
+                value: _outlineWidth,
+                min: 0,
+                max: 24,
+                onChangeStart: (_) => _pushHistory(),
+                onChanged: (v) => setState(() => _outlineWidth = v),
               ),
+            ),
+            OptionChip(
+              label: 'Ombre',
+              selected: _hasShadow,
+              onTap: () {
+                _pushHistory();
+                setState(() => _hasShadow = !_hasShadow);
+              },
+            ),
+            const SizedBox(width: 16),
           ],
         ),
+        const SizedBox(height: 6),
+        ColorDots(
+          selected: _outlineWidth == 0 ? null : _outlineColor,
+          onSelect: (c) {
+            if (c == null) return;
+            _pushHistory();
+            setState(() {
+              _outlineColor = c;
+              if (_outlineWidth == 0) _outlineWidth = 10;
+            });
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildColorRow({
-    required Color? selected,
-    required ValueChanged<Color?> onSelect,
-    bool includeTransparent = false,
-  }) {
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
+  Widget _buildFilterTab() {
+    final img = _image;
+    return ToolRow(
       children: [
-        if (includeTransparent)
-          GestureDetector(
-            onTap: () => onSelect(null),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: StikioColors.white,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  width: selected == null ? 3 : 1.5,
-                  color: selected == null ? StikioColors.violet : StikioColors.encreDouce,
-                ),
-              ),
-              child: const Icon(Icons.block_rounded, size: 18, color: StikioColors.erreur),
-            ),
-          ),
-        for (final c in _paletteColors)
-          GestureDetector(
-            onTap: () => onSelect(c),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: c,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  width: selected == c ? 3 : 1.5,
-                  color: selected == c
-                      ? StikioColors.violet
-                      : StikioColors.encre.withValues(alpha: 0.2),
-                ),
-              ),
-              child: selected == c
-                  ? Icon(
-                      Icons.check_rounded,
-                      size: 18,
-                      color: c.computeLuminance() > 0.5
-                          ? StikioColors.encre
-                          : StikioColors.white,
-                    )
-                  : null,
-            ),
+        for (final f in StickerFilter.values)
+          ToolTile(
+            label: f.label,
+            active: _filter == f,
+            preview: img == null
+                ? null
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(StikioRadius.md),
+                    child: SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: _filtered(
+                        f,
+                        RawImage(image: img, fit: BoxFit.cover),
+                      ),
+                    ),
+                  ),
+            icon: Icons.filter_vintage_rounded,
+            onTap: () {
+              _pushHistory();
+              setState(() => _filter = f);
+            },
           ),
       ],
     );
   }
+
+  Widget _filtered(StickerFilter f, Widget child) {
+    final cf = StickerPainter.buildColorFilter(f, 0, 1);
+    return cf == null ? child : ColorFiltered(colorFilter: cf, child: child);
+  }
+}
+
+/// Pastille « son » sur la toile : le sticker a un son (touche = outil Son).
+class _CanvasBadge extends StatelessWidget {
+  const _CanvasBadge({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.editingSticker != null;
-
-    return Scaffold(
-      appBar: AppBar(
-        leadingWidth: 60,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Center(
-            child: StickerCircleButton(
-              icon: Icons.arrow_back_rounded,
-              tooltip: 'Retour',
-              onPressed: () => Navigator.pop(context),
-            ),
+    return Semantics(
+      button: true,
+      label: 'Son du sticker, $label',
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: StikioColors.encre,
+            borderRadius: BorderRadius.circular(StikioRadius.pill),
           ),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(isEditing ? 'Modifier le sticker' : 'Studio Stikio'),
-            Text(
-              '→ ${widget.pack.name}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: StikioTypography.caption(context),
-            ),
-          ],
-        ),
-        actions: [
-          StickerCircleButton(
-            icon: Icons.undo_rounded,
-            tooltip: 'Annuler',
-            onPressed: _undoStack.isEmpty ? null : _undo,
-          ),
-          const SizedBox(width: 8),
-          StickerCircleButton(
-            icon: Icons.redo_rounded,
-            tooltip: 'Rétablir',
-            onPressed: _redoStack.isEmpty ? null : _redo,
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: _buildCanvas(),
-          ),
-          _buildTabBar(),
-          const SizedBox(height: 8),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              child: switch (_tab) {
-                _StudioTab.source => _buildSourceTab(),
-                _StudioTab.style => _buildStyleTab(),
-                _StudioTab.text => _buildTextTab(),
-                _StudioTab.draw => _buildDrawTab(),
-                _StudioTab.motion => _buildMotionTab(),
-                _StudioTab.audio => _buildAudioAndEmojiTab(),
-                _StudioTab.emoji => _buildEmojiTab(),
-              },
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: StickerButton(
-            label: _saving
-                ? 'Création en cours…'
-                : (isEditing
-                    ? 'Enregistrer les modifications'
-                    : (_videoFrames.length > 1 || _motion != StickerMotion.none
-                        ? 'Ajouter le sticker animé'
-                        : 'Ajouter au pack')),
-            icon: Icons.check_rounded,
-            loading: _saving,
-            expanded: true,
-            height: 54,
-            onPressed: _saving ? null : _save,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SoundWaveIcon(size: 16, color: StikioColors.soleil),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: GoogleFonts.dmSans(
+                  color: StikioColors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -2692,7 +2505,68 @@ class _EditorScreenState extends State<EditorScreen>
   }
 }
 
-/// Damier lavande doux pour visualiser la transparence.
+/// Aperçu « A » d'un style de texte (contour, pastille, ombre, simple).
+class _TextStylePreview extends StatelessWidget {
+  const _TextStylePreview({required this.style, required this.selected});
+  final StickerTextStyleType style;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = GoogleFonts.bricolageGrotesque(fontSize: 24, fontWeight: FontWeight.w800, height: 1);
+    final ink = selected ? StikioColors.white : StikioColors.encre;
+    switch (style) {
+      case StickerTextStyleType.outline:
+        return Stack(
+          children: [
+            Text(
+              'A',
+              style: base.copyWith(
+                foreground: Paint()
+                  ..style = PaintingStyle.stroke
+                  ..strokeWidth = 4
+                  ..strokeJoin = StrokeJoin.round
+                  ..color = selected ? StikioColors.encre : StikioColors.violet,
+              ),
+            ),
+            Text('A', style: base.copyWith(color: StikioColors.white)),
+          ],
+        );
+      case StickerTextStyleType.pill:
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          decoration: BoxDecoration(
+            color: selected ? StikioColors.white : StikioColors.violet,
+            borderRadius: BorderRadius.circular(StikioRadius.sm),
+          ),
+          child: Text(
+            'A',
+            style: base.copyWith(
+              fontSize: 18,
+              color: selected ? StikioColors.violet : StikioColors.white,
+            ),
+          ),
+        );
+      case StickerTextStyleType.shadow:
+        return Text(
+          'A',
+          style: base.copyWith(
+            color: ink,
+            shadows: [
+              Shadow(
+                color: (selected ? StikioColors.encre : StikioColors.violet).withValues(alpha: 0.55),
+                offset: const Offset(2.5, 2.5),
+              ),
+            ],
+          ),
+        );
+      case StickerTextStyleType.plain:
+        return Text('A', style: base.copyWith(color: ink));
+    }
+  }
+}
+
+/// Damier doux pour visualiser la transparence.
 class _CheckerPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
@@ -2711,60 +2585,6 @@ class _CheckerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _QuickSourceCard extends StatelessWidget {
-  const _QuickSourceCard({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.accent = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      child: Container(
-        width: 80,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        decoration: BoxDecoration(
-          color: accent ? StikioColors.soleil : StikioColors.lavande,
-          borderRadius: BorderRadius.circular(StikioRadius.lg),
-          boxShadow: [
-            BoxShadow(
-              color: accent ? StikioColors.soleilDark : StikioColors.violet.withValues(alpha: 0.18),
-              offset: const Offset(0, 3),
-              blurRadius: 0,
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 26,
-              color: accent ? StikioColors.encre : StikioColors.violet,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: StikioTypography.bodyBold(context).copyWith(fontSize: 13),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _AiUnavailable implements Exception {

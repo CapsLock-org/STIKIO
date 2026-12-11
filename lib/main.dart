@@ -1,12 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker_android/image_picker_android.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
 import 'screens/packs_screen.dart';
+import 'services/media_import.dart';
 import 'services/pack_store.dart';
+import 'services/sound_library.dart';
 import 'theme/stikio_theme.dart';
 import 'widgets/stikio_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Galerie d'Android (grille de photos et vidéos, comme dans WhatsApp) au lieu
+  // de l'explorateur de fichiers « Récents ».
+  final picker = ImagePickerPlatform.instance;
+  if (picker is ImagePickerAndroid) picker.useAndroidPhotoPicker = true;
   runApp(const MyApp());
 }
 
@@ -19,7 +29,15 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   final PackStore _store = PackStore();
-  late final Future<void> _init = _store.init();
+  final SoundLibrary _sounds = SoundLibrary();
+  late final Future<void> _init = Future.wait([_store.init(), _sounds.init()]);
+
+  @override
+  void initState() {
+    super.initState();
+    // Copies de vidéos / photos laissées en cache par une séance interrompue.
+    unawaited(MediaImport.sweepPickerCache());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +83,7 @@ class _MyAppState extends State<MyApp> {
               ),
             );
           }
-          return PacksScreen(store: _store);
+          return PacksScreen(store: _store, sounds: _sounds);
         },
       ),
     );

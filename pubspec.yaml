@@ -13,6 +13,9 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   image_picker: ^1.2.4
+  # Réglage Android : galerie photo du système plutôt que l'explorateur de fichiers.
+  image_picker_android: ^0.8.13+25
+  image_picker_platform_interface: ^2.11.2
   file_picker: ^13.4.1
   flutter_image_compress: ^2.5.1
   audioplayers: ^6.8.1
@@ -20,6 +23,7 @@ dependencies:
   path_provider: ^2.1.6
   share_plus: ^13.3.1
   google_fonts: 6.3.3
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
@@ -28,3 +32,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Polices incluses (interface + stickers) : google_fonts les prend ici avant
+  # tout téléchargement, donc l'aperçu et le sticker sont justes hors ligne.
+  # Les noms « Famille-Graisse.ttf » sont ceux que cherche google_fonts.
+  assets:
+    - assets/google_fonts/

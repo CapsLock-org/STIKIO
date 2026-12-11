@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../models/sticker_models.dart';
 import '../theme/stikio_theme.dart';
 import 'stikio_widgets.dart';
+import 'tool_ui.dart';
 
 /// Catégories d'emojis proposées. WhatsApp utilise les 1 à 3 emojis d'un
 /// sticker pour le classer et le proposer dans la recherche.
@@ -49,6 +50,76 @@ Future<List<String>?> showEmojiPicker(
     isScrollControlled: true,
     builder: (_) => _EmojiPickerSheet(initial: initial),
   );
+}
+
+/// Un seul emoji (tampon du studio). Null si annulé.
+Future<String?> showSingleEmojiPicker(BuildContext context) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => const _SingleEmojiSheet(),
+  );
+}
+
+class _SingleEmojiSheet extends StatefulWidget {
+  const _SingleEmojiSheet();
+
+  @override
+  State<_SingleEmojiSheet> createState() => _SingleEmojiSheetState();
+}
+
+class _SingleEmojiSheetState extends State<_SingleEmojiSheet> {
+  int _category = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = kEmojiCategories.keys.toList();
+    final emojis = kEmojiCategories[names[_category]]!;
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.55,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: StikioColors.lavande,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SegmentTabs(
+              labels: names,
+              selected: _category,
+              onSelect: (i) => setState(() => _category = i),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 56,
+                  mainAxisSpacing: 4,
+                  crossAxisSpacing: 4,
+                ),
+                itemCount: emojis.length,
+                itemBuilder: (_, i) => InkWell(
+                  borderRadius: BorderRadius.circular(StikioRadius.md),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.pop(context, emojis[i]);
+                  },
+                  child: Center(child: Text(emojis[i], style: const TextStyle(fontSize: 30))),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _EmojiPickerSheet extends StatefulWidget {
@@ -105,8 +176,7 @@ class _EmojiPickerSheetState extends State<_EmojiPickerSheet> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
-                '1 à 3 emojis : WhatsApp les utilise pour proposer ton sticker '
-                'quand tu tapes ces emojis.',
+                'WhatsApp propose ton sticker quand tu tapes ces emojis.',
                 style: StikioTypography.caption(context),
               ),
             ),

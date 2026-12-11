@@ -9,7 +9,6 @@ import 'package:stikio/services/sticker_renderer.dart';
 import 'package:stikio/services/whatsapp_service.dart';
 import 'package:stikio/theme/stikio_theme.dart';
 import 'package:stikio/widgets/crop_cut_dialog.dart';
-import 'package:stikio/widgets/whatsapp_flow.dart';
 
 /// Image rouge opaque.
 Future<ui.Image> _solid(int w, int h) {
@@ -180,31 +179,5 @@ void main() {
       expect(find.text('16:9'), findsNothing);
       expect(find.textContaining('Déplace le cercle'), findsOneWidget);
     });
-  });
-
-  testWidgets('cases vides numérotées du minimum WhatsApp', (tester) async {
-    var taps = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: buildStikioTheme(),
-        home: Scaffold(
-          body: Row(
-            children: [
-              for (final n in [2, 3])
-                SizedBox(
-                  width: 100,
-                  height: 100,
-                  child: EmptyStickerSlot(number: n, caption: 'requis', onTap: () => taps++),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('requis'), findsNWidgets(2));
-    await tester.tap(find.text('3'));
-    expect(taps, 1);
   });
 }

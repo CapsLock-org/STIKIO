@@ -31,10 +31,21 @@ class VideoInfo {
     required this.durationMs,
     required this.width,
     required this.height,
+    this.rotation = 0,
   });
   final int durationMs;
   final int width;
   final int height;
+
+  /// Rotation d'affichage (degrés, sens horaire) inscrite dans le fichier.
+  final int rotation;
+
+  /// Largeur / hauteur telles qu'affichées (rotation comprise), 1 si inconnu.
+  double get displayAspect {
+    if (width <= 0 || height <= 0) return 1;
+    final turned = rotation % 180 != 0;
+    return turned ? height / width : width / height;
+  }
 }
 
 enum WhatsAppTarget {
@@ -189,25 +200,30 @@ class WhatsAppService {
       durationMs: (res?['durationMs'] as num?)?.toInt() ?? 0,
       width: (res?['width'] as num?)?.toInt() ?? 0,
       height: (res?['height'] as num?)?.toInt() ?? 0,
+      rotation: (res?['rotation'] as num?)?.toInt() ?? 0,
     );
   }
 
-  /// Extrait [count] images JPEG de la vidéo entre [startMs] et [endMs].
+  /// Images JPEG de la vidéo aux instants [timesMs] (croissants).
+  ///
+  /// Par défaut : l'image exacte de chaque instant, décodée en un seul passage.
+  /// [keyframes] : image clé la plus proche, très rapide mais approximative
+  /// (vignettes d'une longue vidéo).
   static Future<List<Uint8List>> extractVideoFrames({
     required String path,
-    required int startMs,
-    required int endMs,
-    int count = 16,
+    required List<int> timesMs,
     int maxSize = 512,
+    int quality = 90,
+    bool keyframes = false,
   }) async {
     final res = await _channel.invokeListMethod<Uint8List>(
       'extractVideoFrames',
       {
         'path': path,
-        'startMs': startMs,
-        'endMs': endMs,
-        'count': count,
+        'times': timesMs,
         'maxSize': maxSize,
+        'quality': quality,
+        'keyframes': keyframes,
       },
     );
     return res ?? <Uint8List>[];
