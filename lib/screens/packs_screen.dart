@@ -507,6 +507,8 @@ class _PackPill extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
+      // excludeSemantics retire le toucher de l'enfant : TalkBack l'active ici.
+      onTap: loading ? null : onTap,
       excludeSemantics: true,
       child: GestureDetector(
         onTap: loading ? null : onTap,

@@ -87,6 +87,7 @@ class _ToolBarButton extends StatelessWidget {
       button: true,
       selected: selected,
       label: item.label,
+      onTap: onTap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -196,20 +197,23 @@ class ToolTile extends StatelessWidget {
       bg = StikioColors.lavandeDisabled;
       fg = StikioColors.textDisabled;
     }
+    final action = onTap;
+    final VoidCallback? tap = enabled && action != null
+        ? () {
+            HapticFeedback.selectionClick();
+            action();
+          }
+        : null;
     return Semantics(
       button: true,
       enabled: enabled,
       selected: active,
       label: label,
+      onTap: tap,
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled
-            ? () {
-                HapticFeedback.selectionClick();
-                onTap!();
-              }
-            : null,
+        onTap: tap,
         child: SizedBox(
           width: 64,
           child: Column(

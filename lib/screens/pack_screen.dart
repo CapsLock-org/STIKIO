@@ -904,6 +904,7 @@ class _StickerSheet extends StatelessWidget {
                           button: true,
                           label: 'Emojis ${emojis.join(' ')}',
                           hint: 'Modifier',
+                          onTap: () => pick(_StickerAction.emojis),
                           excludeSemantics: true,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(StikioRadius.sm),
@@ -992,9 +993,15 @@ class _CreateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap();
+    }
+
     return Semantics(
       button: true,
       label: 'Créer un sticker',
+      onTap: tap,
       excludeSemantics: true,
       child: Material(
         color: StikioColors.white,
@@ -1004,10 +1011,7 @@ class _CreateTile extends StatelessWidget {
         ),
         child: InkWell(
           customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(StikioRadius.lg)),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
+          onTap: tap,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -1137,6 +1141,7 @@ class StickerTile extends StatelessWidget {
                   child: Semantics(
                     button: true,
                     label: isPlaying ? 'Arrêter le son' : 'Écouter',
+                    onTap: onSoundTap,
                     excludeSemantics: true,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,

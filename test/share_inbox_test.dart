@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:stikio/services/share_inbox.dart';
+import 'package:stikio/widgets/link_guide_sheet.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -78,5 +80,88 @@ void main() {
       (_) {},
     );
     expect(arrived, 1);
+  });
+
+  group('liens', () {
+    test('un lien TikTok est reconnu, sans fichier', () {
+      final m = SharedMedia.fromMap({'kind': 'link', 'url': 'https://vm.tiktok.com/ZMabc123/'})!;
+      expect(m.link, 'https://vm.tiktok.com/ZMabc123/');
+      expect(m.path, isNull);
+      expect(m.error, isNull);
+      expect(m.linkSource, 'TikTok');
+    });
+
+    test('appli d’origine selon le domaine', () {
+      String? src(String url) => SharedMedia(link: url).linkSource;
+      expect(src('https://www.tiktok.com/@a/video/1'), 'TikTok');
+      expect(src('https://www.instagram.com/reel/x/'), 'Instagram');
+      expect(src('https://youtu.be/x'), 'YouTube');
+      expect(src('https://fb.watch/x'), 'Facebook');
+      expect(src('https://exemple.fr/tiktok.com'), isNull);
+      expect(src('https://faketiktok.com/x'), isNull);
+    });
+
+    test('texte sans lien : refusé simplement', () {
+      final m = SharedMedia.fromMap({'error': 'type'})!;
+      expect(m.link, isNull);
+      expect(m.errorMessage, 'Partage une image ou une vidéo.');
+    });
+
+    testWidgets('fiche TikTok : étapes en texte, retour ou galerie', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
+      LinkGuideChoice? choice;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () async => choice = await showLinkGuideSheet(context, source: 'TikTok'),
+                child: const Text('ouvrir'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Vidéo TikTok'), findsOneWidget);
+      expect(find.text('Dans TikTok : Partager, puis Enregistrer la vidéo'), findsOneWidget);
+      expect(find.text('Reviens ici : la galerie s’ouvre'), findsOneWidget);
+      final emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]', unicode: true);
+      for (final t in tester.widgetList<Text>(find.byType(Text))) {
+        expect(emoji.hasMatch(t.data ?? ''), isFalse, reason: t.data);
+      }
+
+      await tester.tap(find.text('Retour à TikTok'));
+      await tester.pumpAndSettle();
+      expect(choice, LinkGuideChoice.back);
+
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Déjà enregistrée'));
+      await tester.pumpAndSettle();
+      expect(choice, LinkGuideChoice.pick);
+    });
+
+    testWidgets('lien d’une appli inconnue : texte neutre', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showLinkGuideSheet(context),
+              child: const Text('ouvrir'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vidéo d’un lien'), findsOneWidget);
+      expect(find.text('Dans l’appli : enregistre la vidéo'), findsOneWidget);
+      expect(find.text('Retour'), findsOneWidget);
+    });
   });
 }

@@ -136,19 +136,22 @@ class _CreateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap();
+    }
+
     return Semantics(
       button: true,
       label: source.label,
+      onTap: tap,
       excludeSemantics: true,
       child: Material(
         color: primary ? StikioColors.violet : StikioColors.lavande,
         borderRadius: BorderRadius.circular(StikioRadius.lg),
         child: InkWell(
           borderRadius: BorderRadius.circular(StikioRadius.lg),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
+          onTap: tap,
           child: SizedBox(
             height: height,
             child: Column(
