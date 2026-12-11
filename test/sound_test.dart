@@ -95,11 +95,16 @@ void main() {
       return changes;
     }
 
+    // Géométrie du rognage : poignées de 14 px hors de la sélection, piste entre elles.
+    const handle = AudioTrimmer.handleWidth;
+    double xOf(Rect box, int ms) => box.left + handle + ms / 20000 * (box.width - 2 * handle);
+
     testWidgets('glisser la fenêtre la déplace sans changer sa durée', (tester) async {
       final changes = await pump(tester, start: 0, dur: 5000);
       final box = tester.getRect(find.byType(AudioTrimmer));
-      // Milieu de la sélection (0–5 s sur 20 s → 0–100 px) puis +100 px (= +5 s).
-      await tester.dragFrom(Offset(box.left + 50, box.center.dy), const Offset(100, 0));
+      // Milieu de la sélection (0–5 s), puis l'équivalent de +5 s.
+      final step = xOf(box, 5000) - xOf(box, 0);
+      await tester.dragFrom(Offset(xOf(box, 2500), box.center.dy), Offset(step, 0));
       expect(changes, isNotEmpty);
       final (s, d) = changes.last;
       expect(d, 5000);
@@ -109,7 +114,8 @@ void main() {
     testWidgets('le bord droit est plafonné à 10 s', (tester) async {
       final changes = await pump(tester, start: 0, dur: 5000);
       final box = tester.getRect(find.byType(AudioTrimmer));
-      await tester.dragFrom(Offset(box.left + 100, box.center.dy), const Offset(290, 0));
+      // Poignée droite, juste après la fin de la sélection.
+      await tester.dragFrom(Offset(xOf(box, 5000) + handle / 2, box.center.dy), const Offset(290, 0));
       final (s, d) = changes.last;
       expect(s, 0);
       expect(d, 10000);
@@ -118,11 +124,21 @@ void main() {
     testWidgets('le bord gauche respecte la durée minimale', (tester) async {
       final changes = await pump(tester, start: 2000, dur: 3000);
       final box = tester.getRect(find.byType(AudioTrimmer));
-      // Bord gauche à 40 px, on le pousse au-delà du bord droit (100 px).
-      await tester.dragFrom(Offset(box.left + 40, box.center.dy), const Offset(200, 0));
+      // Poignée gauche (juste avant 2 s), poussée au-delà du bord droit (5 s).
+      await tester.dragFrom(Offset(xOf(box, 2000) - handle / 2, box.center.dy), const Offset(200, 0));
       final (s, d) = changes.last;
       expect(d, 500);
       expect(s + d, 5000);
+    });
+
+    testWidgets('son gardé en entier : les deux poignées restent à portée', (tester) async {
+      final changes = await pump(tester, start: 0, dur: 10000);
+      final box = tester.getRect(find.byType(AudioTrimmer));
+      // Sélection 0–10 s sur 20 s : poignée gauche contre le bord du composant.
+      await tester.dragFrom(Offset(box.left + handle / 2, box.center.dy), Offset(xOf(box, 3000) - xOf(box, 0), 0));
+      final (s, d) = changes.last;
+      expect(s, closeTo(3000, 150));
+      expect(s + d, 10000);
     });
   });
 }

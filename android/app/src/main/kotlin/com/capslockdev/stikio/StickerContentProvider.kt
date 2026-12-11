@@ -1,4 +1,4 @@
-package com.example.stikio
+package com.capslockdev.stikio
 
 import android.content.ContentProvider
 import android.content.ContentValues

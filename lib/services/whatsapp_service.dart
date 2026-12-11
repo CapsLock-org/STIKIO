@@ -185,6 +185,34 @@ class WhatsAppService {
 
   static Future<bool> isInstalled() async => (await installedApps()).isNotEmpty;
 
+  static final Map<WhatsAppTarget, Uint8List> _icons = {};
+
+  /// Logos des applis, tels que le téléphone les affiche (PNG de [size] px de
+  /// côté), gardés en mémoire. Une appli sans logo lisible n'y figure pas.
+  static Future<Map<WhatsAppTarget, Uint8List>> appIcons(
+    Iterable<WhatsAppTarget> targets, {
+    required int size,
+  }) async {
+    final out = <WhatsAppTarget, Uint8List>{};
+    if (!supported) return out;
+    for (final t in targets) {
+      var png = _icons[t];
+      if (png == null) {
+        try {
+          png = await _channel.invokeMethod<Uint8List>('getAppIcon', {
+            'package': t.packageName,
+            'size': size,
+          });
+        } on Exception {
+          png = null; // ancien build sans la méthode, appli désinstallée…
+        }
+        if (png != null) _icons[t] = png;
+      }
+      if (png != null) out[t] = png;
+    }
+    return out;
+  }
+
   /// Interroge le provider `sticker_whitelist_check` de chaque WhatsApp installé.
   static Future<PackWhatsAppStatus> packStatus(String identifier) async {
     if (!supported) return PackWhatsAppStatus.empty;

@@ -15,6 +15,7 @@ import '../models/sticker_draft.dart';
 import '../models/sticker_models.dart';
 import '../services/media_import.dart';
 import '../services/pack_store.dart';
+import '../services/pack_validator.dart';
 import '../services/sound_engine.dart';
 import '../services/sound_library.dart';
 import '../services/sticker_renderer.dart';
@@ -44,6 +45,16 @@ enum EditorTool {
 
 /// Pinceau actif sur la toile.
 enum _Brush { none, erase, restore, draw }
+
+/// D'où vient le son attaché au sticker.
+enum _SoundOrigin { video, record, library, fx, file }
+
+/// « ×1 », « ×1,5 », « ×0,7 » : vitesse de la vidéo dans le sticker.
+String formatSpeed(double speed) {
+  final rounded = (speed * 10).round() / 10;
+  if (rounded == rounded.roundToDouble()) return '×${rounded.round()}';
+  return '×${rounded.toStringAsFixed(1).replaceAll('.', ',')}';
+}
 
 /// Ce que déplace le geste en cours.
 enum _Drag { image, text, stamp, stroke }
@@ -147,8 +158,16 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   List<ui.Image> _videoFrames = [];
   List<ui.Image> _videoFramesOriginal = [];
   int _videoFrameIndex = 0;
-  int _videoFrameDurationMs = 100;
+
+  /// Durée d'une image à la vitesse réelle de la vidéo (ms), telle que coupée.
+  int _videoBaseFrameMs = 100;
+
+  /// Vitesse choisie (« Vitesse ») : 1 = vitesse réelle.
+  double _videoSpeed = 1;
   Timer? _videoTimer;
+
+  /// Horloge de l'aperçu : l'image affichée suit le temps écoulé.
+  final Stopwatch _videoClock = Stopwatch();
 
   /// Vidéo importée pendant cette séance et passage gardé (« Couper »).
   VideoClip? _video;
@@ -223,6 +242,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   /// Son de la vidéo importée, pour pouvoir y revenir.
   String? _videoAudioPath;
+
+  /// Source du son attaché (puce active du panneau Son ; null : son du sticker).
+  _SoundOrigin? _audioOrigin;
   AudioAnalysis? _audioInfo;
   int _trimStartMs = 0;
   int _trimDurMs = SoundEngine.recommendedSoundMs;
@@ -295,7 +317,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           if (keepAnimation) {
             _videoFrames = decoded.frames;
             _videoFramesOriginal = decoded.frames;
-            _videoFrameDurationMs = decoded.frameDurationMs;
+            _videoBaseFrameMs = decoded.frameDurationMs;
+            _videoSpeed = 1;
           }
         });
         if (keepAnimation) _startVideoLoop();
@@ -480,21 +503,37 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   void _stopVideoLoop() {
     _videoTimer?.cancel();
     _videoTimer = null;
+    _videoClock.stop();
+  }
+
+  /// Durée d'une image dans le sticker : vitesse réelle ÷ vitesse choisie,
+  /// dans les 10 s d'animation acceptées par WhatsApp.
+  int get _videoFrameMs {
+    final maxMs = math.max(20, PackValidator.maxAnimationMs ~/ math.max(1, _videoFrames.length));
+    return (_videoBaseFrameMs / _videoSpeed).round().clamp(20, maxMs);
   }
 
   void _startVideoLoop() {
     _stopVideoLoop();
-    if (_videoFrames.length <= 1) return;
-    _videoTimer = Timer.periodic(
-      Duration(milliseconds: _videoFrameDurationMs.clamp(35, 300)),
-      (_) {
-        if (!mounted || _videoFrames.isEmpty) return;
-        setState(() {
-          _videoFrameIndex = (_videoFrameIndex + 1) % _videoFrames.length;
-          _image = _videoFrames[_videoFrameIndex];
-        });
-      },
-    );
+    final count = _videoFrames.length;
+    if (count <= 1) return;
+    final frameMs = _videoFrameMs;
+    final first = _videoFrameIndex % count;
+    _videoClock
+      ..reset()
+      ..start();
+    // L'image affichée découle du temps écoulé : si le téléphone peine à
+    // suivre, l'aperçu saute des images au lieu de ralentir (même vitesse
+    // que le sticker enregistré).
+    _videoTimer = Timer.periodic(Duration(milliseconds: frameMs), (_) {
+      if (!mounted || _videoFrames.length != count) return;
+      final i = (first + _videoClock.elapsedMilliseconds ~/ frameMs) % count;
+      if (i == _videoFrameIndex) return;
+      setState(() {
+        _videoFrameIndex = i;
+        _image = _videoFrames[i];
+      });
+    });
   }
 
   /// Nouveau média (photo, vidéo coupée, GIF) à la place de l'image actuelle.
@@ -510,7 +549,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _video = src.video;
       _videoFrames = animated ? src.frames : [];
       _videoFramesOriginal = _videoFrames;
-      _videoFrameDurationMs = animated ? src.frameDurationMs : 100;
+      _videoBaseFrameMs = animated ? src.frameDurationMs : 100;
+      _videoSpeed = 1;
       _videoFrameIndex = 0;
       _originalImage = src.frames.first;
       _image = src.frames.first;
@@ -584,7 +624,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _video = src.video;
       _videoFrames = animated ? src.frames : [];
       _videoFramesOriginal = _videoFrames;
-      _videoFrameDurationMs = animated ? src.frameDurationMs : 100;
+      _videoBaseFrameMs = animated ? src.frameDurationMs : 100;
+      _videoSpeed = 1;
       _videoFrameIndex = 0;
       _originalImage = src.frames.first;
       _image = src.frames.first;
@@ -933,7 +974,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       return;
     }
     final frames = _videoFrames.length > 1 ? _videoFrames.length : _motionFrames;
-    final frameMs = _videoFrames.length > 1 ? _videoFrameDurationMs : _motionFrameMs;
+    final frameMs = _videoFrames.length > 1 ? _videoFrameMs : _motionFrameMs;
     _motionCtrl
       ..duration = Duration(milliseconds: (frames * frameMs).clamp(300, 10000))
       ..repeat();
@@ -995,6 +1036,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         kind: kind,
         savedId: s.id,
         keepAll: kind == SoundKind.voice,
+        origin: kind == SoundKind.voice ? _SoundOrigin.record : _SoundOrigin.file,
       );
     } catch (e) {
       _snack('Impossible de garder ce son : $e', isError: true);
@@ -1019,7 +1061,15 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       kind: p.kind,
       savedId: p.savedId,
       keepAll: p.kind != SoundKind.file,
+      origin: p.savedId != null ? _SoundOrigin.library : _SoundOrigin.fx,
     );
+  }
+
+  /// Revient au son de la vidéo importée (tout le passage).
+  Future<void> _useVideoSound() async {
+    final path = _videoAudioPath;
+    if (path == null || (_audioSrc == path && _audioKind == SoundKind.video)) return;
+    await _setAudioSource(path, label: 'Son de la vidéo', kind: SoundKind.video, keepAll: true);
   }
 
   Future<void> _keepSound() async {
@@ -1063,6 +1113,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     required SoundKind kind,
     String? savedId,
     bool keepAll = false,
+    _SoundOrigin? origin,
   }) async {
     await _stopPreview();
     if (!mounted) return;
@@ -1071,6 +1122,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _audioSrcLabel = label;
       _audioKind = kind;
       _audioSavedId = savedId;
+      _audioOrigin = origin ??
+          switch (kind) {
+            SoundKind.video => _SoundOrigin.video,
+            _ when savedId != null => _SoundOrigin.library,
+            SoundKind.fx => _SoundOrigin.fx,
+            SoundKind.voice => _SoundOrigin.record,
+            SoundKind.file => _SoundOrigin.file,
+          };
       _audioPath = path;
       _audioInfo = null;
       _trimStartMs = 0;
@@ -1107,6 +1166,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     _audioPath = path;
     _audioSrcLabel = 'Son du sticker';
     _audioKind = SoundKind.file;
+    _audioOrigin = null;
     final info = await SoundEngine.analyze(path);
     if (!mounted || _audioSrc != path || info == null) return;
     setState(() {
@@ -1122,6 +1182,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _audioPath = null;
       _audioInfo = null;
       _audioSavedId = null;
+      _audioOrigin = null;
       _audioDirty = false;
       _playingAudio = false;
       _playPosMs = 0;
@@ -1181,10 +1242,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (p == null || !mounted) return;
     await _player.stop();
     await _player.play(DeviceFileSource(p));
+    // Images et son repartent ensemble : on juge la synchro comme dans WhatsApp.
+    final restartVideo = _videoFrames.length > 1 && _videoTimer != null;
     setState(() {
       _playingAudio = true;
       _playPosMs = 0;
+      if (restartVideo) {
+        _videoFrameIndex = 0;
+        _image = _videoFrames.first;
+      }
     });
+    if (restartVideo) _startVideoLoop();
   }
 
   // ---------------------------------------------------------- enregistrement
@@ -1253,7 +1321,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       late final Uint8List webp;
       if (isAnimated) {
         final frameCount = hasVideo ? _videoFrames.length : _motionFrames;
-        final frameMs = hasVideo ? _videoFrameDurationMs : _motionFrameMs;
+        final frameMs = hasVideo ? _videoFrameMs : _motionFrameMs;
         final pngFrames = <Uint8List>[];
         for (var i = 0; i < frameCount; i++) {
           pngFrames.add(
@@ -1994,6 +2062,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (_audioSrc == null) {
       return ToolRow(
         children: [
+          if (_videoAudioPath != null)
+            ToolTile(label: 'Vidéo', icon: Icons.movie_rounded, onTap: _useVideoSound),
           ToolTile(
             label: 'Enregistrer',
             icon: Icons.mic_rounded,
@@ -2011,26 +2081,54 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             onTap: () => _pickFromLibrary(1),
           ),
           ToolTile(label: 'Importer', icon: Icons.upload_file_rounded, onTap: _importAudio),
-          if (_videoAudioPath != null)
-            ToolTile(
-              label: 'Vidéo',
-              icon: Icons.movie_rounded,
-              onTap: () => _setAudioSource(
-                _videoAudioPath!,
-                label: 'Son de la vidéo',
-                kind: SoundKind.video,
-                keepAll: true,
-              ),
-            ),
         ],
       );
     }
 
     final info = _audioInfo;
+    final origin = _audioOrigin;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Les sources restent visibles : en toucher une remplace le son actuel.
+        ToolRow(
+          children: [
+            if (_videoAudioPath != null)
+              OptionChip(
+                label: 'Vidéo',
+                icon: Icons.movie_rounded,
+                selected: origin == _SoundOrigin.video,
+                onTap: _useVideoSound,
+              ),
+            OptionChip(
+              label: 'Enregistrer',
+              icon: Icons.mic_rounded,
+              selected: origin == _SoundOrigin.record,
+              onTap: _startRecording,
+            ),
+            OptionChip(
+              label: 'Mes sons',
+              icon: Icons.library_music_rounded,
+              selected: origin == _SoundOrigin.library,
+              onTap: () => _pickFromLibrary(0),
+            ),
+            OptionChip(
+              label: 'Bruitages',
+              icon: Icons.celebration_rounded,
+              selected: origin == _SoundOrigin.fx,
+              onTap: () => _pickFromLibrary(1),
+            ),
+            OptionChip(
+              label: 'Importer',
+              icon: Icons.upload_file_rounded,
+              selected: origin == _SoundOrigin.file,
+              onTap: _importAudio,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
         Padding(
-          padding: const EdgeInsets.only(left: 12, right: 4),
+          padding: const EdgeInsets.only(left: 12, right: 2),
           child: Row(
             children: [
               _processingAudio
@@ -2049,78 +2147,85 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                       iconColor: StikioColors.white,
                       onPressed: _togglePreviewAudio,
                     ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _audioSrcLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: StikioTypography.bodyBold(context).copyWith(fontSize: 15),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _audioSrcLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: StikioTypography.bodyBold(context).copyWith(fontSize: 13.5),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          info == null
+                              ? '…'
+                              : '${formatSoundMs(math.min(_trimDurMs, info.durationMs))} / ${formatSoundMs(info.durationMs)}',
+                          style: StikioTypography.caption(context),
+                        ),
+                      ],
                     ),
-                    Text(
-                      info == null
-                          ? '…'
-                          : '${formatSoundMs(math.min(_trimDurMs, info.durationMs))} / ${formatSoundMs(info.durationMs)}',
-                      style: StikioTypography.caption(context),
-                    ),
+                    const SizedBox(height: 4),
+                    // Rognage : glisser les poignées jaunes ou la fenêtre.
+                    if (info != null && info.peaks.isNotEmpty)
+                      AudioTrimmer(
+                        height: 42,
+                        peaks: info.peaks,
+                        totalMs: info.durationMs,
+                        startMs: _trimStartMs,
+                        durationMs: math.min(_trimDurMs, info.durationMs),
+                        minMs: SoundEngine.minSoundMs,
+                        maxMs: SoundEngine.maxSoundMs,
+                        progress: _playingAudio && _trimDurMs > 0 ? _playPosMs / _trimDurMs : null,
+                        onChanged: (s, d) => _changeAudio(() {
+                          _trimStartMs = s;
+                          _trimDurMs = d;
+                        }),
+                      )
+                    else
+                      const SizedBox(height: 42),
                   ],
                 ),
               ),
               if (_audioSavedId == null)
                 IconButton(
                   tooltip: 'Garder dans Mes sons',
+                  visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.bookmark_add_outlined, color: StikioColors.violet),
                   onPressed: _keepSound,
                 ),
               IconButton(
                 tooltip: 'Retirer le son',
+                visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close_rounded, color: StikioColors.erreur),
                 onPressed: _removeAudio,
               ),
             ],
           ),
         ),
-        if (info != null && info.peaks.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: AudioTrimmer(
-              height: 52,
-              peaks: info.peaks,
-              totalMs: info.durationMs,
-              startMs: _trimStartMs,
-              durationMs: math.min(_trimDurMs, info.durationMs),
-              minMs: SoundEngine.minSoundMs,
-              maxMs: SoundEngine.maxSoundMs,
-              progress: _playingAudio && _trimDurMs > 0 ? _playPosMs / _trimDurMs : null,
-              onChanged: (s, d) => _changeAudio(() {
-                _trimStartMs = s;
-                _trimDurMs = d;
-              }),
-            ),
-          )
-        else
-          const SizedBox(height: 10),
+        const SizedBox(height: 10),
         ToolRow(
           children: [
             for (final v in VoiceEffect.values)
               OptionChip(
                 label: v.label,
-                leading: v.emoji,
                 selected: _voice == v,
                 onTap: () => _changeAudio(() => _voice = v),
               ),
             OptionChip(
               label: 'Boost',
-              leading: '🔊',
               selected: _boost,
               onTap: () => _changeAudio(() => _boost = !_boost),
             ),
             OptionChip(
               label: 'Fondu',
-              leading: '🌙',
               selected: _fadeOut,
               onTap: () => _changeAudio(() => _fadeOut = !_fadeOut),
             ),
@@ -2358,13 +2463,15 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ],
         ),
         if (hasVideo)
+          // ×0,5 à ×2, vitesse réelle au centre (le curseur s'y aimante).
           CompactSlider(
             icon: Icons.speed_rounded,
             label: 'Vitesse',
-            value: (335 - _videoFrameDurationMs).clamp(35, 300).toDouble(),
-            min: 35,
-            max: 300,
-            onChanged: (v) => setState(() => _videoFrameDurationMs = 335 - v.round()),
+            value: math.log(_videoSpeed) / math.ln2,
+            min: -1,
+            max: 1,
+            valueText: formatSpeed(_videoSpeed),
+            onChanged: (v) => setState(() => _videoSpeed = v.abs() < 0.08 ? 1 : math.pow(2, v).toDouble()),
             onChangeEnd: (_) {
               _startVideoLoop();
               _restartMotionPreview();

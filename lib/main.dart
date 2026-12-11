@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
@@ -15,6 +16,9 @@ import 'widgets/stikio_widgets.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Bord à bord, comme Android 15 l'impose déjà : l'appli dessine aussi sous
+  // la barre de gestes (StikioSystemBars la rend transparente).
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // Galerie d'Android (grille de photos et vidéos, comme dans WhatsApp) au lieu
   // de l'explorateur de fichiers « Récents ».
   final picker = ImagePickerPlatform.instance;
@@ -76,16 +80,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       title: 'Stikio by CAPSLOCK',
       debugShowCheckedModeBanner: false,
       theme: buildStikioTheme(),
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          ?child,
-          if (_showSplash)
-            BrandSplash(
-              ready: _init,
-              onDone: () => setState(() => _showSplash = false),
-            ),
-        ],
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: StikioSystemBars.app,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ?child,
+            if (_showSplash)
+              BrandSplash(
+                ready: _init,
+                onDone: () => setState(() => _showSplash = false),
+              ),
+          ],
+        ),
       ),
       home: FutureBuilder<void>(
         future: _init,

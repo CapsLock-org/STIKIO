@@ -170,7 +170,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
     if (key == null) return null;
     if (key.startsWith('fx:')) {
       final fx = SoundFx.values.byName(key.substring(3));
-      return '${fx.emoji} ${fx.label}';
+      return fx.label;
     }
     return library.byId(key)?.name;
   }
@@ -316,6 +316,11 @@ class _SoundBrowserState extends State<SoundBrowser> {
       listenable: library,
       builder: (context, _) {
         final selectedLabel = _labelOf(_selected);
+        // Bas de l'écran pris par d'autres (barre flottante de l'accueil,
+        // barre de gestes) : la liste défile dessous, la barre d'action se
+        // pose au-dessus.
+        final bottom = MediaQuery.paddingOf(context).bottom;
+        final listBottom = selectedLabel == null ? bottom : 0.0;
         return Column(
           children: [
             SegmentTabs(
@@ -324,8 +329,8 @@ class _SoundBrowserState extends State<SoundBrowser> {
               onSelect: (i) => setState(() => _tab = i),
             ),
             const SizedBox(height: 10),
-            Expanded(child: _tab == 0 ? _buildMine() : _buildFx()),
-            if (selectedLabel != null) _buildActionBar(selectedLabel),
+            Expanded(child: _tab == 0 ? _buildMine(listBottom) : _buildFx(listBottom)),
+            if (selectedLabel != null) _buildActionBar(selectedLabel, bottom),
           ],
         );
       },
@@ -371,10 +376,10 @@ class _SoundBrowserState extends State<SoundBrowser> {
     );
   }
 
-  Widget _buildMine() {
+  Widget _buildMine(double bottom) {
     final sounds = library.sounds;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottom),
       children: [
         if (widget.manage) ...[
           _buildRecorder(),
@@ -461,9 +466,9 @@ class _SoundBrowserState extends State<SoundBrowser> {
     );
   }
 
-  Widget _buildFx() {
+  Widget _buildFx(double bottom) {
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottom),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 96,
         mainAxisSpacing: 8,
@@ -517,12 +522,19 @@ class _SoundBrowserState extends State<SoundBrowser> {
     );
   }
 
-  Widget _buildActionBar(String label) {
+  /// Carte du son choisi, posée au-dessus de [bottom] (barre flottante de
+  /// l'accueil ou barre de gestes).
+  Widget _buildActionBar(String label, double bottom) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      decoration: const BoxDecoration(
+      margin: EdgeInsets.fromLTRB(12, 4, 12, 8 + bottom),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
         color: StikioColors.white,
-        border: Border(top: BorderSide(color: StikioColors.lavande, width: 1.5)),
+        borderRadius: BorderRadius.circular(StikioRadius.lg),
+        border: Border.all(color: StikioColors.lavande, width: 1.5),
+        boxShadow: const [
+          BoxShadow(color: Color(0x1A1B1033), blurRadius: 14, offset: Offset(0, 4)),
+        ],
       ),
       child: Row(
         children: [

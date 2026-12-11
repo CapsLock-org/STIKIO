@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import '../theme/stikio_theme.dart';
 
 /// Forme d'onde avec une fenêtre de sélection déplaçable et redimensionnable.
+///
+/// Même dessin que « Couper » d'une vidéo : cadre jaune, poignées posées hors
+/// de la sélection. Un son gardé en entier montre donc toujours ses deux
+/// poignées, au lieu d'un simple contour collé aux bords.
 class AudioTrimmer extends StatefulWidget {
   const AudioTrimmer({
     super.key,
@@ -20,6 +24,9 @@ class AudioTrimmer extends StatefulWidget {
     this.progress,
     this.height = 76,
   });
+
+  /// Largeur d'une poignée (px), de part et d'autre de la sélection.
+  static const double handleWidth = 14;
 
   final List<double> peaks;
   final int totalMs;
@@ -41,57 +48,70 @@ class AudioTrimmer extends StatefulWidget {
 enum _Drag { move, left, right }
 
 class _AudioTrimmerState extends State<AudioTrimmer> {
-  static const double _handleHit = 26;
+  static const double _h = AudioTrimmer.handleWidth;
+  static const double _handleHit = 24;
   _Drag? _drag;
-  double _grabMs = 0;
+
+  /// Prise du doigt : en ms dans la sélection (déplacement), en px depuis le
+  /// bord tenu (poignée), pour que rien ne saute au premier mouvement.
+  double _grab = 0;
 
   int get _total => math.max(1, widget.totalMs);
   bool get _locked => widget.totalMs <= widget.minMs;
 
+  static double _trackWidth(double w) => math.max(1.0, w - 2 * _h);
+  double _xOf(num ms, double w) => _h + ms / _total * _trackWidth(w);
+  double _msOf(double x, double w) => ((x - _h) / _trackWidth(w) * _total).clamp(0.0, _total.toDouble());
+
   void _start(Offset p, double w) {
     if (_locked) return;
-    final sx = widget.startMs / _total * w;
-    final ex = (widget.startMs + widget.durationMs) / _total * w;
-    final ms = p.dx / w * _total;
-    if ((p.dx - sx).abs() <= _handleHit) {
-      _drag = _Drag.left;
-    } else if ((p.dx - ex).abs() <= _handleHit) {
-      _drag = _Drag.right;
-    } else {
-      _drag = _Drag.move;
-      if (p.dx < sx || p.dx > ex) {
-        // Toucher hors sélection : on la centre sur le doigt.
-        _grabMs = widget.durationMs / 2;
-        _apply(ms, w);
-        return;
-      }
-      _grabMs = ms - widget.startMs;
+    final sx = _xOf(widget.startMs, w);
+    final ex = _xOf(widget.startMs + widget.durationMs, w);
+    final dl = (p.dx - (sx - _h / 2)).abs();
+    final dr = (p.dx - (ex + _h / 2)).abs();
+    if (math.min(dl, dr) <= _handleHit) {
+      _drag = dl <= dr ? _Drag.left : _Drag.right;
+      _grab = p.dx - (_drag == _Drag.left ? sx : ex);
+      return;
     }
+    _drag = _Drag.move;
+    if (p.dx < sx || p.dx > ex) {
+      // Toucher hors sélection : on la centre sur le doigt.
+      _grab = widget.durationMs / 2;
+      _apply(p.dx, w);
+      return;
+    }
+    _grab = _msOf(p.dx, w) - widget.startMs;
   }
 
-  void _apply(double ms, double w) {
-    ms = ms.clamp(0.0, _total.toDouble());
+  void _apply(double x, double w) {
+    final total = _total.toDouble();
     var start = widget.startMs.toDouble();
     var dur = widget.durationMs.toDouble();
     final maxDur = math.min(widget.maxMs, _total).toDouble();
     final minDur = math.min(widget.minMs, _total).toDouble();
     switch (_drag) {
       case _Drag.move:
-        start = (ms - _grabMs).clamp(0.0, math.max(0.0, _total - dur));
+        start = (_msOf(x, w) - _grab).clamp(0.0, math.max(0.0, total - dur));
       case _Drag.left:
         final end = start + dur;
         final lo = math.max(0.0, end - maxDur);
         final hi = math.max(lo, end - minDur);
-        start = ms.clamp(lo, hi);
+        start = _msOf(x - _grab, w).clamp(lo, hi);
         dur = end - start;
       case _Drag.right:
         final lo = start + minDur;
-        final hi = math.max(lo, math.min(_total.toDouble(), start + maxDur));
-        dur = ms.clamp(lo, hi) - start;
+        final hi = math.max(lo, math.min(total, start + maxDur));
+        dur = _msOf(x - _grab, w).clamp(lo, hi) - start;
       case null:
         return;
     }
     widget.onChanged(start.round(), dur.round());
+  }
+
+  void _end() {
+    setState(() => _drag = null);
+    widget.onChangeEnd?.call();
   }
 
   @override
@@ -99,21 +119,24 @@ class _AudioTrimmerState extends State<AudioTrimmer> {
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
+        final progress = widget.progress;
+        final sx = _xOf(widget.startMs, w);
+        final ex = _xOf(widget.startMs + widget.durationMs, w);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           // Le glissement part du point touché (sinon la fenêtre « décroche » du doigt).
           dragStartBehavior: DragStartBehavior.down,
-          onHorizontalDragStart: (d) => _start(d.localPosition, w),
-          onHorizontalDragUpdate: (d) => _apply(d.localPosition.dx / w * _total, w),
-          onHorizontalDragEnd: (_) {
-            _drag = null;
-            widget.onChangeEnd?.call();
+          onHorizontalDragStart: (d) {
+            _start(d.localPosition, w);
+            setState(() {});
           },
+          onHorizontalDragUpdate: (d) => _apply(d.localPosition.dx, w),
+          onHorizontalDragEnd: (_) => _end(),
+          onHorizontalDragCancel: () => setState(() => _drag = null),
           onTapUp: (d) {
             if (_locked) return;
             _start(d.localPosition, w);
-            _drag = null;
-            widget.onChangeEnd?.call();
+            _end();
           },
           child: SizedBox(
             height: widget.height,
@@ -121,9 +144,12 @@ class _AudioTrimmerState extends State<AudioTrimmer> {
             child: CustomPaint(
               painter: _TrimPainter(
                 peaks: widget.peaks,
-                start: widget.startMs / _total,
-                end: (widget.startMs + widget.durationMs) / _total,
-                progress: widget.progress,
+                sx: sx,
+                ex: ex,
+                progressX: progress == null || progress <= 0
+                    ? null
+                    : sx + (ex - sx) * progress.clamp(0.0, 1.0),
+                active: _drag,
               ),
             ),
           ),
@@ -136,81 +162,76 @@ class _AudioTrimmerState extends State<AudioTrimmer> {
 class _TrimPainter extends CustomPainter {
   _TrimPainter({
     required this.peaks,
-    required this.start,
-    required this.end,
-    this.progress,
+    required this.sx,
+    required this.ex,
+    required this.progressX,
+    required this.active,
   });
 
   final List<double> peaks;
-  final double start;
-  final double end;
-  final double? progress;
+  final double sx;
+  final double ex;
+  final double? progressX;
+  final _Drag? active;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final mid = h / 2;
-    final n = math.max(1, peaks.length);
-    final barW = w / n;
-    final sx = start * w;
-    final ex = end * w;
+    const h = AudioTrimmer.handleWidth;
+    const border = 3.0;
+    final top = border;
+    final bottom = size.height - border;
+    final mid = size.height / 2;
+    final left = h;
+    final right = math.max(left + 1, size.width - h);
 
-    final bg = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(14));
-    canvas.drawRRect(bg, Paint()..color = StikioColors.lavande.withValues(alpha: 0.6));
-
-    final on = Paint()..color = StikioColors.violet;
-    final off = Paint()..color = StikioColors.encre.withValues(alpha: 0.22);
-    for (var i = 0; i < peaks.length; i++) {
-      final x = i * barW + barW / 2;
-      final amp = math.max(0.06, peaks[i]) * (h / 2 - 8);
-      final r = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, mid), width: math.max(1.5, barW * 0.6), height: amp * 2),
-        const Radius.circular(2),
-      );
-      canvas.drawRRect(r, x >= sx && x <= ex ? on : off);
-    }
-
-    // Fenêtre de sélection.
-    final sel = RRect.fromRectAndRadius(
-      Rect.fromLTRB(sx, 1.5, ex, h - 1.5),
-      const Radius.circular(12),
-    );
-    canvas.drawRRect(sel, Paint()..color = StikioColors.soleil.withValues(alpha: 0.16));
     canvas.drawRRect(
-      sel,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = StikioColors.violet,
+      RRect.fromLTRBR(left, top, right, bottom, const Radius.circular(8)),
+      Paint()..color = StikioColors.lavande.withValues(alpha: 0.6),
     );
-    // Poignées.
-    final handle = Paint()..color = StikioColors.violet;
-    for (final x in [sx, ex]) {
+
+    // Forme d'onde : violette dans la sélection, grisée en dehors.
+    final n = math.max(1, peaks.length);
+    final barW = (right - left) / n;
+    final amp0 = (bottom - top) / 2 - 5;
+    final on = Paint()..color = StikioColors.violet;
+    final off = Paint()..color = StikioColors.encre.withValues(alpha: 0.2);
+    for (var i = 0; i < peaks.length; i++) {
+      final x = left + i * barW + barW / 2;
+      final amp = math.max(0.06, peaks[i]) * amp0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, mid), width: 8, height: h * 0.46),
-          const Radius.circular(4),
-        ),
-        handle,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, mid), width: 2.5, height: h * 0.22),
+          Rect.fromCenter(center: Offset(x, mid), width: math.max(1.5, barW * 0.6), height: amp * 2),
           const Radius.circular(2),
         ),
-        Paint()..color = StikioColors.white,
+        x >= sx && x <= ex ? on : off,
       );
     }
 
-    final p = progress;
-    if (p != null && p > 0) {
-      final px = sx + (ex - sx) * p.clamp(0.0, 1.0);
+    // Cadre jaune autour de la sélection, poignées dehors.
+    final frame = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(RRect.fromLTRBR(sx - h, 0, ex + h, size.height, const Radius.circular(9)))
+      ..addRRect(RRect.fromLTRBR(sx, top, math.max(sx, ex), bottom, const Radius.circular(3)));
+    canvas.drawShadow(frame, StikioColors.encre, 1.5, false);
+    canvas.drawPath(frame, Paint()..color = StikioColors.soleil);
+
+    final grip = Paint()
+      ..color = StikioColors.encre
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
+    for (final (cx, edge) in [(sx - h / 2, _Drag.left), (ex + h / 2, _Drag.right)]) {
+      final hot = active == edge || active == _Drag.move;
+      final len = math.min(hot ? 22.0 : 14.0, size.height * 0.5);
+      canvas.drawLine(Offset(cx, mid - len / 2), Offset(cx, mid + len / 2), grip);
+    }
+
+    final px = progressX;
+    if (px != null) {
       canvas.drawLine(
-        Offset(px, 6),
-        Offset(px, h - 6),
+        Offset(px, top + 4),
+        Offset(px, bottom - 4),
         Paint()
-          ..color = StikioColors.soleilDark
+          ..color = StikioColors.encre
           ..strokeWidth = 2.5
           ..strokeCap = StrokeCap.round,
       );
@@ -219,5 +240,9 @@ class _TrimPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrimPainter old) =>
-      old.start != start || old.end != end || old.progress != progress || old.peaks != peaks;
+      old.sx != sx ||
+      old.ex != ex ||
+      old.progressX != progressX ||
+      old.active != active ||
+      old.peaks != peaks;
 }

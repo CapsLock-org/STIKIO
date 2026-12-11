@@ -236,7 +236,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     );
     if (result == null) return;
     final n = result.created;
-    final parts = <String>['$n sticker${n > 1 ? 's' : ''} ✓'];
+    final parts = <String>['$n sticker${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}'];
     if (opts.aiCutout && result.aiCut < n) parts.add('${n - result.aiCut} sans détourage');
     if (result.skippedFull > 0) parts.add('${result.skippedFull} en trop');
     if (result.failed > 0) parts.add('${result.failed} échec${result.failed > 1 ? 's' : ''}');
@@ -459,10 +459,10 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
         if (next != null) await store.setEmojis(pack, s, next);
       case _StickerAction.tray:
         await store.setTraySticker(pack, s);
-        _snack('Icône du pack ✓', isSuccess: true);
+        _snack('Icône du pack mise à jour', isSuccess: true);
       case _StickerAction.duplicate:
         await store.duplicateSticker(pack, s);
-        _snack('Dupliqué ✓', isSuccess: true);
+        _snack('Dupliqué', isSuccess: true);
       case _StickerAction.move:
         await _transfer(s, move: true);
       case _StickerAction.copy:
@@ -556,21 +556,18 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
                 _buildHeader(),
                 if (_reorderMode)
                   _Banner(
-                    icon: Icons.open_with_rounded,
                     text: 'Maintiens un sticker, puis glisse-le.',
                     action: 'OK',
                     onAction: () => setState(() => _reorderMode = false),
                   )
                 else if (muting != null && muting.blocked)
                   _Banner(
-                    icon: Icons.volume_off_rounded,
                     text: 'Son refusé par ${muting.target.label}',
                     action: 'Version sonore',
                     onAction: _pickSoundSticker,
                   )
                 else if (muting != null)
                   _Banner(
-                    icon: Icons.system_update_rounded,
                     text: 'Son coupé : ${muting.target.label} trop ancien',
                     action: 'Mettre à jour',
                     onAction: () => WhatsAppService.openStore(muting.target),
@@ -1030,8 +1027,7 @@ class _CreateTile extends StatelessWidget {
 
 /// Bandeau d'une ligne avec une action (son coupé, tri en cours).
 class _Banner extends StatelessWidget {
-  const _Banner({required this.icon, required this.text, required this.action, required this.onAction});
-  final IconData icon;
+  const _Banner({required this.text, required this.action, required this.onAction});
   final String text;
   final String action;
   final VoidCallback onAction;
@@ -1040,15 +1036,13 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      padding: const EdgeInsets.fromLTRB(12, 2, 2, 2),
+      padding: const EdgeInsets.fromLTRB(14, 2, 2, 2),
       decoration: BoxDecoration(
         color: StikioColors.lavande,
         borderRadius: BorderRadius.circular(StikioRadius.md),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: StikioColors.violet),
-          const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
@@ -1064,7 +1058,7 @@ class _Banner extends StatelessWidget {
   }
 }
 
-/// « WhatsApp ✓ » / « Business ✓ » dans l'en-tête du pack.
+/// « WhatsApp » / « Business » (en vert) dans l'en-tête du pack : il y est.
 class _WhatsAppPill extends StatelessWidget {
   const _WhatsAppPill({required this.business});
   final bool business;
@@ -1078,7 +1072,7 @@ class _WhatsAppPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(StikioRadius.pill),
       ),
       child: Text(
-        business ? 'Business ✓' : 'WhatsApp ✓',
+        business ? 'Business' : 'WhatsApp',
         style: StikioTypography.caption(context, color: StikioColors.succes)
             .copyWith(fontSize: 11, fontWeight: FontWeight.w700),
       ),

@@ -1,4 +1,4 @@
-package com.example.stikio
+package com.capslockdev.stikio
 
 import android.Manifest
 import android.app.Activity
@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.drawable.ColorDrawable
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -109,6 +110,19 @@ class MainActivity : FlutterActivity() {
                     }
                     "getWhatsAppApps" -> {
                         result.success(WHATSAPP_PACKAGES.filter { isPackageInstalled(it) })
+                    }
+                    "getAppIcon" -> {
+                        // Logo d'un WhatsApp pour les choix « WhatsApp / Business ».
+                        val pkg = call.argument<String>("package")
+                        val size = (call.argument<Int>("size") ?: 144).coerceIn(48, 512)
+                        if (pkg == null || pkg !in WHATSAPP_PACKAGES) {
+                            result.success(null)
+                        } else {
+                            thread {
+                                val png = appIconPng(pkg, size)
+                                runOnUiThread { result.success(png) }
+                            }
+                        }
                     }
                     "getPackStatus" -> {
                         val id = call.argument<String>("id")
@@ -648,6 +662,21 @@ class MainActivity : FlutterActivity() {
                 ?: "cancelled_or_failed"
             pending.success(mapOf("added" to false, "error" to error, "soundsServed" to soundsServed))
         }
+    }
+
+    /** Logo d'une appli tel que le lanceur l'affiche (forme d'icône du téléphone), en PNG. */
+    private fun appIconPng(packageName: String, sizePx: Int): ByteArray? = try {
+        val icon = packageManager.getApplicationIcon(packageName)
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, sizePx, sizePx)
+        icon.draw(Canvas(bitmap))
+        ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            bitmap.recycle()
+            out.toByteArray()
+        }
+    } catch (_: Exception) {
+        null
     }
 
     private fun isPackageInstalled(packageName: String): Boolean {

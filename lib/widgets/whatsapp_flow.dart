@@ -63,7 +63,7 @@ Future<List<WhatsAppTarget>> publishPackFlow(
   if (missing.isEmpty) {
     if (!quietIfAlreadyAdded) {
       snack(
-        'Pack déjà dans WhatsApp ✓ Tes modifications y sont synchronisées automatiquement.',
+        'Pack déjà dans WhatsApp. Tes modifications y sont synchronisées automatiquement.',
         isSuccess: true,
       );
     }
@@ -179,7 +179,7 @@ Future<String> _addedMessage(
 ) async {
   final where = '« ${pack.name} » est dans ${targets.map((t) => t.label).join(' et ')}';
   final hasAudio = pack.stickers.any((s) => store.audioOf(pack, s) != null);
-  if (!hasAudio) return '$where ! Discussion → 😊 → Stickers.';
+  if (!hasAudio) return '$where ! Discussion → Emoji → Stickers.';
   if (!pack.stickers.any((s) => store.waSoundOf(pack, s) != null)) return '$where, sans le son.';
   final infos = await WhatsAppService.soundInfo();
   // Pourquoi une appli coupe le son (null : elle le garde).
@@ -191,7 +191,7 @@ Future<String> _addedMessage(
   }
 
   final muted = targets.where((t) => why(t) != null).toList();
-  if (muted.isEmpty) return '$where, avec le son 🔊';
+  if (muted.isEmpty) return '$where, avec le son.';
   if (targets.length == 1) return '$where, sans le son : ${why(muted.single)}.';
   if (muted.length == targets.length) {
     final old = muted.every((t) => !soundsRefused.contains(t));
@@ -199,7 +199,7 @@ Future<String> _addedMessage(
   }
   final loud = targets.firstWhere((t) => why(t) == null);
   final quiet = muted.single;
-  return '$where. Son : ${loud.label} 🔊, ${quiet.label} non (${why(quiet)}).';
+  return '$where. Son : ${loud.label} oui, ${quiet.label} non (${why(quiet)}).';
 }
 
 /// Packs dont l'utilisateur a annulé l'ajout automatique : on ne relance plus
@@ -230,14 +230,14 @@ Future<void> syncPackAfterSave(
   if (status.addedSomewhere) {
     if (!quietIfSynced) {
       final where = status.addedIn.entries.where((e) => e.value).map((e) => e.key.label).join(' et ');
-      snack('Enregistré ✓ Déjà dans $where.', isSuccess: true);
+      snack('Enregistré. Déjà dans $where.', isSuccess: true);
     }
     onDone?.call();
     return;
   }
 
   if (_autoAddDeclined.contains(pack.identifier)) {
-    if (!quietIfSynced) snack('Enregistré ✓');
+    if (!quietIfSynced) snack('Enregistré');
     return;
   }
 
@@ -373,10 +373,10 @@ Future<void> showOpenWhatsAppTip(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Prêt dans ${target.label} ✓', style: StikioTypography.subtitle(ctx)),
+                      Text('Prêt dans ${target.label}', style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'Discussion → 😊 → Stickers → « ${pack.name} ».',
+                        'Discussion → Emoji → Stickers → « ${pack.name} ».',
                         style: StikioTypography.caption(ctx),
                       ),
                     ],
@@ -415,16 +415,28 @@ Future<void> showOpenWhatsAppTip(
 IconData _targetIcon(WhatsAppTarget t) =>
     t == WhatsAppTarget.business ? Icons.storefront_outlined : Icons.chat_bubble_outline_rounded;
 
+/// Côté du logo d'une appli dans les choix « WhatsApp / Business ».
+const double _appLogoSize = 56;
+
+/// Logos des [targets] à la taille de l'écran (chargés avant d'ouvrir la
+/// feuille, pour qu'ils y soient dès la première image).
+Future<Map<WhatsAppTarget, Uint8List>> _logosFor(BuildContext context, List<WhatsAppTarget> targets) {
+  final px = (_appLogoSize * MediaQuery.devicePixelRatioOf(context)).round();
+  return WhatsAppService.appIcons(targets, size: px);
+}
+
 /// Où ajouter le pack quand WhatsApp et Business ne l'ont ni l'un ni l'autre :
-/// « Les deux » d'abord, puis chaque appli (la dernière choisie en premier).
+/// « Les deux » d'abord, puis les deux applis en grille, chacune à sa place
+/// (celle choisie la dernière fois cerclée de violet).
 /// Renvoie les applis dans l'ordre d'ajout, ou null si la fenêtre est fermée.
 Future<List<WhatsAppTarget>?> pickAddTargets(
   BuildContext context,
   List<WhatsAppTarget> targets, {
   WhatsAppTarget? preferred,
-}) {
+}) async {
   final all = [...targets]..sort((a, b) => a.index - b.index);
-  final singles = [...all]..sort((a, b) => (a == preferred ? 0 : 1) - (b == preferred ? 0 : 1));
+  final logos = await _logosFor(context, all);
+  if (!context.mounted) return null;
   return showModalBottomSheet<List<WhatsAppTarget>>(
     context: context,
     builder: (ctx) => SafeArea(
@@ -447,17 +459,13 @@ Future<List<WhatsAppTarget>?> pickAddTargets(
               expanded: true,
               onPressed: () => Navigator.pop(ctx, all),
             ),
-            const SizedBox(height: 10),
-            for (final t in singles) ...[
-              StickerButton(
-                label: t.label,
-                icon: _targetIcon(t),
-                variant: StickerButtonVariant.secondary,
-                expanded: true,
-                onPressed: () => Navigator.pop(ctx, [t]),
-              ),
-              const SizedBox(height: 10),
-            ],
+            const SizedBox(height: 12),
+            _AppGrid(
+              targets: all,
+              logos: logos,
+              highlighted: preferred,
+              onPick: (t) => Navigator.pop(ctx, [t]),
+            ),
           ],
         ),
       ),
@@ -465,15 +473,18 @@ Future<List<WhatsAppTarget>?> pickAddTargets(
   );
 }
 
+/// Choix d'UN WhatsApp (ouvrir, envoyer…) : les applis en grille, chacune à
+/// sa place ; celle choisie la dernière fois est cerclée de violet.
 Future<WhatsAppTarget?> pickWhatsAppTarget(
   BuildContext context,
   List<WhatsAppTarget> targets, {
   required String title,
   WhatsAppTarget? preferred,
-}) {
-  // L'appli choisie la dernière fois passe en premier (bouton principal).
+}) async {
   final main = preferred != null && targets.contains(preferred) ? preferred : WhatsAppTarget.consumer;
-  final ordered = [...targets]..sort((a, b) => (a == main ? 0 : 1) - (b == main ? 0 : 1));
+  final ordered = [...targets]..sort((a, b) => a.index - b.index);
+  final logos = await _logosFor(context, ordered);
+  if (!context.mounted) return null;
   return showModalBottomSheet<WhatsAppTarget>(
     context: context,
     builder: (ctx) => SafeArea(
@@ -485,23 +496,130 @@ Future<WhatsAppTarget?> pickWhatsAppTarget(
           children: [
             Text(title, style: StikioTypography.subtitle(ctx)),
             const SizedBox(height: 12),
-            for (final t in ordered) ...[
-              StickerButton(
-                label: t.label,
-                icon: _targetIcon(t),
-                variant: t == main
-                    ? StickerButtonVariant.primary
-                    : StickerButtonVariant.secondary,
-                expanded: true,
-                onPressed: () => Navigator.pop(ctx, t),
-              ),
-              const SizedBox(height: 10),
-            ],
+            _AppGrid(
+              targets: ordered,
+              logos: logos,
+              highlighted: main,
+              onPick: (t) => Navigator.pop(ctx, t),
+            ),
           ],
         ),
       ),
     ),
   );
+}
+
+/// Les WhatsApp côte à côte, tuiles de même hauteur.
+class _AppGrid extends StatelessWidget {
+  const _AppGrid({
+    required this.targets,
+    required this.logos,
+    required this.onPick,
+    this.highlighted,
+  });
+
+  final List<WhatsAppTarget> targets;
+  final Map<WhatsAppTarget, Uint8List> logos;
+  final ValueChanged<WhatsAppTarget> onPick;
+  final WhatsAppTarget? highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, t) in targets.indexed) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(
+              child: _AppTile(
+                target: t,
+                logo: logos[t],
+                highlighted: t == highlighted,
+                onTap: () => onPick(t),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Tuile d'une appli : son logo, son nom en dessous.
+class _AppTile extends StatelessWidget {
+  const _AppTile({
+    required this.target,
+    required this.logo,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final WhatsAppTarget target;
+  final Uint8List? logo;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final png = logo;
+    return Semantics(
+      button: true,
+      label: target.label,
+      // excludeSemantics retire aussi le toucher de l'InkWell : on le redonne ici.
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: StikioColors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(StikioRadius.lg),
+          side: highlighted
+              ? const BorderSide(color: StikioColors.violet, width: 2)
+              : const BorderSide(color: StikioColors.lavande, width: 1.5),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 18, 10, 14),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (png != null)
+                  Image.memory(
+                    png,
+                    width: _appLogoSize,
+                    height: _appLogoSize,
+                    filterQuality: FilterQuality.medium,
+                    gaplessPlayback: true,
+                  )
+                else
+                  Container(
+                    width: _appLogoSize,
+                    height: _appLogoSize,
+                    decoration: const ShapeDecoration(
+                      color: StikioColors.whatsapp,
+                      shape: RoundedSuperellipseBorder(
+                        borderRadius: BorderRadius.all(Radius.circular(StikioRadius.lg)),
+                      ),
+                    ),
+                    child: Icon(_targetIcon(target), color: StikioColors.white, size: 28),
+                  ),
+                const SizedBox(height: 10),
+                Text(
+                  target.label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: StikioTypography.bodyBold(context).copyWith(fontSize: 14),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Rapport de validation lisible (erreurs bloquantes + conseils).

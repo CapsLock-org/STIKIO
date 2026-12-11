@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../models/sticker_models.dart';
@@ -9,6 +7,7 @@ import '../services/sound_library.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/create_flow.dart';
+import '../widgets/home_nav_bar.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/whatsapp_flow.dart';
 import 'pack_screen.dart';
@@ -190,6 +189,8 @@ class _PacksScreenState extends State<PacksScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Le contenu défile sous les tuiles flottantes de la barre du bas.
+      extendBody: true,
       body: SafeArea(
         bottom: false,
         child: IndexedStack(
@@ -200,7 +201,7 @@ class _PacksScreenState extends State<PacksScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _HomeBar(
+      bottomNavigationBar: HomeNavBar(
         selected: _tab,
         onSelect: (i) => setState(() => _tab = i),
         onCreate: () => _create(),
@@ -213,6 +214,8 @@ class _PacksScreenState extends State<PacksScreen> {
       listenable: store,
       builder: (context, _) {
         final packs = store.packs;
+        // Hauteur de la barre flottante (+ barre de gestes) sous le corps.
+        final bottom = MediaQuery.paddingOf(context).bottom;
         return CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
@@ -232,10 +235,10 @@ class _PacksScreenState extends State<PacksScreen> {
               ),
             ),
             if (packs.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: _buildEmpty())
+              SliverFillRemaining(hasScrollBody: false, child: _buildEmpty(bottom))
             else
               SliverPadding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: EdgeInsets.only(bottom: 16 + bottom),
                 sliver: SliverList.builder(
                   itemCount: packs.length,
                   itemBuilder: (_, i) => _buildPackCard(packs[i]),
@@ -247,9 +250,9 @@ class _PacksScreenState extends State<PacksScreen> {
     );
   }
 
-  Widget _buildEmpty() {
+  Widget _buildEmpty(double bottom) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 0, 32, 48),
+      padding: EdgeInsets.fromLTRB(32, 0, 32, 48 + bottom),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -368,121 +371,6 @@ class _PacksScreenState extends State<PacksScreen> {
                 ],
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Barre du bas : Stickers · Créer · Sons.
-class _HomeBar extends StatelessWidget {
-  const _HomeBar({required this.selected, required this.onSelect, required this.onCreate});
-  final int selected;
-  final ValueChanged<int> onSelect;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget item(int i, IconData icon, IconData activeIcon, String label) {
-      final on = selected == i;
-      final color = on ? StikioColors.violet : StikioColors.encreDouce;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          label: label,
-          excludeSemantics: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onSelect(i);
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 56,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: on ? StikioColors.lavande : Colors.transparent,
-                    borderRadius: BorderRadius.circular(StikioRadius.pill),
-                  ),
-                  child: Icon(on ? activeIcon : icon, color: color, size: 23),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                    color: color,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: StikioColors.white,
-        border: Border(top: BorderSide(color: StikioColors.lavande)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 66,
-          child: Row(
-            children: [
-              item(0, Icons.collections_bookmark_outlined, Icons.collections_bookmark_rounded, 'Stickers'),
-              Semantics(
-                button: true,
-                label: 'Créer un sticker',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticFeedback.mediumImpact();
-                    onCreate();
-                  },
-                  child: SizedBox(
-                    width: 96,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 64,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: StikioColors.soleil,
-                            borderRadius: BorderRadius.circular(StikioRadius.pill),
-                            boxShadow: const [
-                              BoxShadow(color: StikioColors.soleilDark, offset: Offset(0, 3)),
-                            ],
-                          ),
-                          child: const Icon(Icons.add_rounded, color: StikioColors.encre, size: 28),
-                        ),
-                        const SizedBox(height: 5),
-                        Text(
-                          'Créer',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: StikioColors.encre,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              item(1, Icons.graphic_eq_rounded, Icons.graphic_eq_rounded, 'Sons'),
-            ],
           ),
         ),
       ),

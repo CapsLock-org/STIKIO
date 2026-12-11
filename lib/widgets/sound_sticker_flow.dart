@@ -63,7 +63,7 @@ Future<void> offerSoundSticker(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ton sticker a du son 🔊', style: StikioTypography.subtitle(ctx)),
+                      Text('Ton sticker a du son', style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
                         'Ton WhatsApp coupe le son des packs. La version sonore le garde.',
@@ -159,8 +159,6 @@ Future<void> showSoundStickerSheet(
           builder: (_, v, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('🔊', style: TextStyle(fontSize: 40)),
-              const SizedBox(height: 10),
               Text('Préparation du sticker sonore…', style: StikioTypography.bodyBold(ctx)),
               const SizedBox(height: 14),
               LinearProgressIndicator(
@@ -298,7 +296,7 @@ Future<void> _showWhatsAppGuide(
             ),
             const SizedBox(height: 16),
             // Parcours relevé sur WhatsApp Business 2.26.47 (déc. 2026).
-            step(1, 'Créer un sticker', 'Discussion › 😊 › Stickers › Créer.'),
+            step(1, 'Créer un sticker', 'Discussion › Emoji › Stickers › Créer.'),
             step(
               2,
               'Choisis la vidéo Stikio',

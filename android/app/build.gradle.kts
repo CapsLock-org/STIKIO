@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.stikio"
+    namespace = "com.capslockdev.stikio"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,8 +15,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.stikio"
+        applicationId = "com.capslockdev.stikio"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

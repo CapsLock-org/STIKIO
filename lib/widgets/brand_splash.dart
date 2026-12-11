@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/stikio_theme.dart';
@@ -135,15 +136,18 @@ class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: _skip,
-      child: Semantics(
-        label: 'Stikio',
-        child: RepaintBoundary(
-          child: CustomPaint(
-            painter: BrandSplashPainter(clock: _clock, wordmark: _wordmark, reduced: _reduced),
-            child: const SizedBox.expand(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: StikioSystemBars.splash,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _skip,
+        child: Semantics(
+          label: 'Stikio',
+          child: RepaintBoundary(
+            child: CustomPaint(
+              painter: BrandSplashPainter(clock: _clock, wordmark: _wordmark, reduced: _reduced),
+              child: const SizedBox.expand(),
+            ),
           ),
         ),
       ),

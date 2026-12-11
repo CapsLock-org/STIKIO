@@ -1,4 +1,4 @@
-package com.example.stikio
+package com.capslockdev.stikio
 
 import android.media.AudioFormat
 import android.media.Image

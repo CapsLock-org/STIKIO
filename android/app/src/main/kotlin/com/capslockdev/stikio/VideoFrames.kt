@@ -1,4 +1,4 @@
-package com.example.stikio
+package com.capslockdev.stikio
 
 import android.graphics.Bitmap
 import android.graphics.ImageFormat

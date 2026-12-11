@@ -5,17 +5,16 @@ import 'package:path_provider/path_provider.dart';
 
 /// Effets de voix appliqués au son d'un sticker (rendu natif, voir SoundEngine.kt).
 enum VoiceEffect {
-  none('Normal', '🎙️', ''),
-  chipmunk('Écureuil', '🐿️', 'chipmunk'),
-  giant('Géant', '👹', 'giant'),
-  robot('Robot', '🤖', 'robot'),
-  echo('Écho', '🏔️', 'echo'),
-  megaphone('Mégaphone', '📢', 'megaphone'),
-  reverse('À l’envers', '⏪', 'reverse');
+  none('Normal', ''),
+  chipmunk('Écureuil', 'chipmunk'),
+  giant('Géant', 'giant'),
+  robot('Robot', 'robot'),
+  echo('Écho', 'echo'),
+  megaphone('Mégaphone', 'megaphone'),
+  reverse('À l’envers', 'reverse');
 
-  const VoiceEffect(this.label, this.emoji, this.code);
+  const VoiceEffect(this.label, this.code);
   final String label;
-  final String emoji;
   final String code;
 }
 

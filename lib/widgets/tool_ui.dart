@@ -500,12 +500,18 @@ class OptionChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.leading,
+    this.icon,
   });
 
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Emoji devant le mot.
   final String? leading;
+
+  /// Ou icône devant le mot.
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -530,6 +536,9 @@ class OptionChip extends StatelessWidget {
             children: [
               if (leading != null) ...[
                 Text(leading!, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 5),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 17, color: selected ? StikioColors.white : StikioColors.encre),
                 const SizedBox(width: 5),
               ],
               Text(

@@ -1,4 +1,4 @@
-package com.example.stikio
+package com.capslockdev.stikio
 
 import android.content.Context
 import android.media.MediaCodec

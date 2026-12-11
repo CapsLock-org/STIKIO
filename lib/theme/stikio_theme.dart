@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Tokens et thème officiel de Stikio by CAPSLOCK.
@@ -43,6 +44,30 @@ class StikioSpacing {
   static const double xl = 24;
   static const double xxl = 32;
   static const double xxxl = 48;
+}
+
+/// Barres système en bord à bord (Android) : barre de gestes transparente, le
+/// contenu passe dessous comme dans Pinterest. Sans voile de contraste : sinon
+/// Samsung pose un blanc à 90 % sous la poignée, qui tranche sur le fond
+/// lavande. La barre d'état reste réglée par chaque écran.
+class StikioSystemBars {
+  StikioSystemBars._();
+
+  /// Poignée de gestes sombre, sur le fond clair de l'appli.
+  static const SystemUiOverlayStyle app = SystemUiOverlayStyle(
+    systemNavigationBarColor: Color(0x00000000),
+    systemNavigationBarDividerColor: Color(0x00000000),
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  /// Poignée claire, sur le violet du splash.
+  static const SystemUiOverlayStyle splash = SystemUiOverlayStyle(
+    systemNavigationBarColor: Color(0x00000000),
+    systemNavigationBarDividerColor: Color(0x00000000),
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+  );
 }
 
 class StikioRadius {
