@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../models/sticker_models.dart';
+import '../onboarding/onboarding.dart';
+import '../onboarding/showcase_plan.dart';
+import '../onboarding/stikio_showcase.dart';
 import '../screens/editor_screen.dart';
 import '../services/media_import.dart';
 import '../services/pack_store.dart';
@@ -28,7 +31,10 @@ enum CreateSource {
 /// Feuille « Créer » : la galerie d'abord (comme WhatsApp) et la galerie
 /// limitée aux vidéos en grand, puis les autres départs. Avec [sound], le
 /// son choisi est rappelé en tête.
-Future<CreateSource?> showCreateSheet(BuildContext context, {PickedSound? sound}) {
+Future<CreateSource?> showCreateSheet(
+  BuildContext context, {
+  PickedSound? sound,
+}) {
   const main = [CreateSource.gallery, CreateSource.video];
   final more = [
     CreateSource.camera,
@@ -37,67 +43,142 @@ Future<CreateSource?> showCreateSheet(BuildContext context, {PickedSound? sound}
   ];
   return showModalBottomSheet<CreateSource>(
     context: context,
-    builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: StikioColors.lavande,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (sound != null) ...[
+    builder: (ctx) => _GuideStarter(
+      // Première ouverture : Galerie, Vidéo, Texte, Caméra. Toucher une
+      // tuile pendant le guide la choisit, comme d'habitude.
+      start: () => Onboarding.start(Guide.create, ShowcasePlan.create()),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: StikioColors.encre,
-                  borderRadius: BorderRadius.circular(StikioRadius.pill),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SoundWaveIcon(size: 18, color: StikioColors.soleil),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        sound.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: StikioTypography.bodyBold(ctx, color: StikioColors.white),
-                      ),
-                    ),
-                  ],
+                  color: StikioColors.lavande,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
               const SizedBox(height: 16),
+              if (sound != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: StikioColors.encre,
+                    borderRadius: BorderRadius.circular(StikioRadius.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SoundWaveIcon(size: 18, color: StikioColors.soleil),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          sound.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: StikioTypography.bodyBold(
+                            ctx,
+                            color: StikioColors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              _CreateRow(
+                sources: main,
+                height: 92,
+                onTap: (s) => Navigator.pop(ctx, s),
+              ),
+              const SizedBox(height: 10),
+              _CreateRow(
+                sources: more,
+                height: 72,
+                onTap: (s) => Navigator.pop(ctx, s),
+              ),
             ],
-            _CreateRow(
-              sources: main,
-              height: 92,
-              onTap: (s) => Navigator.pop(ctx, s),
-            ),
-            const SizedBox(height: 10),
-            _CreateRow(
-              sources: more,
-              height: 72,
-              onTap: (s) => Navigator.pop(ctx, s),
-            ),
-          ],
+          ),
         ),
       ),
     ),
   );
 }
 
+/// Lance un guide une fois l'écran affiché (feuille, écran poussé...).
+class _GuideStarter extends StatefulWidget {
+  const _GuideStarter({required this.start, required this.child});
+  final Future<bool> Function() start;
+  final Widget child;
+
+  @override
+  State<_GuideStarter> createState() => _GuideStarterState();
+}
+
+class _GuideStarterState extends State<_GuideStarter> {
+  @override
+  void initState() {
+    super.initState();
+    // Après l'animation d'ouverture de la feuille.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.start();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Bulle du guide « Créer » pour une tuile.
+Widget _guided(CreateSource source, Widget tile, VoidCallback onTap) {
+  final (key, copy, next) = switch (source) {
+    CreateSource.gallery => (
+      ShowcasePlan.createGallery,
+      ShowcaseCopy.gallery,
+      'Suivant',
+    ),
+    CreateSource.video => (
+      ShowcasePlan.createVideo,
+      ShowcaseCopy.video,
+      'Suivant',
+    ),
+    CreateSource.text => (
+      ShowcasePlan.createText,
+      ShowcaseCopy.text,
+      'Suivant',
+    ),
+    CreateSource.camera => (
+      ShowcasePlan.createCamera,
+      ShowcaseCopy.camera,
+      'À toi',
+    ),
+    CreateSource.express => (null, null, ''),
+  };
+  if (key == null || copy == null) return tile;
+  return StikioShowcase(
+    showcaseKey: key,
+    title: copy.title,
+    description: copy.body,
+    nextLabel: next,
+    onTargetTap: onTap,
+    child: tile,
+  );
+}
+
 /// Une rangée de tuiles ; la galerie (s'il y en a une) en violet.
 class _CreateRow extends StatelessWidget {
-  const _CreateRow({required this.sources, required this.height, required this.onTap});
+  const _CreateRow({
+    required this.sources,
+    required this.height,
+    required this.onTap,
+  });
   final List<CreateSource> sources;
   final double height;
   final ValueChanged<CreateSource> onTap;
@@ -109,11 +190,15 @@ class _CreateRow extends StatelessWidget {
         for (var i = 0; i < sources.length; i++) ...[
           if (i > 0) const SizedBox(width: 10),
           Expanded(
-            child: _CreateTile(
-              source: sources[i],
-              primary: sources[i] == CreateSource.gallery,
-              height: height,
-              onTap: () => onTap(sources[i]),
+            child: _guided(
+              sources[i],
+              _CreateTile(
+                source: sources[i],
+                primary: sources[i] == CreateSource.gallery,
+                height: height,
+                onTap: () => onTap(sources[i]),
+              ),
+              () => onTap(sources[i]),
             ),
           ),
         ],
@@ -255,7 +340,13 @@ Future<String?> createStickerFromShared(
     return null;
   }
   if (media == null || !context.mounted) return null;
-  return _openEditor(context, store: store, sounds: sounds, pack: pack, media: media);
+  return _openEditor(
+    context,
+    store: store,
+    sounds: sounds,
+    pack: pack,
+    media: media,
+  );
 }
 
 Future<String?> _openEditor(
@@ -284,8 +375,10 @@ Future<String?> _openEditor(
 void _message(BuildContext context, String text, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      backgroundColor: error ? StikioColors.erreur : StikioColors.encre,
-      content: Text(text),
-    ));
+    ..showSnackBar(
+      SnackBar(
+        backgroundColor: error ? StikioColors.erreur : StikioColors.encre,
+        content: Text(text),
+      ),
+    );
 }

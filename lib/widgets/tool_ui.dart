@@ -48,29 +48,38 @@ class EditorToolBar extends StatelessWidget {
     required this.items,
     required this.selected,
     required this.onSelect,
+    this.wrapItem,
   });
 
   final List<ToolBarItem> items;
   final int selected;
   final ValueChanged<int> onSelect;
 
+  /// Enveloppe d'un bouton (ex. bulle du guide de prise en main).
+  final Widget Function(int index, Widget button)? wrapItem;
+
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         for (var i = 0; i < items.length; i++)
-          Expanded(
-            child: _ToolBarButton(
-              item: items[i],
-              selected: i == selected,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                onSelect(i);
-              },
-            ),
-          ),
+          Expanded(child: _wrap(i)),
       ],
     );
+  }
+}
+
+extension on EditorToolBar {
+  Widget _wrap(int i) {
+    final button = _ToolBarButton(
+      item: items[i],
+      selected: i == selected,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onSelect(i);
+      },
+    );
+    return wrapItem?.call(i, button) ?? button;
   }
 }
 

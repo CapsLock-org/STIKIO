@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
+import '../onboarding/showcase_plan.dart';
+import '../onboarding/stikio_showcase.dart';
 import '../services/sound_engine.dart';
 import '../services/sound_fx.dart';
 import '../services/sound_library.dart';
@@ -323,10 +325,14 @@ class _SoundBrowserState extends State<SoundBrowser> {
         final listBottom = selectedLabel == null ? bottom : 0.0;
         return Column(
           children: [
-            SegmentTabs(
-              labels: const ['Mes sons', 'Bruitages'],
-              selected: _tab,
-              onSelect: (i) => setState(() => _tab = i),
+            _guided(
+              ShowcasePlan.soundsSegments,
+              ShowcaseCopy.soundsSegments,
+              SegmentTabs(
+                labels: const ['Mes sons', 'Bruitages'],
+                selected: _tab,
+                onSelect: (i) => setState(() => _tab = i),
+              ),
             ),
             const SizedBox(height: 10),
             Expanded(child: _tab == 0 ? _buildMine(listBottom) : _buildFx(listBottom)),
@@ -337,7 +343,26 @@ class _SoundBrowserState extends State<SoundBrowser> {
     );
   }
 
-  Widget _buildRecorder() {
+  /// Bulle du guide de l'onglet Sons (pas dans le choix d'un son du studio).
+  Widget _guided(GlobalKey key, ({String title, String body}) copy, Widget child, {String? next}) {
+    if (!widget.manage) return child;
+    return StikioShowcase(
+      showcaseKey: key,
+      title: copy.title,
+      description: copy.body,
+      nextLabel: next ?? 'Suivant',
+      child: child,
+    );
+  }
+
+  Widget _buildRecorder() => _guided(
+        ShowcasePlan.soundsRecorder,
+        ShowcaseCopy.soundsRecorder,
+        _recorderCard(),
+        next: 'Compris',
+      );
+
+  Widget _recorderCard() {
     final mm = (_recordSeconds ~/ 60).toString();
     final ss = (_recordSeconds % 60).toString().padLeft(2, '0');
     return Container(

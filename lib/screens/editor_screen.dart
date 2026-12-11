@@ -27,6 +27,9 @@ import '../widgets/emoji_picker_sheet.dart';
 import '../widgets/sound_browser.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/tool_ui.dart';
+import '../onboarding/onboarding.dart';
+import '../onboarding/showcase_plan.dart';
+import '../onboarding/stikio_showcase.dart';
 
 /// Outils du studio, du plus utile au moins utile (comme l'éditeur de
 /// stickers de WhatsApp : découpe, texte, son, emoji, dessin).
@@ -345,6 +348,35 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       WidgetsBinding.instance.addPostFrameCallback((_) => _focusText(selectAll: true));
     }
     if (src != null && src.isPhoto) await _toggleAiCutout(auto: true);
+    _startGuide();
+  }
+
+  /// Premier passage dans le studio : Image, Texte, Son, puis Ajouter.
+  /// Après le détourage automatique, pour ne pas le masquer.
+  void _startGuide() {
+    if (!mounted || widget.editingSticker != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Onboarding.start(Guide.editor, ShowcasePlan.editor());
+    });
+  }
+
+  /// Bulle du guide sur un outil de la barre (Image, Texte, Son).
+  Widget _guidedTool(int index, Widget button) {
+    final (key, copy) = switch (EditorTool.values[index]) {
+      EditorTool.image => (ShowcasePlan.editorImage, ShowcaseCopy.editorImage),
+      EditorTool.text => (ShowcasePlan.editorText, ShowcaseCopy.editorText),
+      EditorTool.sound => (ShowcasePlan.editorSound, ShowcaseCopy.editorSound),
+      _ => (null, null),
+    };
+    if (key == null || copy == null) return button;
+    return StikioShowcase(
+      showcaseKey: key,
+      title: copy.title,
+      description: copy.body,
+      targetPadding: EdgeInsets.zero,
+      targetRadius: StikioRadius.md,
+      child: button,
+    );
   }
 
   @override
@@ -1568,12 +1600,22 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             onPressed: _redoStack.isEmpty ? null : _redo,
           ),
           const Spacer(),
-          StickerButton(
-            label: isEditing ? 'Enregistrer' : 'Ajouter',
-            icon: Icons.check_rounded,
-            height: 44,
-            loading: _saving,
-            onPressed: _saving || !_hasVisualContent ? null : _save,
+          StikioShowcase(
+            showcaseKey: ShowcasePlan.editorSave,
+            title: ShowcaseCopy.editorSave.title,
+            description: ShowcaseCopy.editorSave.body,
+            nextLabel: 'Compris',
+            // Toucher « Ajouter » pendant le guide enregistre vraiment.
+            onTargetTap: () {
+              if (!_saving && _hasVisualContent) _save();
+            },
+            child: StickerButton(
+              label: isEditing ? 'Enregistrer' : 'Ajouter',
+              icon: Icons.check_rounded,
+              height: 44,
+              loading: _saving,
+              onPressed: _saving || !_hasVisualContent ? null : _save,
+            ),
           ),
         ],
       ),
@@ -1718,6 +1760,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ],
           selected: _tool.index,
           onSelect: (i) => _selectTool(EditorTool.values[i]),
+          wrapItem: _guidedTool,
         ),
       ),
     );

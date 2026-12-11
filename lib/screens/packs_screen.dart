@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:showcaseview/showcaseview.dart';
 
 import '../models/sticker_models.dart';
 import '../onboarding/showcase_plan.dart';
-import '../onboarding/showcase_prefs.dart';
+import '../onboarding/onboarding.dart';
 import '../onboarding/stikio_showcase.dart';
 import '../services/pack_store.dart';
 import '../services/share_inbox.dart';
@@ -56,20 +55,17 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
 
   PackStore get store => widget.store;
 
-  bool _tourStarted = false;
-  bool _showcaseRegistered = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _registerShowcase();
     _refreshStatuses();
     // Image ou vidéo partagée depuis une autre appli : à l'ouverture et appli ouverte.
     ShareInbox.listen(_takeShared);
     _takeShared();
     if (widget.tourReady) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartTour());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startHomeGuide());
     }
   }
 
@@ -77,7 +73,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
   void didUpdateWidget(covariant PacksScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!oldWidget.tourReady && widget.tourReady) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartTour());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startHomeGuide());
     }
   }
 
@@ -85,74 +81,31 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     ShareInbox.listen(null);
-    if (_showcaseRegistered) {
-      ShowcaseView.get().unregister();
-      _showcaseRegistered = false;
-    }
     super.dispose();
   }
 
-  void _registerShowcase() {
-    if (_showcaseRegistered) return;
-    ShowcaseView.register(
-      blurValue: 0.8,
-      onDismiss: (_) => unawaited(ShowcasePrefs.markHomeTourSeen()),
-      globalTooltipActionConfig: const TooltipActionConfig(
-        position: TooltipActionPosition.inside,
-        alignment: MainAxisAlignment.spaceBetween,
-        actionGap: 12,
-      ),
-      globalTooltipActions: [
-        TooltipActionButton(
-          type: TooltipDefaultActionType.previous,
-          name: 'Retour',
-          textStyle: const TextStyle(color: StikioColors.violet, fontWeight: FontWeight.w700),
-          hideActionWidgetForShowcase: [ShowcasePlan.createButton],
-        ),
-        TooltipActionButton(
-          type: TooltipDefaultActionType.next,
-          name: 'Suivant',
-          textStyle: const TextStyle(color: StikioColors.violet, fontWeight: FontWeight.w700),
-          // Dernière étape du tour d'accueil.
-          hideActionWidgetForShowcase: [ShowcasePlan.newPack],
-        ),
-        TooltipActionButton(
-          type: TooltipDefaultActionType.skip,
-          name: 'Passer',
-          textStyle: const TextStyle(color: StikioColors.encreDouce, fontWeight: FontWeight.w600),
-        ),
-      ],
+  /// Premier lancement : +, Stickers, Sons, puis la création du premier
+  /// sticker (feuille Créer, studio, pack : chaque écran a son guide).
+  /// Toucher + pendant le guide lance la création tout de suite.
+  Future<void> _startHomeGuide() async {
+    if (!mounted || !widget.tourReady || _sharing) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    await Onboarding.start(
+      Guide.home,
+      ShowcasePlan.home(),
+      delay: const Duration(milliseconds: 450),
+      onFinish: () {
+        if (mounted) _create();
+      },
     );
-    _showcaseRegistered = true;
   }
 
-  Future<void> _maybeStartTour() async {
-    if (_tourStarted || !mounted || !widget.tourReady) return;
-    if (await ShowcasePrefs.hasSeenHomeTour()) return;
-    if (!mounted) return;
-    _tourStarted = true;
-    final keys = _tourKeys();
-    if (keys.isEmpty) return;
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    ShowcaseView.get().startShowCase(keys);
-  }
-
-  /// Étapes visibles selon l'état de l'accueil (vide ou avec packs).
-  List<GlobalKey> _tourKeys() {
-    final packs = store.packs;
-    if (packs.isEmpty) return ShowcasePlan.homeEmptyTour();
-    final keys = <GlobalKey>[
-      ShowcasePlan.createButton,
-      ShowcasePlan.packCard,
-    ];
-    final first = packs.first;
-    final status = _status[first.identifier] ?? PackWhatsAppStatus.empty;
-    if (status.addedSomewhere || first.isPublishable) {
-      keys.add(ShowcasePlan.packAddWhatsApp);
-    }
-    keys.addAll([ShowcasePlan.soundsTab, ShowcasePlan.newPack]);
-    return keys;
+  /// Première visite de l'onglet Sons.
+  void _startSoundsGuide() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _tab != 1) return;
+      Onboarding.start(Guide.sounds, ShowcasePlan.sounds());
+    });
   }
 
   /// Retour après « Retour à TikTok » : la vidéo vient d'être enregistrée,
@@ -401,24 +354,31 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: HomeNavBar(
         selected: _tab,
-        onSelect: (i) => setState(() => _tab = i),
+        onSelect: (i) {
+          setState(() => _tab = i);
+          if (i == 1) _startSoundsGuide();
+        },
         onCreate: () => _create(),
+        createShowcase: (child) => StikioShowcase(
+          showcaseKey: ShowcasePlan.createButton,
+          title: ShowcaseCopy.create.title,
+          description: ShowcaseCopy.create.body,
+          // Toucher + : on passe directement à la création.
+          onTargetTap: () => _create(),
+          child: child,
+        ),
         stickersShowcase: (child) => StikioShowcase(
           showcaseKey: ShowcasePlan.stickersTab,
           title: ShowcaseCopy.stickers.title,
           description: ShowcaseCopy.stickers.body,
           child: child,
         ),
-        createShowcase: (child) => StikioShowcase(
-          showcaseKey: ShowcasePlan.createButton,
-          title: ShowcaseCopy.create.title,
-          description: ShowcaseCopy.create.body,
-          child: child,
-        ),
         soundsShowcase: (child) => StikioShowcase(
           showcaseKey: ShowcasePlan.soundsTab,
           title: ShowcaseCopy.sounds.title,
           description: ShowcaseCopy.sounds.body,
+          // Dernière bulle : on enchaîne sur la création du premier sticker.
+          nextLabel: 'Créer mon sticker',
           child: child,
         ),
       ),
@@ -441,15 +401,10 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                   children: [
                     const StikioLogo(markSize: 30, fontSize: 26),
                     const Spacer(),
-                    StikioShowcase(
-                      showcaseKey: ShowcasePlan.newPack,
-                      title: ShowcaseCopy.newPack.title,
-                      description: ShowcaseCopy.newPack.body,
-                      child: IconButton(
-                        tooltip: 'Nouveau pack',
-                        icon: const Icon(Icons.create_new_folder_outlined, color: StikioColors.encre),
-                        onPressed: _newPack,
-                      ),
+                    IconButton(
+                      tooltip: 'Nouveau pack',
+                      icon: const Icon(Icons.create_new_folder_outlined, color: StikioColors.encre),
+                      onPressed: _newPack,
                     ),
                   ],
                 ),
@@ -462,7 +417,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                 padding: EdgeInsets.only(bottom: 16 + bottom),
                 sliver: SliverList.builder(
                   itemCount: packs.length,
-                  itemBuilder: (_, i) => _buildPackCard(packs[i], showcase: i == 0),
+                  itemBuilder: (_, i) => _buildPackCard(packs[i]),
                 ),
               ),
           ],
@@ -491,7 +446,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildPackCard(StickerPack p, {bool showcase = false}) {
+  Widget _buildPackCard(StickerPack p) {
     final n = p.stickers.length;
     final status = _status[p.identifier] ?? PackWhatsAppStatus.empty;
     final previews = p.stickers.take(5).toList();
@@ -516,16 +471,8 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
         onTap: () => _quickPublish(p),
       );
     }
-    if (showcase && trailing != null) {
-      trailing = StikioShowcase(
-        showcaseKey: ShowcasePlan.packAddWhatsApp,
-        title: ShowcaseCopy.whatsapp.title,
-        description: ShowcaseCopy.whatsapp.body,
-        child: trailing,
-      );
-    }
 
-    Widget card = Padding(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Material(
         color: StikioColors.white,
@@ -604,16 +551,6 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
         ),
       ),
     );
-
-    if (showcase) {
-      card = StikioShowcase(
-        showcaseKey: ShowcasePlan.packCard,
-        title: ShowcaseCopy.packCard.title,
-        description: ShowcaseCopy.packCard.body,
-        child: card,
-      );
-    }
-    return card;
   }
 }
 

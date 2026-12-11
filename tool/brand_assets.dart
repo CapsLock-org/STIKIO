@@ -77,6 +77,64 @@ void main() {
     await _png('$_dir/splash_android12.png', 1152, 1152, (c) {
       _mark(c, const Offset(576, 576), native);
     });
+
+    // Fiche Play Store (upload manuel dans la Console).
+    await _font('BrandWord', 'assets/google_fonts/BricolageGrotesque-ExtraBold.ttf');
+    await _font('BrandByline', 'assets/google_fonts/DMSans-Bold.ttf');
+    // Icône 512×512 (carré plein, sans transparence).
+    await _png('store/play/icon_512.png', 512, 512, (c) {
+      _violet(c, const Rect.fromLTWH(0, 0, 512, 512));
+      _mark(c, const Offset(256, 256), 300);
+    });
+    // Image de présentation 1024×500.
+    await _png('store/play/feature_1024x500.png', 1024, 500, (c) {
+      _violet(c, const Rect.fromLTWH(0, 0, 1024, 500));
+      // Halo doux à gauche derrière le pictogramme.
+      c.drawCircle(
+        const Offset(280, 250),
+        210,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            const Offset(280, 250),
+            210,
+            [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0)],
+          ),
+      );
+      _mark(c, const Offset(280, 250), 280);
+      final word = TextPainter(
+        text: const TextSpan(
+          text: 'stikio',
+          style: TextStyle(
+            fontFamily: 'BrandWord',
+            fontSize: 92,
+            height: 1.0,
+            letterSpacing: -2.5,
+            color: Colors.white,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final byline = TextPainter(
+        text: TextSpan(
+          text: 'BY CAPSLOCK',
+          style: TextStyle(
+            fontFamily: 'BrandByline',
+            fontSize: 18,
+            height: 1.0,
+            letterSpacing: 4.2,
+            color: Colors.white.withValues(alpha: 0.82),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      const textLeft = 480.0;
+      final blockH = word.height + 18 + byline.height;
+      final top = (500 - blockH) / 2;
+      word.paint(c, Offset(textLeft, top));
+      byline.paint(c, Offset(textLeft + 4, top + word.height + 18));
+    });
   });
 
   test(

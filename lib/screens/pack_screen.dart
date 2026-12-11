@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../onboarding/onboarding.dart';
+import '../onboarding/showcase_plan.dart';
+import '../onboarding/stikio_showcase.dart';
 import '../models/sticker_models.dart';
 import '../services/batch_creator.dart';
 import '../services/pack_store.dart';
@@ -86,12 +89,20 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     });
     _refreshStatus();
     final savedId = widget.justSavedId;
-    if (savedId != null || widget.syncOnOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _afterSave(savedId, quiet: widget.syncOnOpen);
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (savedId != null || widget.syncOnOpen) {
+        await _afterSave(savedId, quiet: widget.syncOnOpen);
+      }
+      _startGuide();
+    });
+  }
+
+  /// Première ouverture d'un pack (souvent juste après le premier sticker) :
+  /// encore des stickers, puis Ajouter à WhatsApp. Pas par-dessus une fenêtre.
+  void _startGuide() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    Onboarding.start(Guide.pack, ShowcasePlan.pack());
   }
 
   @override
@@ -573,7 +584,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
                     onAction: () => WhatsAppService.openStore(muting.target),
                   ),
                 Expanded(child: all.isEmpty ? _buildEmptyState() : _buildGrid(all)),
-                if (all.isNotEmpty && !_reorderMode) _buildBottomBar(),
+                if (all.isNotEmpty && !_reorderMode) _buildGuidedBottomBar(),
               ],
             ),
           ),
@@ -727,7 +738,15 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
       ),
       itemCount: lead + items.length,
       itemBuilder: (context, cell) {
-        if (showAdd && cell == 0) return _CreateTile(onTap: _create);
+        if (showAdd && cell == 0) {
+          return StikioShowcase(
+            showcaseKey: ShowcasePlan.packAdd,
+            title: ShowcaseCopy.packAdd.title,
+            description: ShowcaseCopy.packAdd.body,
+            onTargetTap: _create,
+            child: _CreateTile(onTap: _create),
+          );
+        }
         final index = cell - lead;
         final s = items[index];
         final tile = StickerTile(
@@ -768,6 +787,21 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
           ),
         );
       },
+    );
+  }
+
+  /// Barre du bas, avec la bulle « Ajouter à WhatsApp » du guide.
+  Widget _buildGuidedBottomBar() {
+    final inWhatsApp = _status.addedIn.values.any((v) => v);
+    return StikioShowcase(
+      showcaseKey: ShowcasePlan.packWhatsApp,
+      title: inWhatsApp ? 'WhatsApp' : ShowcaseCopy.packWhatsApp.title,
+      description: inWhatsApp
+          ? 'Ouvre le pack dans WhatsApp, ou ajoute-le à l’autre WhatsApp.'
+          : ShowcaseCopy.packWhatsApp.body,
+      nextLabel: 'Compris',
+      targetPadding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+      child: _buildBottomBar(),
     );
   }
 

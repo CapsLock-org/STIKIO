@@ -11,7 +11,7 @@
 - **Réduction du code** : R8 et la réduction des ressources sont activés.
 - **Polices** : elles sont incluses dans l'appli et ne se téléchargent jamais (`GoogleFonts.config.allowRuntimeFetching = false`).
 - **TalkBack** : tous les boutons s'activent au lecteur d'écran. Un test (`test/semantics_tap_test.dart`) empêche une régression.
-- **Politique de confidentialité** : texte prêt dans `docs/confidentialite.html`, à mettre en ligne.
+- **Politique de confidentialité** : texte prêt dans `docs/confidentialite.html` (contact : contact@capslockdev.com), à mettre en ligne.
 
 Commande de build :
 
@@ -24,7 +24,7 @@ Le fichier à envoyer est `build/app/outputs/bundle/release/app-release.aab`.
 ## Reste à faire
 
 1. **Garder la clé d'envoi en lieu sûr** : `upload-keystore.p12` et ses mots de passe dans un gestionnaire de mots de passe, hors de ce PC. Avec la signature d'application Play, une clé d'envoi perdue peut être réinitialisée, mais cela prend plusieurs jours.
-2. **Mettre la politique de confidentialité en ligne.** Remplacer d'abord `[ADRESSE E-MAIL DE CONTACT]`. Hébergement possible : GitHub Pages, Google Sites ou un site existant. Coller l'URL dans la Play Console.
+2. **Mettre la politique de confidentialité en ligne** (contact : contact@capslockdev.com). Hébergement possible : GitHub Pages, Google Sites ou un site existant. Coller l'URL dans la Play Console.
 3. **Remplir la fiche « Sécurité des données »** de la Play Console, avec les réponses ci-dessous.
 4. **Classification du contenu** : questionnaire IARC. L'appli n'a ni violence, ni contenu sexuel, ni jeu d'argent. Il n'y a pas non plus d'échange entre utilisateurs dans l'appli, le partage passe par WhatsApp.
 5. **Public cible** : choisir les tranches d'âge. Sans ciblage des moins de 13 ans, aucune exigence « Famille » ne s'applique.

@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
+import 'onboarding/onboarding.dart';
 import 'screens/packs_screen.dart';
 import 'services/media_import.dart';
 import 'services/pack_store.dart';
@@ -50,6 +51,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Guides de prise en main (une seule fois chacun).
+    Onboarding.register();
     // Copies de vidéos / photos laissées en cache par une séance interrompue.
     unawaited(MediaImport.sweepPickerCache());
     // Packs créés avant l'API des sons WhatsApp : leurs sons sont convertis,
