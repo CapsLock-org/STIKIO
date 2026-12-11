@@ -29,6 +29,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
@@ -38,3 +40,47 @@ flutter:
   # Les noms « Famille-Graisse.ttf » sont ceux que cherche google_fonts.
   assets:
     - assets/google_fonts/
+    - shorebird.yaml
+# Icône de l'appli, dessinée depuis le pictogramme (tool/brand_assets.dart).
+# Régénérer : flutter test tool/brand_assets.dart && dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/brand/icon.png
+  android: true
+  image_path_android: assets/brand/icon_legacy.png
+  adaptive_icon_background: assets/brand/icon_background.png
+  adaptive_icon_foreground: assets/brand/icon_foreground.png
+  # Les images respectent déjà la zone sûre de 66 dp : pas de marge en plus.
+  adaptive_icon_foreground_inset: 0
+  adaptive_icon_monochrome: assets/brand/icon_monochrome.png
+  min_sdk_android: 21
+  ios: true
+  image_path_ios: assets/brand/icon.png
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: assets/brand/icon.png
+    background_color: "#6C3BFF"
+    theme_color: "#6C3BFF"
+  windows:
+    generate: true
+    image_path: assets/brand/icon_legacy.png
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: assets/brand/icon_macos.png
+
+# Écran de démarrage natif (avant Flutter) : même violet et même pictogramme,
+# à la même taille, que la première image du splash animé
+# (lib/widgets/brand_splash.dart), pour une relève invisible.
+# Régénérer : flutter test tool/brand_assets.dart && dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#6C3BFF"
+  image: assets/brand/splash.png
+  color_dark: "#6C3BFF"
+  image_dark: assets/brand/splash.png
+  android_12:
+    image: assets/brand/splash_android12.png
+    color: "#6C3BFF"
+    image_dark: assets/brand/splash_android12.png
+    color_dark: "#6C3BFF"
+  web: false

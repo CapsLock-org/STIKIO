@@ -8,6 +8,7 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Binder
 import android.os.ParcelFileDescriptor
 import android.text.TextUtils
 import android.util.Log
@@ -18,11 +19,13 @@ import java.io.File
  * Expose à WhatsApp tous les packs créés dans Flutter.
  *
  * Disque (écrit par PackStore côté Dart) :
- *   filesDir/sticker_data/contents.json         → { "packs": [ … ] }
- *   filesDir/sticker_data/<identifier>/tray.png → icône
- *   filesDir/sticker_data/<identifier>/s_*.webp → stickers
+ *   filesDir/sticker_data/contents.json             → { "packs": [ … ] }
+ *   filesDir/sticker_data/<identifier>/tray.png     → icône
+ *   filesDir/sticker_data/<identifier>/s_*.webp     → stickers
+ *   filesDir/sticker_data/<identifier>/snd_*.opus   → sons au format WhatsApp
  *
  * Contrats URI WhatsApp : ne pas renommer metadata / stickers / stickers_asset.
+ * Les sons passent par la même route stickers_asset que les images.
  */
 class StickerContentProvider : ContentProvider() {
 
@@ -44,6 +47,9 @@ class StickerContentProvider : ContentProvider() {
         const val STICKER_FILE_NAME_IN_QUERY = "sticker_file_name"
         const val STICKER_FILE_EMOJI_IN_QUERY = "sticker_emoji"
         const val STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY = "sticker_accessibility_text"
+
+        /** Son du sticker (.opus / .m4a), vide sinon. WhatsApp < 2.26.48.10 ignore la colonne. */
+        const val STICKER_SOUND_FILE_NAME_IN_QUERY = "sticker_sound_file_name"
 
         const val METADATA = "metadata"
         private const val STICKERS = "stickers"
@@ -86,6 +92,8 @@ class StickerContentProvider : ContentProvider() {
         val file: String,
         val emojis: List<String>,
         val label: String,
+        /** Son au format WhatsApp, à la racine du dossier du pack (ou null). */
+        val sound: String?,
     )
 
     override fun onCreate(): Boolean {
@@ -124,7 +132,11 @@ class StickerContentProvider : ContentProvider() {
             STICKERS_CODE -> "vnd.android.cursor.dir/vnd.$authority.$STICKERS"
             STICKERS_ASSET_CODE -> {
                 val name = uri.lastPathSegment.orEmpty()
-                if (name.endsWith(".png", ignoreCase = true)) "image/png" else "image/webp"
+                when {
+                    name.endsWith(".png", ignoreCase = true) -> "image/png"
+                    WaSound.isSupportedName(name) -> WaSound.mimeType(name)
+                    else -> "image/webp"
+                }
             }
             else -> throw IllegalArgumentException("Unknown URI: $uri")
         }
@@ -143,7 +155,8 @@ class StickerContentProvider : ContentProvider() {
         if (fileName.contains('/') || fileName.contains("..")) return null
 
         val pack = loadPacks().firstOrNull { it.identifier == identifier } ?: return null
-        val allowed = fileName == pack.trayImageFile || pack.stickers.any { it.file == fileName }
+        val allowed = fileName == pack.trayImageFile ||
+            pack.stickers.any { it.file == fileName || it.sound == fileName }
         if (!allowed) return null
 
         val file = File(pack.dir, fileName)
@@ -200,6 +213,7 @@ class StickerContentProvider : ContentProvider() {
                     file = s.getString("file"),
                     emojis = emojis,
                     label = s.optString("label", ""),
+                    sound = s.optString("sound", "").takeIf { WaSound.isSupportedName(it) },
                 ),
             )
         }
@@ -255,27 +269,53 @@ class StickerContentProvider : ContentProvider() {
     }
 
     private fun stickersCursor(uri: Uri): Cursor {
+        val ctx = requireNotNull(context)
         val identifier = uri.lastPathSegment
         val cursor = MatrixCursor(
             arrayOf(
                 STICKER_FILE_NAME_IN_QUERY,
                 STICKER_FILE_EMOJI_IN_QUERY,
                 STICKER_FILE_ACCESSIBILITY_TEXT_IN_QUERY,
+                STICKER_SOUND_FILE_NAME_IN_QUERY,
             ),
         )
+        // Un seul son refusé et WhatsApp rejette tout le pack : on ne déclare
+        // que des sons conformes, et seulement aux applis qui les acceptent.
+        val caller = callerPackage()
+        val withSounds = WaSoundPolicy.allows(ctx, caller)
+        var served = false
         loadPacks().firstOrNull { it.identifier == identifier }?.let { pack ->
             for (sticker in pack.stickers) {
+                val sound = sticker.sound?.takeIf { withSounds && WaSound.isServable(File(pack.dir, it)) }
+                if (sound != null) served = true
                 cursor.addRow(
                     arrayOf(
                         sticker.file,
                         TextUtils.join(",", sticker.emojis),
                         sticker.label,
+                        sound,
                     ),
                 )
             }
         }
-        cursor.setNotificationUri(requireNotNull(context).contentResolver, uri)
+        if (served && caller != null) WaSoundPolicy.markServed(ctx, caller)
+        cursor.setNotificationUri(ctx.contentResolver, uri)
         return cursor
+    }
+
+    /** Appli qui interroge le provider (WhatsApp, Business ou Stikio lui-même). */
+    private fun callerPackage(): String? {
+        val direct = try {
+            callingPackage
+        } catch (_: Exception) {
+            null
+        }
+        if (direct != null) return direct
+        return try {
+            context?.packageManager?.getPackagesForUid(Binder.getCallingUid())?.firstOrNull()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? =

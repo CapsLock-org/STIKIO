@@ -17,7 +17,8 @@ import 'whatsapp_service.dart';
 ///   contents.json            ← liste des packs + métadonnées
 ///   <identifier>/tray.png    ← icône 96x96
 ///   <identifier>/s_xxx.webp  ← stickers 512x512
-///   <identifier>/audio/…     ← sons (propres à Stikio)
+///   <identifier>/snd_xxx.opus← sons au format WhatsApp (déclarés au provider)
+///   <identifier>/audio/…     ← sons tels que réglés (aperçu, vidéo sonore)
 /// ```
 class PackStore extends ChangeNotifier {
   late final Directory root;
@@ -40,6 +41,12 @@ class PackStore extends ChangeNotifier {
 
   int _idCounter = 0;
 
+  /// Sons qu'Android n'a pas su convertir pendant cette session.
+  final Set<String> _soundFailures = {};
+
+  /// Version de chaque WhatsApp vue au dernier lancement (paquet → version).
+  Map<String, String> _seenWhatsApp = {};
+
   File get _contentsFile => File('${root.path}/contents.json');
 
   Directory dirOf(StickerPack p) => Directory('${root.path}/${p.identifier}');
@@ -52,6 +59,14 @@ class PackStore extends ChangeNotifier {
     final a = s.audio;
     if (a == null) return null;
     final f = File('${dirOf(p).path}/$a');
+    return f.existsSync() ? f : null;
+  }
+
+  /// Son au format WhatsApp (celui que lit WhatsApp dans le pack).
+  File? waSoundOf(StickerPack p, StickerItem s) {
+    final n = s.sound;
+    if (n == null) return null;
+    final f = File('${dirOf(p).path}/$n');
     return f.existsSync() ? f : null;
   }
 
@@ -99,6 +114,8 @@ class PackStore extends ChangeNotifier {
           ));
         lastPackId = j['lastPackId'] as String?;
         _preferredWhatsApp = j['preferredWhatsApp'] as String?;
+        final seen = j['seenWhatsApp'];
+        if (seen is Map) _seenWhatsApp = seen.map((k, v) => MapEntry('$k', '$v'));
       } catch (_) {
         // Fichier illisible : on garde une liste vide sans écraser le disque
         // tant que l'utilisateur ne modifie rien.
@@ -230,6 +247,7 @@ class PackStore extends ChangeNotifier {
 
     final audioRel =
         audioSourcePath == null ? null : await _importAudio(pack, id, audioSourcePath);
+    final sound = audioRel == null ? null : await _prepareWaSound(pack, id, audioRel);
 
     final item = StickerItem(
       id: id,
@@ -237,6 +255,7 @@ class PackStore extends ChangeNotifier {
       emojis: emojis,
       label: label,
       audio: audioRel,
+      sound: sound,
       animated: animated,
     );
     pack.stickers.add(item);
@@ -253,6 +272,95 @@ class PackStore extends ChangeNotifier {
     final rel = 'audio/${id}_${DateTime.now().millisecondsSinceEpoch}$ext';
     await File(sourcePath).copy('${dirOf(pack).path}/$rel');
     return rel;
+  }
+
+  /// Convertit le son du sticker au format des packs WhatsApp (Opus mono
+  /// ≤ 10 s). Renvoie le nom du fichier, ou null si la conversion échoue :
+  /// le sticker part alors sans son plutôt que de faire refuser le pack.
+  Future<String?> _prepareWaSound(StickerPack pack, String id, String audioRel) async {
+    if (!WhatsAppService.supported) return null;
+    try {
+      final r = await WhatsAppService.prepareStickerSound(
+        input: '${dirOf(pack).path}/$audioRel',
+        outputBase: '${dirOf(pack).path}/snd_${id}_${DateTime.now().millisecondsSinceEpoch}',
+      );
+      return r?.name;
+    } catch (e) {
+      debugPrint('Son WhatsApp impossible ($id) : $e');
+      return null;
+    }
+  }
+
+  Future<void> _deleteWaSound(StickerPack pack, StickerItem s) async {
+    final f = waSoundOf(pack, s);
+    if (f != null) await f.delete();
+  }
+
+  /// Prépare le son WhatsApp des stickers qui n'en ont pas encore (packs
+  /// créés avant l'API des sons, fichier perdu). Renvoie vrai si un son a
+  /// été ajouté.
+  Future<bool> ensureWhatsAppSounds(StickerPack pack) async {
+    if (!WhatsAppService.supported) return false;
+    var changed = false;
+    for (final s in List<StickerItem>.from(pack.stickers)) {
+      final audio = s.audio;
+      if (audio == null || audioOf(pack, s) == null || waSoundOf(pack, s) != null) continue;
+      final key = '${pack.identifier}/${s.id}/$audio';
+      if (_soundFailures.contains(key)) continue;
+      final name = await _prepareWaSound(pack, s.id, audio);
+      if (name == null) {
+        _soundFailures.add(key); // pas de nouvel essai à chaque enregistrement
+        continue;
+      }
+      // Le sticker a pu changer pendant la conversion : on ne remplace que
+      // s'il a toujours le même son.
+      final i = pack.stickers.indexWhere((e) => e.id == s.id);
+      if (i == -1 || pack.stickers[i].audio != audio) {
+        final orphan = File('${dirOf(pack).path}/$name');
+        if (await orphan.exists()) await orphan.delete();
+        continue;
+      }
+      pack.stickers[i] = pack.stickers[i].withSound(name);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /// WhatsApp vient d'être mis à jour vers une version qui lit les sons : les
+  /// packs avec son changent de version d'images pour qu'il les relise.
+  Future<void> syncWhatsAppVersions() async {
+    final infos = await WhatsAppService.soundInfo();
+    if (infos.isEmpty) return;
+    final now = {for (final e in infos.entries) e.key.packageName: e.value.version ?? ''};
+    if (mapEquals(now, _seenWhatsApp)) return;
+    final upgraded = infos.entries.any(
+      (e) => e.value.versionSupportsSounds && _seenWhatsApp[e.key.packageName] != now[e.key.packageName],
+    );
+    _seenWhatsApp = now;
+    if (upgraded) {
+      for (final p in packs) {
+        if (p.stickers.any((s) => s.sound != null)) p.imageDataVersion++;
+      }
+    }
+    await _persist();
+    if (upgraded) {
+      notifyListeners();
+      unawaited(WhatsAppService.notifyPacksChanged());
+    }
+  }
+
+  /// Au lancement : les packs existants reçoivent leurs sons WhatsApp, et
+  /// WhatsApp est prévenu pour les relire.
+  Future<void> migrateWhatsAppSounds() async {
+    for (final pack in List<StickerPack>.from(packs)) {
+      if (!pack.stickers.any((s) => s.audio != null && s.sound == null)) continue;
+      if (await ensureWhatsAppSounds(pack)) {
+        pack.imageDataVersion++;
+        await _persist();
+        notifyListeners();
+        unawaited(WhatsAppService.notifyPacksChanged());
+      }
+    }
   }
 
   Future<void> updateSticker(
@@ -273,13 +381,18 @@ class PackStore extends ChangeNotifier {
     }
 
     String? audioRel = existing.audio;
+    String? sound = existing.sound;
     final currentAudio = audioOf(pack, existing);
     if (removeAudio) {
       if (currentAudio != null) await currentAudio.delete();
+      await _deleteWaSound(pack, existing);
       audioRel = null;
+      sound = null;
     } else if (audioSourcePath != null && audioSourcePath != currentAudio?.path) {
       if (currentAudio != null) await currentAudio.delete();
+      await _deleteWaSound(pack, existing);
       audioRel = await _importAudio(pack, existing.id, audioSourcePath);
+      sound = await _prepareWaSound(pack, existing.id, audioRel);
     }
 
     final newAnimated = animated ?? existing.animated;
@@ -289,6 +402,7 @@ class PackStore extends ChangeNotifier {
       emojis: emojis ?? existing.emojis,
       label: label ?? existing.label,
       audio: audioRel,
+      sound: sound,
       animated: newAnimated,
       // Un nouveau rendu remplace le fichier : il n'est plus « emballé ».
       wrapped: webp != null ? false : existing.wrapped,
@@ -318,12 +432,23 @@ class PackStore extends ChangeNotifier {
     await fileOf(from, s).copy('${dirOf(to).path}/$fileName');
     final audio = audioOf(from, s);
     final audioRel = audio == null ? null : await _importAudio(to, id, audio.path);
+    // Le son WhatsApp est déjà prêt : une copie suffit.
+    String? sound;
+    final wa = waSoundOf(from, s);
+    if (audioRel != null && wa != null) {
+      final ext = wa.path.endsWith('.m4a') ? '.m4a' : '.opus';
+      sound = 'snd_${id}_${DateTime.now().millisecondsSinceEpoch}$ext';
+      await wa.copy('${dirOf(to).path}/$sound');
+    } else if (audioRel != null) {
+      sound = await _prepareWaSound(to, id, audioRel);
+    }
     to.stickers.add(StickerItem(
       id: id,
       file: fileName,
       emojis: List<String>.from(s.emojis),
       label: s.label,
       audio: audioRel,
+      sound: sound,
       animated: s.animated,
       wrapped: s.wrapped,
     ));
@@ -357,6 +482,7 @@ class PackStore extends ChangeNotifier {
     if (await img.exists()) await img.delete();
     final audio = audioOf(pack, s);
     if (audio != null) await audio.delete();
+    await _deleteWaSound(pack, s);
     await save(pack);
   }
 
@@ -368,6 +494,7 @@ class PackStore extends ChangeNotifier {
   /// La version d'images est incrémentée pour que WhatsApp recharge les fichiers.
   Future<void> save(StickerPack pack) async {
     pack.imageDataVersion++;
+    await ensureWhatsAppSounds(pack);
     await _normalizeAnimation(pack);
     await _writeTray(pack);
     await _persist();
@@ -428,6 +555,7 @@ class PackStore extends ChangeNotifier {
         'version': 2,
         'lastPackId': lastPackId,
         'preferredWhatsApp': _preferredWhatsApp,
+        if (_seenWhatsApp.isNotEmpty) 'seenWhatsApp': _seenWhatsApp,
         'packs': packs.map((p) => p.toJson()).toList(),
       }),
       flush: true,

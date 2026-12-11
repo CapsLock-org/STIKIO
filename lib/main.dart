@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -9,6 +10,7 @@ import 'services/media_import.dart';
 import 'services/pack_store.dart';
 import 'services/sound_library.dart';
 import 'theme/stikio_theme.dart';
+import 'widgets/brand_splash.dart';
 import 'widgets/stikio_widgets.dart';
 
 void main() {
@@ -27,16 +29,45 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final PackStore _store = PackStore();
   final SoundLibrary _sounds = SoundLibrary();
   late final Future<void> _init = Future.wait([_store.init(), _sounds.init()]);
 
+  /// Splash animé du démarrage à froid, qui prend la suite de l'écran natif
+  /// (le web n'a pas d'écran natif).
+  bool _showSplash = !kIsWeb;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Copies de vidéos / photos laissées en cache par une séance interrompue.
     unawaited(MediaImport.sweepPickerCache());
+    // Packs créés avant l'API des sons WhatsApp : leurs sons sont convertis,
+    // puis WhatsApp les relit s'il sait désormais les jouer.
+    _afterInit(() async {
+      await _store.migrateWhatsAppSounds();
+      await _store.syncWhatsAppVersions();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Retour après une mise à jour de WhatsApp (Play Store).
+    if (state == AppLifecycleState.resumed) _afterInit(_store.syncWhatsAppVersions);
+  }
+
+  void _afterInit(Future<void> Function() job) {
+    unawaited(_init.then((_) => job()).catchError((Object e) {
+      debugPrint('Sons WhatsApp : $e');
+    }));
   }
 
   @override
@@ -45,6 +76,17 @@ class _MyAppState extends State<MyApp> {
       title: 'Stikio by CAPSLOCK',
       debugShowCheckedModeBanner: false,
       theme: buildStikioTheme(),
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          ?child,
+          if (_showSplash)
+            BrandSplash(
+              ready: _init,
+              onDone: () => setState(() => _showSplash = false),
+            ),
+        ],
+      ),
       home: FutureBuilder<void>(
         future: _init,
         builder: (context, snap) {

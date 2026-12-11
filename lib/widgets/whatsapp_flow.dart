@@ -10,44 +10,57 @@ import 'stikio_widgets.dart';
 
 typedef SnackFn = void Function(String message, {bool isError, bool isSuccess});
 
+/// WhatsApp installés qui n'ont pas encore le pack, dans l'ordre WhatsApp puis
+/// Business. Vide : il est déjà partout ; un seul : ajout direct ; deux : choix.
+List<WhatsAppTarget> addTargetsFor(
+  List<WhatsAppTarget> installed,
+  PackWhatsAppStatus status,
+) {
+  final missing = status.anyInstalled ? status.missingIn : installed;
+  return [...missing]..sort((a, b) => a.index - b.index);
+}
+
 /// Parcours complet « Ajouter à WhatsApp » :
-/// sauvegarde → validation locale → choix WhatsApp / Business → écran WhatsApp.
+/// sauvegarde → validation locale → choix des WhatsApp → écran(s) WhatsApp.
 ///
-/// Renvoie l'appli où le pack se trouve désormais (ajouté maintenant ou déjà
-/// présent), ou null si l'ajout n'a pas eu lieu.
+/// Un seul WhatsApp n'a pas le pack : ajout direct. WhatsApp et Business ne
+/// l'ont ni l'un ni l'autre : on propose l'un, l'autre ou les deux (WhatsApp
+/// demande alors de confirmer dans chacun, l'un après l'autre).
+/// [only] limite les destinations (ex. l'appli choisie pour envoyer un sticker).
 ///
-/// [usePreferred] : si WhatsApp et Business sont installés, on prend directement
-/// l'appli choisie la dernière fois au lieu de redemander (ajout automatique).
-Future<WhatsAppTarget?> publishPackFlow(
+/// Renvoie les applis visées où le pack se trouve désormais (ajouté maintenant
+/// ou déjà présent) ; vide si rien n'a été ajouté.
+Future<List<WhatsAppTarget>> publishPackFlow(
   BuildContext context, {
   required PackStore store,
   required StickerPack pack,
   required SnackFn snack,
   VoidCallback? onDone,
   bool quietIfAlreadyAdded = false,
-  bool usePreferred = false,
+  List<WhatsAppTarget>? only,
 }) async {
   if (!WhatsAppService.supported) {
     snack("L'ajout direct à WhatsApp n'est disponible que sur Android.");
-    return null;
+    return const [];
   }
   final apps = await WhatsAppService.installedApps();
   if (apps.isEmpty) {
     snack("WhatsApp n'est pas installé sur cet appareil.", isError: true);
-    return null;
+    return const [];
   }
 
   await store.save(pack); // normalise (statique/animé) + régénère l'icône
   final report = await PackValidator.validate(store, pack);
-  if (!context.mounted) return null;
+  if (!context.mounted) return const [];
   if (!report.ok) {
     await showPackReport(context, pack: pack, report: report);
-    return null;
+    return const [];
   }
 
   final status = await WhatsAppService.packStatus(pack.identifier);
-  var candidates = status.anyInstalled ? status.missingIn : apps;
-  if (candidates.isEmpty) {
+  bool wanted(WhatsAppTarget t) => only == null || only.contains(t);
+  final missing = addTargetsFor(apps, status).where(wanted).toList();
+  if (missing.isEmpty) {
     if (!quietIfAlreadyAdded) {
       snack(
         'Pack déjà dans WhatsApp ✓ Tes modifications y sont synchronisées automatiquement.',
@@ -55,68 +68,138 @@ Future<WhatsAppTarget?> publishPackFlow(
       );
     }
     onDone?.call();
-    return status.addedIn.keys.first;
+    return [
+      for (final e in status.addedIn.entries)
+        if (e.value && wanted(e.key)) e.key,
+    ];
   }
 
-  final preferred = store.preferredWhatsApp;
-  WhatsAppTarget? target = candidates.first;
-  if (candidates.length > 1) {
-    if (usePreferred && preferred != null && candidates.contains(preferred)) {
-      target = preferred;
-    } else {
-      if (!context.mounted) return null;
-      target = await pickWhatsAppTarget(
-        context,
-        candidates,
-        title: 'Ajouter le pack à…',
-        preferred: preferred,
-      );
-      if (target == null) return null;
-      await store.setPreferredWhatsApp(target);
-    }
+  var targets = missing;
+  if (missing.length > 1) {
+    if (!context.mounted) return const [];
+    final chosen = await pickAddTargets(context, missing, preferred: store.preferredWhatsApp);
+    if (chosen == null || chosen.isEmpty) return const [];
+    if (chosen.length == 1) await store.setPreferredWhatsApp(chosen.single);
+    targets = chosen;
   }
 
+  final done = <WhatsAppTarget>[];
+  final soundsRefused = <WhatsAppTarget>{};
+  _AddOutcome? failure;
   try {
-    final r = await WhatsAppService.addPack(
-      identifier: pack.identifier,
-      name: pack.name,
-      target: target,
-    );
-    if (r.added) {
-      HapticFeedback.heavyImpact();
-      // Un pack tiers n'a pas de son (WhatsApp ne lit que l'image, l'emoji et
-      // le texte d'accessibilité) : on le dit tout de suite.
-      final withSound = pack.stickers.any((s) => store.audioOf(pack, s) != null);
-      snack(
-        withSound
-            ? '« ${pack.name} » est dans ${target.label}, sans le son '
-                '(WhatsApp le coupe dans les packs). « Version sonore » pour l’avoir.'
-            : '« ${pack.name} » est dans ${target.label} ! '
-                'Discussion → 😊 → Stickers.',
-        isSuccess: true,
-      );
-      return target;
-    } else if (r.error == 'already_added') {
-      return target;
-    } else if (r.readableError != null) {
-      snack('WhatsApp a refusé le pack : ${r.readableError}', isError: true);
-    } else if (pack.stickers.length < StickerPack.whatsappDocMinStickers) {
-      // WhatsApp ne dit pas toujours pourquoi : on donne la piste la plus probable.
-      snack(
-        'Ajout annulé ou refusé. Si tu n’as rien annulé, WhatsApp veut sans doute '
-        '${StickerPack.whatsappDocMinStickers} stickers (${pack.stickers.length} ici).',
-        isError: true,
-      );
-    } else {
-      snack('Ajout annulé.');
+    for (final target in targets) {
+      final outcome = await _addTo(pack, target);
+      if (outcome.ok) {
+        done.add(target);
+        if (outcome.soundsRefused) soundsRefused.add(target);
+        continue;
+      }
+      failure = outcome;
+      // Annulé dans WhatsApp : on n'enchaîne pas sur l'autre appli.
+      if (!outcome.result.rejectedByWhatsApp) break;
     }
-    return null;
   } on PlatformException catch (e) {
     snack(e.message ?? e.code, isError: true);
-    return null;
+    return done;
   } finally {
     onDone?.call();
   }
+
+  if (done.isNotEmpty) {
+    HapticFeedback.heavyImpact();
+    var message = await _addedMessage(store, pack, done, soundsRefused);
+    if (failure != null) {
+      final what = failure.result.readableError != null ? 'refusé' : 'annulé';
+      message = '$message ${failure.target.label} : $what.';
+    }
+    snack(message, isSuccess: true);
+  } else if (failure != null) {
+    _snackFailure(snack, pack, failure.result);
+  }
+  return done;
+}
+
+/// Résultat de l'ajout dans une appli.
+class _AddOutcome {
+  const _AddOutcome(this.target, this.result, {this.soundsRefused = false});
+  final WhatsAppTarget target;
+  final AddPackResult result;
+
+  /// Ajouté, mais sans les sons que cette version refuse.
+  final bool soundsRefused;
+
+  bool get ok => result.added || result.error == 'already_added';
+}
+
+/// Ajoute le pack à [target]. Si l'appli refuse un pack qui avait des sons
+/// (constaté sur WhatsApp Business 2.26.48.77, WhatsApp/stickers#1163), on
+/// réessaie le même pack sans les sons.
+Future<_AddOutcome> _addTo(StickerPack pack, WhatsAppTarget target) async {
+  final first = await WhatsAppService.addPack(
+    identifier: pack.identifier,
+    name: pack.name,
+    target: target,
+  );
+  if (!first.rejectedByWhatsApp || !first.soundsServed) return _AddOutcome(target, first);
+  await WhatsAppService.setSoundsBlocked(target, true);
+  final retry = await WhatsAppService.addPack(
+    identifier: pack.identifier,
+    name: pack.name,
+    target: target,
+  );
+  if (retry.rejectedByWhatsApp) {
+    // Refusé même sans son : le son n'y était pour rien.
+    await WhatsAppService.setSoundsBlocked(target, false);
+    return _AddOutcome(target, retry);
+  }
+  return _AddOutcome(target, retry, soundsRefused: true);
+}
+
+void _snackFailure(SnackFn snack, StickerPack pack, AddPackResult r) {
+  if (r.readableError != null) {
+    snack('WhatsApp a refusé le pack : ${r.readableError}', isError: true);
+  } else if (pack.stickers.length < StickerPack.whatsappDocMinStickers) {
+    // WhatsApp ne dit pas toujours pourquoi : on donne la piste la plus probable.
+    snack(
+      'Ajout annulé ou refusé. Si tu n’as rien annulé, WhatsApp veut sans doute '
+      '${StickerPack.whatsappDocMinStickers} stickers (${pack.stickers.length} ici).',
+      isError: true,
+    );
+  } else {
+    snack('Ajout annulé.');
+  }
+}
+
+/// Message après l'ajout : où, et avec ou sans le son dans chaque appli.
+Future<String> _addedMessage(
+  PackStore store,
+  StickerPack pack,
+  List<WhatsAppTarget> targets,
+  Set<WhatsAppTarget> soundsRefused,
+) async {
+  final where = '« ${pack.name} » est dans ${targets.map((t) => t.label).join(' et ')}';
+  final hasAudio = pack.stickers.any((s) => store.audioOf(pack, s) != null);
+  if (!hasAudio) return '$where ! Discussion → 😊 → Stickers.';
+  if (!pack.stickers.any((s) => store.waSoundOf(pack, s) != null)) return '$where, sans le son.';
+  final infos = await WhatsAppService.soundInfo();
+  // Pourquoi une appli coupe le son (null : elle le garde).
+  String? why(WhatsAppTarget t) {
+    if (soundsRefused.contains(t)) return 'cette version le refuse encore';
+    final info = infos[t];
+    if (info != null && !info.versionSupportsSounds) return 'mets ${t.label} à jour';
+    return null;
+  }
+
+  final muted = targets.where((t) => why(t) != null).toList();
+  if (muted.isEmpty) return '$where, avec le son 🔊';
+  if (targets.length == 1) return '$where, sans le son : ${why(muted.single)}.';
+  if (muted.length == targets.length) {
+    final old = muted.every((t) => !soundsRefused.contains(t));
+    return '$where, sans le son : ${old ? 'mets-les à jour' : 'pas encore accepté'}.';
+  }
+  final loud = targets.firstWhere((t) => why(t) == null);
+  final quiet = muted.single;
+  return '$where. Son : ${loud.label} 🔊, ${quiet.label} non (${why(quiet)}).';
 }
 
 /// Packs dont l'utilisateur a annulé l'ajout automatique : on ne relance plus
@@ -128,7 +211,8 @@ final Set<String> _autoAddDeclined = {};
 ///
 /// - pack déjà dans WhatsApp → rien à faire, WhatsApp relit le pack
 ///   (la version d'images a été incrémentée à l'enregistrement) ;
-/// - sinon → écran « Ajouter à WhatsApp » ouvert directement.
+/// - sinon → écran « Ajouter à WhatsApp » ouvert directement, ou d'abord le
+///   choix WhatsApp / Business / les deux si les deux sont installés.
 Future<void> syncPackAfterSave(
   BuildContext context, {
   required PackStore store,
@@ -157,16 +241,15 @@ Future<void> syncPackAfterSave(
     return;
   }
 
-  final target = await publishPackFlow(
+  final added = await publishPackFlow(
     context,
     store: store,
     pack: pack,
     snack: snack,
     onDone: onDone,
     quietIfAlreadyAdded: true,
-    usePreferred: true,
   );
-  if (target == null) _autoAddDeclined.add(pack.identifier);
+  if (added.isEmpty) _autoAddDeclined.add(pack.identifier);
 }
 
 /// Ouvre le WhatsApp qui contient le pack (choix si les deux l'ont).
@@ -213,39 +296,45 @@ Future<void> useStickerInWhatsApp(
     return;
   }
 
-  // 1. Le pack est déjà dans WhatsApp : on y va directement.
+  // 1. Deux WhatsApp : on demande lequel (celui qui a déjà le pack en premier).
   final status = await WhatsAppService.packStatus(pack.identifier);
-  final present = status.addedIn.entries.where((e) => e.value).map((e) => e.key).toList();
   if (!context.mounted) return;
-  if (present.isNotEmpty) {
-    var target = present.first;
-    if (present.length > 1) {
-      final t = await pickWhatsAppTarget(
-        context,
-        present,
-        title: 'Ouvrir…',
-        preferred: store.preferredWhatsApp,
-      );
-      if (t == null || !context.mounted) return;
-      target = t;
-    }
+  var target = apps.first;
+  if (apps.length > 1) {
+    final present = [
+      for (final e in status.addedIn.entries)
+        if (e.value) e.key,
+    ];
+    final t = await pickWhatsAppTarget(
+      context,
+      apps,
+      title: 'Envoyer avec…',
+      preferred: present.length == 1 ? present.first : store.preferredWhatsApp,
+    );
+    if (t == null || !context.mounted) return;
+    target = t;
+  }
+
+  // 2. Le pack y est déjà : on y va directement.
+  if (status.addedIn[target] == true) {
     await store.save(pack); // dernières modifs synchronisées avant d'ouvrir
     if (!context.mounted) return;
     await showOpenWhatsAppTip(context, store: store, pack: pack, sticker: sticker, target: target, snack: snack);
     return;
   }
 
-  // 2. On ajoute le pack, puis on ouvre WhatsApp.
-  final target = await publishPackFlow(
+  // 3. Sinon on l'y ajoute, puis on ouvre WhatsApp.
+  final added = await publishPackFlow(
     context,
     store: store,
     pack: pack,
     snack: snack,
     onDone: onDone,
     quietIfAlreadyAdded: true,
+    only: [target],
   );
-  if (target == null || !context.mounted) return;
-  await showOpenWhatsAppTip(context, store: store, pack: pack, sticker: sticker, target: target, snack: snack);
+  if (added.isEmpty || !context.mounted) return;
+  await showOpenWhatsAppTip(context, store: store, pack: pack, sticker: sticker, target: added.first, snack: snack);
 }
 
 /// Rappel « où trouver le sticker » puis ouverture de WhatsApp.
@@ -323,6 +412,59 @@ Future<void> showOpenWhatsAppTip(
   );
 }
 
+IconData _targetIcon(WhatsAppTarget t) =>
+    t == WhatsAppTarget.business ? Icons.storefront_outlined : Icons.chat_bubble_outline_rounded;
+
+/// Où ajouter le pack quand WhatsApp et Business ne l'ont ni l'un ni l'autre :
+/// « Les deux » d'abord, puis chaque appli (la dernière choisie en premier).
+/// Renvoie les applis dans l'ordre d'ajout, ou null si la fenêtre est fermée.
+Future<List<WhatsAppTarget>?> pickAddTargets(
+  BuildContext context,
+  List<WhatsAppTarget> targets, {
+  WhatsAppTarget? preferred,
+}) {
+  final all = [...targets]..sort((a, b) => a.index - b.index);
+  final singles = [...all]..sort((a, b) => (a == preferred ? 0 : 1) - (b == preferred ? 0 : 1));
+  return showModalBottomSheet<List<WhatsAppTarget>>(
+    context: context,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Ajouter le pack à…', style: StikioTypography.subtitle(ctx)),
+            const SizedBox(height: 4),
+            Text(
+              'Les deux : tu confirmes dans chaque WhatsApp.',
+              style: StikioTypography.caption(ctx),
+            ),
+            const SizedBox(height: 12),
+            StickerButton(
+              label: 'Les deux',
+              icon: Icons.done_all_rounded,
+              expanded: true,
+              onPressed: () => Navigator.pop(ctx, all),
+            ),
+            const SizedBox(height: 10),
+            for (final t in singles) ...[
+              StickerButton(
+                label: t.label,
+                icon: _targetIcon(t),
+                variant: StickerButtonVariant.secondary,
+                expanded: true,
+                onPressed: () => Navigator.pop(ctx, [t]),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<WhatsAppTarget?> pickWhatsAppTarget(
   BuildContext context,
   List<WhatsAppTarget> targets, {
@@ -346,9 +488,7 @@ Future<WhatsAppTarget?> pickWhatsAppTarget(
             for (final t in ordered) ...[
               StickerButton(
                 label: t.label,
-                icon: t == WhatsAppTarget.business
-                    ? Icons.storefront_outlined
-                    : Icons.chat_bubble_outline_rounded,
+                icon: _targetIcon(t),
                 variant: t == main
                     ? StickerButtonVariant.primary
                     : StickerButtonVariant.secondary,
@@ -402,7 +542,7 @@ Future<void> showPackReport(
               const SizedBox(height: 6),
               Text(
                 report.ok
-                    ? 'Toutes les règles WhatsApp sont respectées (taille, format, icône, emojis).'
+                    ? 'Toutes les règles WhatsApp sont respectées (taille, format, icône, emojis, sons).'
                     : 'WhatsApp refuserait le pack en l’état. Corrige ces points puis réessaie.',
                 style: StikioTypography.caption(ctx),
               ),

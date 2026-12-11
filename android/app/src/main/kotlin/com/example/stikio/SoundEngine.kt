@@ -29,6 +29,7 @@ object SoundEngine {
     const val MAX_SOUND_US = 10_000_000L
     private const val MAX_ANALYZE_US = 10L * 60L * 1_000_000L
     private const val TIMEOUT_US = 10_000L
+    private const val INPUT_WAIT_US = 2_000L
     private const val AAC = MediaFormat.MIMETYPE_AUDIO_AAC
 
     // ------------------------------------------------------------------ PCM
@@ -186,6 +187,17 @@ object SoundEngine {
             }
         }
     }
+
+    /** Décode [path] en mono flottant (au plus [maxUs]) : échantillons + fréquence. */
+    fun decodeMono(path: String, maxUs: Long): Pair<FloatArray, Int> {
+        val buf = FloatBuf()
+        val rate = decode(path, 0L, maxUs, buf)
+        return buf.toArray() to rate
+    }
+
+    /** Rééchantillonne [src] de [fromRate] vers [toRate] Hz. */
+    fun resampleRate(src: FloatArray, fromRate: Int, toRate: Int): FloatArray =
+        resample(src, fromRate.toDouble() / toRate)
 
     // -------------------------------------------------------------- Analyse
 
@@ -370,9 +382,10 @@ object SoundEngine {
             var pos = 0
             var inputDone = false
             var outputDone = false
+            var idle = 0
             while (!outputDone) {
                 if (!inputDone) {
-                    val idx = codec.dequeueInputBuffer(TIMEOUT_US)
+                    val idx = codec.dequeueInputBuffer(INPUT_WAIT_US)
                     if (idx >= 0) {
                         val buf = codec.getInputBuffer(idx)!!
                         buf.clear()
@@ -392,22 +405,30 @@ object SoundEngine {
                         }
                     }
                 }
-                val o = codec.dequeueOutputBuffer(info, TIMEOUT_US)
-                if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                    outFormat = codec.outputFormat
-                } else if (o >= 0) {
-                    val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                    if (!isConfig && info.size > 0) {
-                        val buf = codec.getOutputBuffer(o)!!
-                        buf.position(info.offset)
-                        buf.limit(info.offset + info.size)
-                        val bytes = ByteArray(info.size)
-                        buf.get(bytes)
-                        chunks.add(AacChunk(bytes, info.presentationTimeUs))
+                // Toutes les sorties prêtes d'un coup : une seule par tour bloquait
+                // l'encodeur faute de tampon d'entrée libre (≈ 10 ms par trame).
+                var o = codec.dequeueOutputBuffer(info, if (inputDone) TIMEOUT_US else 0L)
+                while (o != MediaCodec.INFO_TRY_AGAIN_LATER && !outputDone) {
+                    if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        outFormat = codec.outputFormat
+                    } else if (o >= 0) {
+                        idle = 0
+                        val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+                        if (!isConfig && info.size > 0) {
+                            val buf = codec.getOutputBuffer(o)!!
+                            buf.position(info.offset)
+                            buf.limit(info.offset + info.size)
+                            val bytes = ByteArray(info.size)
+                            buf.get(bytes)
+                            chunks.add(AacChunk(bytes, info.presentationTimeUs))
+                        }
+                        codec.releaseOutputBuffer(o, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                     }
-                    codec.releaseOutputBuffer(o, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
+                    if (!outputDone) o = codec.dequeueOutputBuffer(info, 0L)
                 }
+                // Garde-fou : certains encodeurs n'émettent jamais l'EOS.
+                if (inputDone && o == MediaCodec.INFO_TRY_AGAIN_LATER && ++idle > 300) outputDone = true
             }
             return AacTrack(
                 outFormat ?: error("aac_no_format"),
@@ -420,7 +441,7 @@ object SoundEngine {
         }
     }
 
-    private fun writeM4a(output: String, track: AacTrack) {
+    fun writeM4a(output: String, track: AacTrack) {
         val muxer = MediaMuxer(output, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         try {
             val t = muxer.addTrack(track.format)

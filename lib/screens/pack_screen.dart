@@ -64,13 +64,14 @@ class PackScreen extends StatefulWidget {
   State<PackScreen> createState() => _PackScreenState();
 }
 
-class _PackScreenState extends State<PackScreen> {
+class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
   final AudioPlayer _player = AudioPlayer();
   final ImagePicker _picker = ImagePicker();
   String? _playingId;
   bool _publishing = false;
   bool _reorderMode = false;
   PackWhatsAppStatus _status = PackWhatsAppStatus.empty;
+  Map<WhatsAppTarget, WhatsAppSoundInfo> _soundInfo = const {};
 
   PackStore get store => widget.store;
   StickerPack get pack => widget.pack;
@@ -78,6 +79,7 @@ class _PackScreenState extends State<PackScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     store.markUsed(pack);
     _player.onPlayerComplete.listen((_) {
       if (mounted) setState(() => _playingId = null);
@@ -94,13 +96,41 @@ class _PackScreenState extends State<PackScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _player.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Retour du Play Store : WhatsApp a peut-être été mis à jour.
+    if (state == AppLifecycleState.resumed) _refreshStatus();
+  }
+
   Future<void> _refreshStatus() async {
     final s = await WhatsAppService.packStatus(pack.identifier);
-    if (mounted) setState(() => _status = s);
+    final sounds = await WhatsAppService.soundInfo();
+    if (mounted) {
+      setState(() {
+        _status = s;
+        _soundInfo = sounds;
+      });
+    }
+  }
+
+  /// Le WhatsApp qui coupera le son de ce pack (celui où il est, sinon celui
+  /// choisi d'habitude), ou null si le son passe.
+  WhatsAppSoundInfo? get _mutingApp {
+    final added = _status.addedIn.entries.where((e) => e.value).map((e) => e.key).toList();
+    final preferred = store.preferredWhatsApp;
+    final targets = added.isNotEmpty
+        ? added
+        : (preferred != null && _soundInfo.containsKey(preferred) ? [preferred] : _soundInfo.keys.toList());
+    for (final t in targets) {
+      final i = _soundInfo[t];
+      if (i != null && !i.playsPackSounds) return i;
+    }
+    return null;
   }
 
   void _snack(String message, {bool isError = false, bool isSuccess = false}) {
@@ -517,6 +547,7 @@ class _PackScreenState extends State<PackScreen> {
         }
         final all = pack.stickers;
         final hasSound = all.any((s) => store.audioOf(pack, s) != null);
+        final muting = hasSound ? _mutingApp : null;
         return Scaffold(
           body: SafeArea(
             child: Column(
@@ -530,12 +561,19 @@ class _PackScreenState extends State<PackScreen> {
                     action: 'OK',
                     onAction: () => setState(() => _reorderMode = false),
                   )
-                else if (hasSound)
+                else if (muting != null && muting.blocked)
                   _Banner(
                     icon: Icons.volume_off_rounded,
-                    text: 'Son coupé dans le pack WhatsApp',
+                    text: 'Son refusé par ${muting.target.label}',
                     action: 'Version sonore',
                     onAction: _pickSoundSticker,
+                  )
+                else if (muting != null)
+                  _Banner(
+                    icon: Icons.system_update_rounded,
+                    text: 'Son coupé : ${muting.target.label} trop ancien',
+                    action: 'Mettre à jour',
+                    onAction: () => WhatsAppService.openStore(muting.target),
                   ),
                 Expanded(child: all.isEmpty ? _buildEmptyState() : _buildGrid(all)),
                 if (all.isNotEmpty && !_reorderMode) _buildBottomBar(),
@@ -742,6 +780,35 @@ class _PackScreenState extends State<PackScreen> {
         if (e.value) e.key,
     ];
     final inWhatsApp = present.isNotEmpty;
+    final missing = _status.missingIn;
+    // Deux WhatsApp, le pack dans un seul : l'ouvrir, ou l'ajouter à l'autre.
+    if (inWhatsApp && missing.isNotEmpty && pack.isPublishable) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        child: Row(
+          children: [
+            StickerButton(
+              height: 54,
+              variant: StickerButtonVariant.secondary,
+              icon: Icons.open_in_new_rounded,
+              label: 'Ouvrir',
+              onPressed: _publishing ? null : _openInWhatsApp,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: StickerButton(
+                expanded: true,
+                height: 54,
+                loading: _publishing,
+                icon: Icons.add_circle_outline_rounded,
+                label: 'Ajouter à ${missing.first.shortLabel}',
+                onPressed: _publishing ? null : _publish,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     // Un seul WhatsApp contient le pack : on le nomme (ex. « WhatsApp Business »).
     final openLabel = present.length == 1 ? present.first.label : 'WhatsApp';
     return Padding(

@@ -31,6 +31,12 @@ Future<void> offerSoundSticker(
   if (i == -1) return;
   final sticker = pack.stickers[i];
   if (store.audioOf(pack, sticker) == null) return;
+  // WhatsApp 2.26.48.10+ garde le son dans le pack : rien à proposer.
+  final apps = await WhatsAppService.soundInfo();
+  final preferred = store.preferredWhatsApp;
+  final relevant = preferred != null && apps.containsKey(preferred) ? [apps[preferred]!] : apps.values;
+  if (relevant.any((a) => a.playsPackSounds) && store.waSoundOf(pack, sticker) != null) return;
+  if (!context.mounted) return;
   final go = await showModalBottomSheet<bool>(
     context: context,
     builder: (ctx) => SafeArea(
@@ -60,7 +66,7 @@ Future<void> offerSoundSticker(
                       Text('Ton sticker a du son 🔊', style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'Le pack WhatsApp le joue sans son. La version sonore le garde.',
+                        'Ton WhatsApp coupe le son des packs. La version sonore le garde.',
                         style: StikioTypography.caption(ctx),
                       ),
                     ],

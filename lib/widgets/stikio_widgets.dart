@@ -1,8 +1,123 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/stikio_theme.dart';
+
+/// Réglages communs à l'icône, à l'écran de démarrage natif et au splash animé.
+class StikioBrand {
+  StikioBrand._();
+
+  /// Fond de l'écran de démarrage (natif puis animé).
+  static const Color splashBackground = StikioColors.violet;
+
+  /// Côté (dp) de la boîte 120 × 120 du pictogramme sur l'écran natif :
+  /// le splash animé démarre exactement là pour que la relève ne se voie pas.
+  static const double splashMarkSize = 150;
+}
+
+/// Barres d'onde du pictogramme (boîte 120 × 120) : x, hauteur, centrées en y = 52.
+const List<double> _markBarX = [26, 38, 50, 62, 74];
+const List<double> _markBarHeight = [18, 40, 56, 34, 16];
+
+/// Hauteur maximale d'une barre animée : elle reste dans le corps du sticker.
+const double stikioMarkBarMax = 76;
+
+/// Corps du sticker, coin inférieur droit coupé de (112, 72) à (72, 112).
+Path stikioMarkBody() => Path()
+  ..moveTo(36, 8)
+  ..lineTo(84, 8)
+  ..arcToPoint(const Offset(112, 36), radius: const Radius.circular(28))
+  ..lineTo(112, 72)
+  ..lineTo(72, 112)
+  ..lineTo(36, 112)
+  ..arcToPoint(const Offset(8, 84), radius: const Radius.circular(28))
+  ..lineTo(8, 36)
+  ..arcToPoint(const Offset(36, 8), radius: const Radius.circular(28))
+  ..close();
+
+/// Coin replié : triangle posé sur la coupe, sommet glissant sur la diagonale.
+/// [flap] = 1 : comme le logo ; 0 : coin dressé (vu de profil) ; < 0 : recollé.
+Path stikioMarkFlap(double flap) {
+  final apex = 92 - 20 * flap;
+  return Path()
+    ..moveTo(112, 72)
+    ..lineTo(72, 112)
+    ..lineTo(apex, apex)
+    ..close();
+}
+
+/// Dessine le pictogramme Stikio dans une boîte de 120 × 120 (canvas déjà mis
+/// à l'échelle). [bars] : facteur de hauteur de chaque barre (1 = logo).
+/// [depth] : ombres douces et dos du coin nuancé (icône, écran de démarrage).
+void paintStikioMark(
+  Canvas canvas, {
+  Color body = StikioColors.violet,
+  Color fold = StikioColors.soleil,
+  Color wave = StikioColors.white,
+  List<double>? bars,
+  double flap = 1,
+  bool depth = false,
+}) {
+  final bodyPath = stikioMarkBody();
+  if (depth) {
+    canvas.drawPath(
+      bodyPath.shift(const Offset(0, 3)),
+      Paint()
+        ..color = StikioColors.encre.withValues(alpha: 0.30)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5),
+    );
+  }
+  canvas.drawPath(bodyPath, Paint()..color = body);
+
+  final wavePaint = Paint()..color = wave;
+  for (var i = 0; i < _markBarX.length; i++) {
+    final f = bars == null ? 1.0 : bars[i];
+    final h = (_markBarHeight[i] * f).clamp(8.0, stikioMarkBarMax);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(_markBarX[i], 52 - h / 2, 8, h),
+        const Radius.circular(4),
+      ),
+      wavePaint,
+    );
+  }
+
+  // Le coin passe au-dessus des barres : décollé, il les recouvre.
+  if (flap.abs() < 0.02) return;
+  final flapPath = stikioMarkFlap(flap);
+  if (flap < 0) {
+    // Recollé : on voit la face avant, de la couleur du corps.
+    canvas.drawPath(flapPath, Paint()..color = body);
+    return;
+  }
+  if (!depth) {
+    canvas.drawPath(flapPath, Paint()..color = fold);
+    return;
+  }
+  // Ombre du coin sur le corps, puis dos du sticker plus sombre près du pli.
+  canvas.save();
+  canvas.clipPath(bodyPath);
+  canvas.drawPath(
+    flapPath.shift(const Offset(-1.5, -1.5)),
+    Paint()
+      ..color = StikioColors.encre.withValues(alpha: 0.22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+  );
+  canvas.restore();
+  final apex = 92 - 20 * flap;
+  canvas.drawPath(
+    flapPath,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        const Offset(92, 92),
+        Offset(apex, apex),
+        [Color.lerp(fold, StikioColors.soleilDark, 0.35)!, fold],
+      ),
+  );
+}
 
 /// Pictogramme officiel Stikio : autocollant avec coin décollé + 5 barres d'onde.
 class StikioMark extends StatelessWidget {
@@ -51,44 +166,7 @@ class _StikioMarkPainter extends CustomPainter {
     final s = size.shortestSide / 120.0;
     canvas.save();
     canvas.scale(s, s);
-
-    // Corps du sticker avec coin inférieur droit coupé (72, 112) -> (112, 72)
-    final bodyPath = Path()
-      ..moveTo(36, 8)
-      ..lineTo(84, 8)
-      ..arcToPoint(const Offset(112, 36), radius: const Radius.circular(28))
-      ..lineTo(112, 72)
-      ..lineTo(72, 112)
-      ..lineTo(36, 112)
-      ..arcToPoint(const Offset(8, 84), radius: const Radius.circular(28))
-      ..lineTo(8, 36)
-      ..arcToPoint(const Offset(36, 8), radius: const Radius.circular(28))
-      ..close();
-    canvas.drawPath(bodyPath, Paint()..color = bodyColor);
-
-    // Coin replié Soleil
-    final foldPath = Path()
-      ..moveTo(112, 72)
-      ..lineTo(72, 112)
-      ..lineTo(72, 72)
-      ..close();
-    canvas.drawPath(foldPath, Paint()..color = foldColor);
-
-    // 5 barres d'onde sonore
-    final wavePaint = Paint()..color = waveColor;
-    const bars = [
-      Rect.fromLTWH(26, 43, 8, 18),
-      Rect.fromLTWH(38, 32, 8, 40),
-      Rect.fromLTWH(50, 24, 8, 56),
-      Rect.fromLTWH(62, 35, 8, 34),
-      Rect.fromLTWH(74, 44, 8, 16),
-    ];
-    for (final r in bars) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(r, const Radius.circular(4)),
-        wavePaint,
-      );
-    }
+    paintStikioMark(canvas, body: bodyColor, fold: foldColor, wave: waveColor);
     canvas.restore();
   }
 

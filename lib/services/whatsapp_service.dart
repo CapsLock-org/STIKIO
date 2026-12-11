@@ -4,9 +4,23 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AddPackResult {
-  const AddPackResult({required this.added, this.error});
+  const AddPackResult({required this.added, this.error, this.soundsServed = false});
   final bool added;
   final String? error;
+
+  /// Le pack a été présenté à WhatsApp avec des sons.
+  final bool soundsServed;
+
+  static const _localErrors = {
+    'cancelled_or_failed',
+    'whatsapp_not_installed',
+    'already_in_progress',
+    'already_added',
+    'missing_id_or_name',
+  };
+
+  /// WhatsApp a lu le pack puis l'a refusé (et non une simple annulation).
+  bool get rejectedByWhatsApp => !added && error != null && !_localErrors.contains(error);
 
   /// Message lisible pour l'utilisateur à partir du code renvoyé par WhatsApp.
   String? get readableError {
@@ -49,12 +63,15 @@ class VideoInfo {
 }
 
 enum WhatsAppTarget {
-  consumer('com.whatsapp', 'WhatsApp'),
-  business('com.whatsapp.w4b', 'WhatsApp Business');
+  consumer('com.whatsapp', 'WhatsApp', 'WhatsApp'),
+  business('com.whatsapp.w4b', 'WhatsApp Business', 'Business');
 
-  const WhatsAppTarget(this.packageName, this.label);
+  const WhatsAppTarget(this.packageName, this.label, this.shortLabel);
   final String packageName;
   final String label;
+
+  /// Pour les boutons étroits (« Ajouter à Business »).
+  final String shortLabel;
 
   static WhatsAppTarget? fromPackage(String p) {
     for (final t in values) {
@@ -62,6 +79,68 @@ enum WhatsAppTarget {
     }
     return null;
   }
+}
+
+/// Son d'un sticker converti au format des packs WhatsApp.
+class PreparedSound {
+  const PreparedSound({
+    required this.path,
+    required this.name,
+    required this.durationMs,
+    required this.bytes,
+  });
+  final String path;
+
+  /// Nom de fichier déclaré à WhatsApp (ex. `snd_…opus`).
+  final String name;
+  final int durationMs;
+  final int bytes;
+}
+
+/// Un sticker tel que WhatsApp le lit dans le provider : son déclaré et contrôlé.
+class SoundCheck {
+  const SoundCheck({
+    required this.file,
+    this.sound,
+    this.error,
+    this.durationMs = -1,
+    this.bytes = 0,
+    this.mime,
+  });
+  final String? file;
+  final String? sound;
+
+  /// null si WhatsApp accepterait le son.
+  final String? error;
+  final int durationMs;
+  final int bytes;
+  final String? mime;
+
+  bool get declared => sound != null;
+  bool get ok => declared && error == null;
+}
+
+/// Sons des packs dans une appli WhatsApp installée.
+class WhatsAppSoundInfo {
+  const WhatsAppSoundInfo({
+    required this.target,
+    this.version,
+    this.blocked = false,
+    this.confirmed = false,
+  });
+  final WhatsAppTarget target;
+  final String? version;
+
+  /// Cette version a refusé un pack avec sons : Stikio ne les lui déclare plus.
+  final bool blocked;
+
+  /// Cette version a accepté un pack avec sons.
+  final bool confirmed;
+
+  bool get versionSupportsSounds => WhatsAppService.versionSupportsSounds(version);
+
+  /// Les stickers sonores des packs Stikio y gardent leur son.
+  bool get playsPackSounds => versionSupportsSounds && !blocked;
 }
 
 /// État d'un pack dans chaque WhatsApp installé.
@@ -139,7 +218,120 @@ class WhatsAppService {
     return AddPackResult(
       added: res?['added'] == true,
       error: res?['error'] as String?,
+      soundsServed: res?['soundsServed'] == true,
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sons des stickers dans les packs (WhatsApp/stickers « Sticker sounds »)
+  // ---------------------------------------------------------------------------
+
+  /// Première version de WhatsApp Android qui lit les sons des packs.
+  static const String minSoundVersion = '2.26.48.10';
+
+  /// [version] (ex. « 2.26.47.82 ») lit-elle les sons des packs ?
+  static bool versionSupportsSounds(String? version) {
+    final a = _versionParts(version);
+    final b = _versionParts(minSoundVersion)!;
+    if (a == null) return false;
+    for (var i = 0; i < b.length; i++) {
+      if (a[i] != b[i]) return a[i] > b[i];
+    }
+    return true;
+  }
+
+  static List<int>? _versionParts(String? v) {
+    if (v == null) return null;
+    final m = RegExp(r'^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?').firstMatch(v.trim());
+    if (m == null) return null;
+    return [for (var i = 1; i <= 4; i++) int.tryParse(m.group(i) ?? '') ?? 0];
+  }
+
+  /// Version de chaque WhatsApp installé et ce qu'il fait des sons.
+  static Future<Map<WhatsAppTarget, WhatsAppSoundInfo>> soundInfo() async {
+    if (!supported) return const {};
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('whatsAppSoundInfo');
+      final out = <WhatsAppTarget, WhatsAppSoundInfo>{};
+      res?.forEach((k, v) {
+        final t = WhatsAppTarget.fromPackage(k);
+        if (t == null || v is! Map) return;
+        out[t] = WhatsAppSoundInfo(
+          target: t,
+          version: v['version'] as String?,
+          blocked: v['blocked'] == true,
+          confirmed: v['confirmed'] == true,
+        );
+      });
+      return out;
+    } on PlatformException {
+      return const {};
+    }
+  }
+
+  /// Convertit [input] en son de pack WhatsApp : `[outputBase].opus`
+  /// (ou `.m4a` sur Android 9 et moins). Null si impossible.
+  static Future<PreparedSound?> prepareStickerSound({
+    required String input,
+    required String outputBase,
+  }) async {
+    if (!supported) return null;
+    final res = await _channel.invokeMapMethod<String, dynamic>('prepareStickerSound', {
+      'input': input,
+      'outputBase': outputBase,
+    });
+    if (res == null) return null;
+    return PreparedSound(
+      path: res['path'] as String,
+      name: res['name'] as String,
+      durationMs: (res['durationMs'] as num?)?.toInt() ?? -1,
+      bytes: (res['bytes'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  /// Relit les sons du pack exactement comme WhatsApp (provider + contrôles).
+  static Future<List<SoundCheck>> checkPackSounds(String identifier) async {
+    if (!supported) return const [];
+    try {
+      final res = await _channel.invokeListMethod<dynamic>('checkPackSounds', {'id': identifier});
+      return [
+        for (final e in res ?? const [])
+          if (e is Map)
+            SoundCheck(
+              file: e['file'] as String?,
+              sound: e['sound'] as String?,
+              error: e['error'] as String?,
+              durationMs: (e['durationMs'] as num?)?.toInt() ?? -1,
+              bytes: (e['bytes'] as num?)?.toInt() ?? 0,
+              mime: e['mime'] as String?,
+            ),
+      ];
+    } on PlatformException {
+      return const [];
+    }
+  }
+
+  /// Coupe (ou rétablit) les sons pour la version installée de [target].
+  static Future<void> setSoundsBlocked(WhatsAppTarget target, bool blocked) async {
+    if (!supported) return;
+    try {
+      await _channel.invokeMethod<void>('setStickerSoundsBlocked', {
+        'package': target.packageName,
+        'blocked': blocked,
+      });
+    } on PlatformException {
+      // non bloquant
+    }
+  }
+
+  /// Page Play Store de [target] (mise à jour).
+  static Future<bool> openStore(WhatsAppTarget target) async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openStore', {'package': target.packageName}) ?? false;
+    } on PlatformException {
+      return false;
+    }
   }
 
   /// Prévient WhatsApp que les métadonnées ont changé (nouveau sticker, icône…).

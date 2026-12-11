@@ -6,6 +6,7 @@ class StickerItem {
     List<String>? emojis,
     this.label = '',
     this.audio,
+    this.sound,
     this.animated = false,
     this.wrapped = false,
   }) : emojis = _normalizeEmojis(emojis);
@@ -33,10 +34,15 @@ class StickerItem {
   final List<String> emojis;
   final String label;
 
-  /// Chemin relatif au dossier du pack (ex. `audio/1700000000.m4a`).
-  /// WhatsApp n'expose pas encore d'API « sticker sonore » aux apps tierces
-  /// (WhatsApp/stickers#1163) : le son reste dans Stikio et s'envoie à part.
+  /// Son du sticker tel que l'a réglé l'utilisateur, relatif au dossier du
+  /// pack (ex. `audio/1700000000.m4a`) : aperçu et vidéo sonore.
   final String? audio;
+
+  /// Le même son au format des packs WhatsApp (Ogg Opus mono, ≤ 10 s), à la
+  /// racine du dossier du pack (ex. `snd_1700000000_1765400000.opus`).
+  /// Le ContentProvider le déclare dans `sticker_sound_file_name`
+  /// (WhatsApp 2.26.48.10+, WhatsApp/stickers « Sticker sounds »).
+  final String? sound;
 
   /// Le fichier sur disque est un WebP animé.
   bool animated;
@@ -48,12 +54,25 @@ class StickerItem {
   /// Vrai sticker animé (vidéo, GIF ou effet d'animation).
   bool get isTrulyAnimated => animated && !wrapped;
 
+  /// Copie avec un autre son WhatsApp (null : aucun).
+  StickerItem withSound(String? sound) => StickerItem(
+        id: id,
+        file: file,
+        emojis: emojis,
+        label: label,
+        audio: audio,
+        sound: sound,
+        animated: animated,
+        wrapped: wrapped,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'file': file,
         'emojis': emojis,
         'label': label,
         if (audio != null) 'audio': audio,
+        if (sound != null) 'sound': sound,
         if (animated) 'animated': true,
         if (wrapped) 'wrapped': true,
       };
@@ -64,6 +83,7 @@ class StickerItem {
         emojis: j['emojis'] is List ? List<String>.from(j['emojis'] as List) : null,
         label: (j['label'] as String?) ?? '',
         audio: j['audio'] as String?,
+        sound: j['sound'] as String?,
         animated: (j['animated'] as bool?) ?? false,
         wrapped: (j['wrapped'] as bool?) ?? false,
       );

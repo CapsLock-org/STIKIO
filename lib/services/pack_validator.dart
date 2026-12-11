@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../models/sticker_models.dart';
 import 'pack_store.dart';
 import 'webp_animator.dart';
+import 'whatsapp_service.dart';
 
 enum IssueLevel { error, warning }
 
@@ -170,6 +171,41 @@ class PackValidator {
           '$label : choisis des emojis pour le retrouver dans la recherche WhatsApp.',
           stickerId: s.id,
         ));
+      }
+    }
+
+    // Sons (WhatsApp 2.26.48.10+). Un son refusé ferait refuser TOUT le pack :
+    // le provider ne déclare que des sons conformes, les autres restent muets.
+    final withAudio = [
+      for (var i = 0; i < n; i++)
+        if (store.audioOf(pack, pack.stickers[i]) != null) i,
+    ];
+    if (withAudio.isNotEmpty) {
+      final checks = await WhatsAppService.checkPackSounds(pack.identifier);
+      final byFile = {
+        for (final c in checks)
+          if (c.file != null) c.file!: c,
+      };
+      for (final i in withAudio) {
+        final s = pack.stickers[i];
+        final label = 'Sticker ${i + 1}';
+        if (store.waSoundOf(pack, s) == null) {
+          issues.add(PackIssue(
+            IssueLevel.warning,
+            '$label : son non converti, il sera muet dans WhatsApp.',
+            stickerId: s.id,
+          ));
+          continue;
+        }
+        if (checks.isEmpty) continue; // contrôle natif indisponible
+        final c = byFile[s.file];
+        if (c == null || !c.ok) {
+          issues.add(PackIssue(
+            IssueLevel.warning,
+            '$label : son non conforme (${c?.error ?? 'illisible'}), muet dans WhatsApp.',
+            stickerId: s.id,
+          ));
+        }
       }
     }
 

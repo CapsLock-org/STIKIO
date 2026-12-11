@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.ColorDrawable
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
@@ -47,9 +48,18 @@ class MainActivity : FlutterActivity() {
         private const val WHATSAPP = "com.whatsapp"
         private const val WHATSAPP_BUSINESS = "com.whatsapp.w4b"
         private val WHATSAPP_PACKAGES = listOf(WHATSAPP, WHATSAPP_BUSINESS)
+
+        /** Fond de l'appli (StikioColors.papier). */
+        private const val APP_BACKGROUND = 0xFFFBF8FF.toInt()
+
+        /** Délai avant de quitter le fond violet : le splash Flutter couvre encore l'écran. */
+        private const val SPLASH_BACKGROUND_MS = 2000L
     }
 
     private var pendingAddResult: MethodChannel.Result? = null
+
+    /** Appli WhatsApp visée par l'ajout en cours (suivi des sons déclarés). */
+    private var pendingAddPackage: String? = null
 
     /** File unique : les images d'une vidéo arrivent et s'encodent dans l'ordre. */
     private val soundWorker = Executors.newSingleThreadExecutor()
@@ -71,6 +81,20 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         soundWorker.shutdownNow()
         super.onDestroy()
+    }
+
+    /**
+     * Le fond de fenêtre (NormalTheme) reprend l'écran natif violet pour qu'aucun flash blanc
+     * ne passe avant la première image Flutter. Le splash animé couvre ensuite l'écran plus de
+     * 2 s : on remet alors le fond clair de l'appli, visible au retour dans l'appli ou au clavier.
+     */
+    override fun onFlutterUiDisplayed() {
+        super.onFlutterUiDisplayed()
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                window.setBackgroundDrawable(ColorDrawable(APP_BACKGROUND))
+            }
+        }, SPLASH_BACKGROUND_MS)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -255,6 +279,52 @@ class MainActivity : FlutterActivity() {
                             mapOf("path" to output, "durationMs" to ms)
                         }
                     }
+                    "prepareStickerSound" -> {
+                        val input = call.argument<String>("input")
+                        val outputBase = call.argument<String>("outputBase")
+                        if (input.isNullOrBlank() || outputBase.isNullOrBlank()) {
+                            result.error("INVALID_PATH", "Missing input/outputBase", null)
+                            return@setMethodCallHandler
+                        }
+                        onSoundThread(result, "SOUND_PREPARE_ERROR") { WaSound.prepare(input, outputBase) }
+                    }
+                    "checkPackSounds" -> {
+                        val id = call.argument<String>("id")
+                        if (id.isNullOrBlank()) {
+                            result.success(emptyList<Any>())
+                            return@setMethodCallHandler
+                        }
+                        thread {
+                            val list = try {
+                                checkPackSounds(id)
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Contrôle des sons impossible : $e")
+                                emptyList()
+                            }
+                            runOnUiThread { result.success(list) }
+                        }
+                    }
+                    "whatsAppSoundInfo" -> {
+                        result.success(
+                            WHATSAPP_PACKAGES.filter { isPackageInstalled(it) }.associateWith { p ->
+                                mapOf(
+                                    "version" to WaSoundPolicy.versionName(this, p),
+                                    "blocked" to WaSoundPolicy.isBlocked(this, p),
+                                    "confirmed" to WaSoundPolicy.isConfirmed(this, p),
+                                )
+                            },
+                        )
+                    }
+                    "setStickerSoundsBlocked" -> {
+                        val pkg = call.argument<String>("package")
+                        val blocked = call.argument<Boolean>("blocked") ?: false
+                        if (pkg != null && pkg in WHATSAPP_PACKAGES) WaSoundPolicy.setBlocked(this, pkg, blocked)
+                        result.success(null)
+                    }
+                    "openStore" -> {
+                        val pkg = call.argument<String>("package") ?: WHATSAPP
+                        result.success(openStore(pkg))
+                    }
                     "videoBegin" -> {
                         val w = (call.argument<Number>("width") ?: 512).toInt()
                         val h = (call.argument<Number>("height") ?: 512).toInt()
@@ -403,6 +473,7 @@ class MainActivity : FlutterActivity() {
             putExtra(EXTRA_STICKER_PACK_AUTHORITY, StickerContentProvider.authority(this@MainActivity))
             putExtra(EXTRA_STICKER_PACK_NAME, name)
         }
+        var target = pkg
         val launch: Intent = when {
             pkg != null -> intent.setPackage(pkg)
             else -> {
@@ -412,18 +483,86 @@ class MainActivity : FlutterActivity() {
                         result.success(mapOf("added" to false, "error" to "already_added"))
                         return
                     }
-                    1 -> intent.setPackage(missing.first())
+                    1 -> {
+                        target = missing.first()
+                        intent.setPackage(missing.first())
+                    }
                     else -> Intent.createChooser(intent, "Ajouter à WhatsApp")
                 }
             }
         }
         try {
             pendingAddResult = result
+            pendingAddPackage = target
+            target?.let { WaSoundPolicy.beginAdd(this, it) }
             startActivityForResult(launch, ADD_PACK_REQUEST)
         } catch (_: ActivityNotFoundException) {
             pendingAddResult = null
+            pendingAddPackage = null
+            target?.let { WaSoundPolicy.endAdd(this, it, added = false) }
             result.success(mapOf("added" to false, "error" to "whatsapp_not_installed"))
         }
+    }
+
+    /**
+     * Relit les sons d'un pack comme WhatsApp : colonne sticker_sound_file_name,
+     * fichier ouvert par le provider, puis mêmes contrôles qu'à l'import.
+     */
+    private fun checkPackSounds(identifier: String): List<Map<String, Any?>> {
+        val authority = StickerContentProvider.authority(this)
+        fun uri(vararg segments: String): Uri {
+            val b = Uri.Builder().scheme(ContentResolver.SCHEME_CONTENT).authority(authority)
+            for (s in segments) b.appendPath(s)
+            return b.build()
+        }
+        val out = ArrayList<Map<String, Any?>>()
+        contentResolver.query(uri("stickers", identifier), null, null, null, null)?.use { c ->
+            val iFile = c.getColumnIndex(StickerContentProvider.STICKER_FILE_NAME_IN_QUERY)
+            val iSound = c.getColumnIndex(StickerContentProvider.STICKER_SOUND_FILE_NAME_IN_QUERY)
+            while (c.moveToNext()) {
+                val file = if (iFile >= 0) c.getString(iFile) else null
+                val sound = if (iSound >= 0) c.getString(iSound) else null
+                if (sound.isNullOrEmpty()) {
+                    out.add(mapOf("file" to file, "sound" to null))
+                    continue
+                }
+                val asset = uri("stickers_asset", identifier, sound)
+                var bytes = 0
+                val verdict = try {
+                    val data = contentResolver.openAssetFileDescriptor(asset, "r")
+                        ?.use { it.createInputStream().use { s -> s.readBytes() } }
+                        ?: ByteArray(0)
+                    bytes = data.size
+                    WaSound.inspect(sound, data) { WaSound.mediaDurationMs { r -> r.setDataSource(this, asset) } }
+                } catch (e: Exception) {
+                    WaSound.Verdict("open_failed", -1)
+                }
+                out.add(
+                    mapOf(
+                        "file" to file,
+                        "sound" to sound,
+                        "mime" to contentResolver.getType(asset),
+                        "bytes" to bytes,
+                        "durationMs" to verdict.durationMs,
+                        "error" to verdict.error,
+                    ),
+                )
+            }
+        }
+        return out
+    }
+
+    private fun openStore(pkg: String): Boolean {
+        val uris = listOf("market://details?id=$pkg", "https://play.google.com/store/apps/details?id=$pkg")
+        for (u in uris) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // essai suivant
+            }
+        }
+        return false
     }
 
     /** Ouvre WhatsApp (choix de la discussion) avec un ou plusieurs fichiers. */
@@ -497,13 +636,17 @@ class MainActivity : FlutterActivity() {
         if (requestCode != ADD_PACK_REQUEST) return
         val pending = pendingAddResult ?: return
         pendingAddResult = null
-        if (resultCode == Activity.RESULT_OK) {
-            pending.success(mapOf("added" to true))
+        val added = resultCode == Activity.RESULT_OK
+        // Des sons ont-ils été déclarés à WhatsApp pendant cet ajout ?
+        val soundsServed = pendingAddPackage?.let { WaSoundPolicy.endAdd(this, it, added) } ?: false
+        pendingAddPackage = null
+        if (added) {
+            pending.success(mapOf("added" to true, "soundsServed" to soundsServed))
         } else {
             val error = data?.getStringExtra("validation_error")
                 ?: data?.getStringExtra("error")
                 ?: "cancelled_or_failed"
-            pending.success(mapOf("added" to false, "error" to error))
+            pending.success(mapOf("added" to false, "error" to error, "soundsServed" to soundsServed))
         }
     }
 

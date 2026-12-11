@@ -10,11 +10,13 @@ import 'sticker_renderer.dart';
 
 /// Fabrique la vidéo MP4 (512×512, H.264 + AAC) d'un sticker sonore.
 ///
-/// WhatsApp n'a pas encore d'API tierce pour les stickers sonores (issue
-/// WhatsApp/stickers#1163) : son éditeur « Créer un sticker » les fabrique à
-/// partir d'une vidéo de la galerie en gardant le son d'origine. Stikio lui
-/// prépare donc la vidéo parfaite : sticker centré, animation en boucle et son
-/// découpé à la bonne longueur.
+/// Depuis WhatsApp 2.26.48.10, les packs Stikio portent eux-mêmes le son
+/// (colonne `sticker_sound_file_name`, voir WaSound.kt). Cette vidéo reste le
+/// recours pour les versions plus anciennes et celles qui refusent les sons
+/// (WhatsApp Business 2.26.48.77) : l'éditeur « Créer un sticker » de WhatsApp
+/// en fait un sticker sonore en gardant le son d'origine. Stikio lui prépare
+/// la vidéo parfaite : sticker centré, animation en boucle et son découpé à la
+/// bonne longueur.
 class SoundStickerExporter {
   static const int side = 512;
 
