@@ -43,13 +43,16 @@ Le fichier à envoyer est `build/app/outputs/bundle/release/app-release.aab`.
 
 ## Fiche « Sécurité des données » : réponses
 
-Stikio n'envoie lui-même aucune donnée. La seule collecte vient de la bibliothèque **Google ML Kit** (détourage), qui envoie des statistiques techniques à Google. Source : <https://developers.google.com/ml-kit/android-data-disclosure>
+Les créations ne quittent jamais le téléphone. Deux bibliothèques envoient des données techniques :
+
+- **Google ML Kit** (détourage) : des statistiques techniques envoyées à Google. Source : <https://developers.google.com/ml-kit/android-data-disclosure>
+- **Shorebird** (mises à jour) : à chaque recherche de patch, la version de l'appli, le numéro de patch, la plateforme, l'architecture et un **identifiant aléatoire d'installation**, créé sur le téléphone (`clientId` dans le protocole Shorebird).
 
 | Question | Réponse |
 |---|---|
-| L'appli collecte-t-elle ou partage-t-elle des types de données requis ? | **Oui** (à cause de ML Kit) |
+| L'appli collecte-t-elle ou partage-t-elle des types de données requis ? | **Oui** (ML Kit et Shorebird) |
 | Les données sont-elles chiffrées en transit ? | **Oui** (HTTPS) |
-| Les utilisateurs peuvent-ils demander la suppression des données ? | Pas de demande possible pour les statistiques ML Kit, gérées par Google. Les créations ne quittent pas le téléphone. |
+| Les utilisateurs peuvent-ils demander la suppression des données ? | Pas de demande possible : les statistiques ML Kit sont gérées par Google, et l'identifiant Shorebird n'est rattaché à personne. Les créations ne quittent pas le téléphone. |
 
 Types de données à cocher :
 
@@ -57,8 +60,9 @@ Types de données à cocher :
 |---|---|---|---|---|---|
 | Infos et performances de l'appli | Diagnostics | Oui | Non | Non | Analyses (statistiques d'usage, diagnostic) |
 | Infos et performances de l'appli | Autres infos sur les performances de l'appli | Oui | Non | Non | Analyses |
+| Identifiants de l'appareil ou autres | Identifiant aléatoire d'installation (Shorebird) | Oui | Non | Non | Fonctionnement de l'appli (mises à jour), Analyses (nombre d'installations à jour) |
 
-Pourquoi « Partagé : Non » : Google traite ces données comme prestataire du SDK (les données vont à un « fournisseur de services »), ce qui n'est pas un partage au sens de Play. ML Kit ne les transmet pas à des tiers.
+Pourquoi « Partagé : Non » : Google (ML Kit) et Shorebird traitent ces données comme prestataires (« fournisseurs de services »), ce qui n'est pas un partage au sens de Play.
 
 Ce qu'il ne faut **pas** cocher, et pourquoi :
 
@@ -66,7 +70,7 @@ Ce qu'il ne faut **pas** cocher, et pourquoi :
 |---|---|
 | Photos, vidéos | Elles restent sur le téléphone. Le détourage se fait sur l'appareil. |
 | Enregistrements audio | Les sons enregistrés au micro restent sur le téléphone. Play ne compte comme collecte que ce qui quitte l'appareil. |
-| Identifiants de l'appareil | Ni Stikio ni ML Kit n'en collectent selon la page Google. ML Kit utilise Firebase Installations pour sa configuration à distance : relire la section « Firebase installations » de la page Google avant d'envoyer la fiche. |
+| Identifiant matériel (IMEI, identifiant publicitaire...) | Personne n'en collecte : l'identifiant Shorebird est aléatoire, créé à l'installation. ML Kit utilise Firebase Installations pour sa configuration à distance : relire la section « Firebase installations » de la page Google avant d'envoyer la fiche. |
 
 ## Permissions déclarées
 
@@ -74,7 +78,8 @@ Ce qu'il ne faut **pas** cocher, et pourquoi :
 |---|---|---|
 | `RECORD_AUDIO` | Stikio | Enregistrer le son d'un sticker, seulement à l'appui sur le bouton |
 | `WRITE_EXTERNAL_STORAGE` (Android 9 et moins) | Stikio | Enregistrer la vidéo d'un sticker sonore dans la galerie |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | ML Kit, lecteur vidéo | Statistiques ML Kit. Stikio lui-même n'utilise pas Internet. |
+| `INTERNET` | Stikio (Shorebird), ML Kit | Téléchargement des patches Shorebird, statistiques ML Kit |
+| `ACCESS_NETWORK_STATE` | Lecteur vidéo (media3) | Aucune utilisation réseau par Stikio pour la vidéo |
 | `WAKE_LOCK` | Lecteur vidéo (media3) | Lecture des aperçus vidéo |
 
 Aucune permission photo, vidéo, contacts ou localisation : la galerie passe par le sélecteur d'Android, sans permission.

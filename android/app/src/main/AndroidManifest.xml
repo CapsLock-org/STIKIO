@@ -1,8 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Stikio n'utilise pas Internet (polices incluses, tout reste sur le téléphone).
-         INTERNET arrive quand même par ML Kit (détourage) : la bibliothèque envoie à Google
-         des statistiques d'usage (appareil, appli, performances). À déclarer dans la fiche
-         « Sécurité des données » du Play Store. -->
+    <!-- Internet : seulement pour les mises à jour Shorebird (téléchargement des patches).
+         ML Kit (détourage) l'utilise aussi pour ses statistiques d'usage envoyées à Google.
+         Les créations ne quittent jamais le téléphone. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Android 9 et moins : enregistrer la vidéo du sticker sonore dans la galerie.
          (Android 10+ passe par MediaStore, sans aucune permission.) -->

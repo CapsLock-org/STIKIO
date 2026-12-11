@@ -26,7 +26,7 @@ void main() {
   final picker = ImagePickerPlatform.instance;
   if (picker is ImagePickerAndroid) picker.useAndroidPhotoPicker = true;
   // Polices incluses dans l'appli (assets/google_fonts) : jamais de téléchargement.
-  // Stikio n'utilise pas Internet, ce que déclare la fiche Play Store.
+  // (Internet ne sert qu'aux mises à jour Shorebird.)
   GoogleFonts.config.allowRuntimeFetching = false;
   runApp(const MyApp());
 }
