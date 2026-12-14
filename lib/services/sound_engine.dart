@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -41,7 +42,9 @@ enum GallerySaveResult { saved, needsPermission, failed }
 
 /// Pont vers le moteur son/vidéo natif (MediaCodec, sans FFmpeg).
 class SoundEngine {
-  static const MethodChannel _channel = MethodChannel('com.sonsticker/whatsapp');
+  static const MethodChannel _channel = MethodChannel(
+    'com.sonsticker/whatsapp',
+  );
 
   static bool get supported => Platform.isAndroid;
 
@@ -82,16 +85,19 @@ class SoundEngine {
   }) async {
     final tmp = await getTemporaryDirectory();
     final out = '${tmp.path}/snd_${DateTime.now().microsecondsSinceEpoch}.m4a';
-    final res = await _channel.invokeMapMethod<String, dynamic>('processAudio', {
-      'input': input,
-      'output': out,
-      'startMs': startMs,
-      'durationMs': durationMs.clamp(minSoundMs, maxSoundMs),
-      'effect': effect.code,
-      'gain': gain,
-      'normalize': normalize,
-      'fadeOutMs': fadeOutMs,
-    });
+    final res = await _channel.invokeMapMethod<String, dynamic>(
+      'processAudio',
+      {
+        'input': input,
+        'output': out,
+        'startMs': startMs,
+        'durationMs': durationMs.clamp(minSoundMs, maxSoundMs),
+        'effect': effect.code,
+        'gain': gain,
+        'normalize': normalize,
+        'fadeOutMs': fadeOutMs,
+      },
+    );
     return (
       path: (res?['path'] as String?) ?? out,
       durationMs: (res?['durationMs'] as num?)?.toInt() ?? durationMs,
@@ -110,7 +116,11 @@ class SoundEngine {
   }
 
   /// [rgba] : image opaque width×height×4 octets.
-  static Future<void> addVideoFrame(int session, Uint8List rgba, int durationMs) {
+  static Future<void> addVideoFrame(
+    int session,
+    Uint8List rgba,
+    int durationMs,
+  ) {
     return _channel.invokeMethod<int>('videoAddFrame', {
       'session': session,
       'rgba': rgba,
@@ -150,7 +160,10 @@ class SoundEngine {
   }
 
   /// Copie la vidéo dans Films/Stikio (visible par le sélecteur de WhatsApp).
-  static Future<GallerySaveResult> saveVideoToGallery(String path, {required String name}) async {
+  static Future<GallerySaveResult> saveVideoToGallery(
+    String path, {
+    required String name,
+  }) async {
     if (!supported) return GallerySaveResult.failed;
     try {
       final r = await _channel.invokeMethod<String>('saveVideoToGallery', {

@@ -1,5 +1,6 @@
 import '../services/ios_whatsapp.dart';
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -71,7 +72,15 @@ Future<List<WhatsAppTarget>> publishPackFlow(
   bool quietIfAlreadyAdded = false,
   List<WhatsAppTarget>? only,
 }) async {
-  if (IosWhatsApp.supported) return _publishOnIos(context, store: store, pack: pack, snack: snack, onDone: onDone);
+  if (IosWhatsApp.supported) {
+    return _publishOnIos(
+      context,
+      store: store,
+      pack: pack,
+      snack: snack,
+      onDone: onDone,
+    );
+  }
   if (!WhatsAppService.supported) {
     snack(tr.waAndroidOnlyAdd);
     return const [];
@@ -95,10 +104,7 @@ Future<List<WhatsAppTarget>> publishPackFlow(
   final missing = addTargetsFor(apps, status).where(wanted).toList();
   if (missing.isEmpty) {
     if (!quietIfAlreadyAdded) {
-      snack(
-        tr.waAlreadyIn,
-        isSuccess: true,
-      );
+      snack(tr.waAlreadyIn, isSuccess: true);
     }
     onDone?.call();
     return [
@@ -110,7 +116,11 @@ Future<List<WhatsAppTarget>> publishPackFlow(
   var targets = missing;
   if (missing.length > 1) {
     if (!context.mounted) return const [];
-    final chosen = await pickAddTargets(context, missing, preferred: store.preferredWhatsApp);
+    final chosen = await pickAddTargets(
+      context,
+      missing,
+      preferred: store.preferredWhatsApp,
+    );
     if (chosen == null || chosen.isEmpty) return const [];
     if (chosen.length == 1) await store.setPreferredWhatsApp(chosen.single);
     targets = chosen;
@@ -142,7 +152,9 @@ Future<List<WhatsAppTarget>> publishPackFlow(
     HapticFeedback.heavyImpact();
     var message = await _addedMessage(store, pack, done, soundsRefused);
     if (failure != null) {
-      final what = failure.result.readableError != null ? tr.waRefusedWord : tr.waCancelledWord;
+      final what = failure.result.readableError != null
+          ? tr.waRefusedWord
+          : tr.waCancelledWord;
       message = tr.waTargetOutcome(message, failure.target.label, what);
     }
     snack(message, isSuccess: true);
@@ -173,7 +185,9 @@ Future<_AddOutcome> _addTo(StickerPack pack, WhatsAppTarget target) async {
     name: pack.name,
     target: target,
   );
-  if (!first.rejectedByWhatsApp || !first.soundsServed) return _AddOutcome(target, first);
+  if (!first.rejectedByWhatsApp || !first.soundsServed) {
+    return _AddOutcome(target, first);
+  }
   await WhatsAppService.setSoundsBlocked(target, true);
   final retry = await WhatsAppService.addPack(
     identifier: pack.identifier,
@@ -194,7 +208,10 @@ void _snackFailure(SnackFn snack, StickerPack pack, AddPackResult r) {
   } else if (pack.stickers.length < StickerPack.whatsappDocMinStickers) {
     // WhatsApp ne dit pas toujours pourquoi : on donne la piste la plus probable.
     snack(
-      tr.waCancelledOrRefused(StickerPack.whatsappDocMinStickers, pack.stickers.length),
+      tr.waCancelledOrRefused(
+        StickerPack.whatsappDocMinStickers,
+        pack.stickers.length,
+      ),
       isError: true,
     );
   } else {
@@ -212,13 +229,17 @@ Future<String> _addedMessage(
   final where = tr.waWhere(pack.name, targets.map((t) => t.label).join(tr.and));
   final hasAudio = pack.stickers.any((s) => store.audioOf(pack, s) != null);
   if (!hasAudio) return tr.waWhereTip(where);
-  if (!pack.stickers.any((s) => store.waSoundOf(pack, s) != null)) return tr.waNoSound(where);
+  if (!pack.stickers.any((s) => store.waSoundOf(pack, s) != null)) {
+    return tr.waNoSound(where);
+  }
   final infos = await WhatsAppService.soundInfo();
   // Pourquoi une appli coupe le son (null : elle le garde).
   String? why(WhatsAppTarget t) {
     if (soundsRefused.contains(t)) return tr.waSoundRefusedVersion;
     final info = infos[t];
-    if (info != null && !info.versionSupportsSounds) return tr.waUpdateApp(t.label);
+    if (info != null && !info.versionSupportsSounds) {
+      return tr.waUpdateApp(t.label);
+    }
     return null;
   }
 
@@ -261,7 +282,10 @@ Future<void> syncPackAfterSave(
   if (!context.mounted) return;
   if (status.addedSomewhere) {
     if (!quietIfSynced) {
-      final where = status.addedIn.entries.where((e) => e.value).map((e) => e.key.label).join(tr.and);
+      final where = status.addedIn.entries
+          .where((e) => e.value)
+          .map((e) => e.key.label)
+          .join(tr.and);
       snack(tr.waSavedAlready(where), isSuccess: true);
     }
     onDone?.call();
@@ -291,12 +315,20 @@ Future<void> openPackInWhatsApp(
   required PackWhatsAppStatus status,
   required SnackFn snack,
 }) async {
-  final present = status.addedIn.entries.where((e) => e.value).map((e) => e.key).toList();
+  final present = status.addedIn.entries
+      .where((e) => e.value)
+      .map((e) => e.key)
+      .toList();
   if (present.isEmpty) return;
   var target = present.first;
   if (present.length > 1) {
     final preferred = store.preferredWhatsApp;
-    final t = await pickWhatsAppTarget(context, present, title: tr.openEllipsis, preferred: preferred);
+    final t = await pickWhatsAppTarget(
+      context,
+      present,
+      title: tr.openEllipsis,
+      preferred: preferred,
+    );
     if (t == null) return;
     target = t;
   }
@@ -351,7 +383,14 @@ Future<void> useStickerInWhatsApp(
   if (status.addedIn[target] == true) {
     await store.save(pack); // dernières modifs synchronisées avant d'ouvrir
     if (!context.mounted) return;
-    await showOpenWhatsAppTip(context, store: store, pack: pack, sticker: sticker, target: target, snack: snack);
+    await showOpenWhatsAppTip(
+      context,
+      store: store,
+      pack: pack,
+      sticker: sticker,
+      target: target,
+      snack: snack,
+    );
     return;
   }
 
@@ -366,7 +405,14 @@ Future<void> useStickerInWhatsApp(
     only: [target],
   );
   if (added.isEmpty || !context.mounted) return;
-  await showOpenWhatsAppTip(context, store: store, pack: pack, sticker: sticker, target: added.first, snack: snack);
+  await showOpenWhatsAppTip(
+    context,
+    store: store,
+    pack: pack,
+    sticker: sticker,
+    target: added.first,
+    snack: snack,
+  );
 }
 
 /// Rappel « où trouver le sticker » puis ouverture de WhatsApp.
@@ -398,14 +444,20 @@ Future<void> showOpenWhatsAppTip(
                     color: StikioColors.lavande,
                     borderRadius: BorderRadius.circular(StikioRadius.lg),
                   ),
-                  child: Image.file(store.fileOf(pack, sticker), fit: BoxFit.contain),
+                  child: Image.file(
+                    store.fileOf(pack, sticker),
+                    fit: BoxFit.contain,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(ctx.l.waReadyIn(target.label), style: StikioTypography.subtitle(ctx)),
+                      Text(
+                        ctx.l.waReadyIn(target.label),
+                        style: StikioTypography.subtitle(ctx),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         ctx.l.waReadyPath(pack.name),
@@ -420,7 +472,11 @@ Future<void> showOpenWhatsAppTip(
                     children: [
                       Image.file(tray, width: 36, height: 36),
                       const SizedBox(height: 2),
-                      Text(ctx.l.icon, style: StikioTypography.caption(ctx).copyWith(fontSize: 10)),
+                      Text(
+                        ctx.l.icon,
+                        style: StikioTypography.caption(ctx)
+                            .copyWith(fontSize: 10),
+                      ),
                     ],
                   ),
                 ],
@@ -444,15 +500,19 @@ Future<void> showOpenWhatsAppTip(
   );
 }
 
-IconData _targetIcon(WhatsAppTarget t) =>
-    t == WhatsAppTarget.business ? Icons.storefront_outlined : Icons.chat_bubble_outline_rounded;
+IconData _targetIcon(WhatsAppTarget t) => t == WhatsAppTarget.business
+    ? Icons.storefront_outlined
+    : Icons.chat_bubble_outline_rounded;
 
 /// Côté du logo d'une appli dans les choix « WhatsApp / Business ».
 const double _appLogoSize = 56;
 
 /// Logos des [targets] à la taille de l'écran (chargés avant d'ouvrir la
 /// feuille, pour qu'ils y soient dès la première image).
-Future<Map<WhatsAppTarget, Uint8List>> _logosFor(BuildContext context, List<WhatsAppTarget> targets) {
+Future<Map<WhatsAppTarget, Uint8List>> _logosFor(
+  BuildContext context,
+  List<WhatsAppTarget> targets,
+) {
   final px = (_appLogoSize * MediaQuery.devicePixelRatioOf(context)).round();
   return WhatsAppService.appIcons(targets, size: px);
 }
@@ -480,10 +540,7 @@ Future<List<WhatsAppTarget>?> pickAddTargets(
           children: [
             Text(ctx.l.waAddPackTo, style: StikioTypography.subtitle(ctx)),
             const SizedBox(height: 4),
-            Text(
-              ctx.l.waBoth,
-              style: StikioTypography.caption(ctx),
-            ),
+            Text(ctx.l.waBoth, style: StikioTypography.caption(ctx)),
             const SizedBox(height: 12),
             StickerButton(
               label: ctx.l.both,
@@ -513,7 +570,9 @@ Future<WhatsAppTarget?> pickWhatsAppTarget(
   required String title,
   WhatsAppTarget? preferred,
 }) async {
-  final main = preferred != null && targets.contains(preferred) ? preferred : WhatsAppTarget.consumer;
+  final main = preferred != null && targets.contains(preferred)
+      ? preferred
+      : WhatsAppTarget.consumer;
   final ordered = [...targets]..sort((a, b) => a.index - b.index);
   final logos = await _logosFor(context, ordered);
   if (!context.mounted) return null;
@@ -632,10 +691,16 @@ class _AppTile extends StatelessWidget {
                     decoration: const ShapeDecoration(
                       color: StikioColors.whatsapp,
                       shape: RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(StikioRadius.lg)),
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(StikioRadius.lg),
+                        ),
                       ),
                     ),
-                    child: Icon(_targetIcon(target), color: StikioColors.white, size: 28),
+                    child: Icon(
+                      _targetIcon(target),
+                      color: StikioColors.white,
+                      size: 28,
+                    ),
                   ),
                 const SizedBox(height: 10),
                 Text(
@@ -643,7 +708,8 @@ class _AppTile extends StatelessWidget {
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: StikioTypography.bodyBold(context).copyWith(fontSize: 14),
+                  style: StikioTypography.bodyBold(context)
+                      .copyWith(fontSize: 14),
                 ),
               ],
             ),
@@ -665,7 +731,9 @@ Future<void> showPackReport(
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.75),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.75,
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Column(
@@ -675,8 +743,12 @@ Future<void> showPackReport(
               Row(
                 children: [
                   Icon(
-                    report.ok ? Icons.verified_rounded : Icons.error_outline_rounded,
-                    color: report.ok ? StikioColors.succes : StikioColors.erreur,
+                    report.ok
+                        ? Icons.verified_rounded
+                        : Icons.error_outline_rounded,
+                    color: report.ok
+                        ? StikioColors.succes
+                        : StikioColors.erreur,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -691,9 +763,7 @@ Future<void> showPackReport(
               ),
               const SizedBox(height: 6),
               Text(
-                report.ok
-                    ? ctx.l.waAllRulesOk
-                    : ctx.l.waWouldRefuse,
+                report.ok ? ctx.l.waAllRulesOk : ctx.l.waWouldRefuse,
                 style: StikioTypography.caption(ctx),
               ),
               const SizedBox(height: 12),
@@ -707,20 +777,31 @@ Future<void> showPackReport(
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: i.isError ? StikioColors.erreurHalo : StikioColors.lavande,
-                            borderRadius: BorderRadius.circular(StikioRadius.md),
+                            color: i.isError
+                                ? StikioColors.erreurHalo
+                                : StikioColors.lavande,
+                            borderRadius: BorderRadius.circular(
+                              StikioRadius.md,
+                            ),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(
-                                i.isError ? Icons.close_rounded : Icons.lightbulb_outline_rounded,
+                                i.isError
+                                    ? Icons.close_rounded
+                                    : Icons.lightbulb_outline_rounded,
                                 size: 18,
-                                color: i.isError ? StikioColors.erreur : StikioColors.violet,
+                                color: i.isError
+                                    ? StikioColors.erreur
+                                    : StikioColors.violet,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(i.message, style: StikioTypography.body(ctx)),
+                                child: Text(
+                                  i.message,
+                                  style: StikioTypography.body(ctx),
+                                ),
                               ),
                             ],
                           ),

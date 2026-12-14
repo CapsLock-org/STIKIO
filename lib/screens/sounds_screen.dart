@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/sound_library.dart';

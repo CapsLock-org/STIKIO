@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:showcaseview/showcaseview.dart';
 
@@ -47,11 +48,14 @@ class StikioShowcase extends StatelessWidget {
       tooltipBorderRadius: BorderRadius.circular(StikioRadius.lg),
       tooltipBackgroundColor: StikioColors.white,
       textColor: StikioColors.encre,
-      titleTextStyle: StikioTypography.bodyBold(context, color: StikioColors.encre).copyWith(fontSize: 16),
-      descTextStyle: StikioTypography.body(context, color: StikioColors.encreDouce).copyWith(
-        fontSize: 14,
-        height: 1.35,
-      ),
+      titleTextStyle: StikioTypography.bodyBold(
+        context,
+        color: StikioColors.encre,
+      ).copyWith(fontSize: 16),
+      descTextStyle: StikioTypography.body(
+        context,
+        color: StikioColors.encreDouce,
+      ).copyWith(fontSize: 14, height: 1.35),
       titleAlignment: Alignment.centerLeft,
       descriptionAlignment: Alignment.centerLeft,
       tooltipPadding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
@@ -74,7 +78,10 @@ class StikioShowcase extends StatelessWidget {
           name: context.l.skipAll,
           backgroundColor: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-          textStyle: StikioTypography.bodyBold(context, color: StikioColors.encreDouce).copyWith(fontSize: 14),
+          textStyle: StikioTypography.bodyBold(
+            context,
+            color: StikioColors.encreDouce,
+          ).copyWith(fontSize: 14),
           onTap: Onboarding.skipAll,
         ),
         TooltipActionButton(
@@ -83,7 +90,10 @@ class StikioShowcase extends StatelessWidget {
           backgroundColor: StikioColors.violet,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           borderRadius: BorderRadius.circular(StikioRadius.pill),
-          textStyle: StikioTypography.bodyBold(context, color: StikioColors.white).copyWith(fontSize: 14),
+          textStyle: StikioTypography.bodyBold(
+            context,
+            color: StikioColors.white,
+          ).copyWith(fontSize: 14),
         ),
       ],
       child: child,

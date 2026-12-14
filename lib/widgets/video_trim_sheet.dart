@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -139,9 +140,16 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
 
     final minLen = math.min(VideoTrimDialog.minLengthMs, dur);
     final maxLen = math.min(VideoTrimDialog.maxLengthMs, dur);
-    final int start = math.min(math.max(widget.initialStartMs ?? 0, 0), dur - minLen);
-    final int wantedEnd = widget.initialEndMs ?? start + math.min(_defaultLengthMs, maxLen);
-    final int end = math.min(math.max(wantedEnd, start + minLen), math.min(dur, start + maxLen));
+    final int start = math.min(
+      math.max(widget.initialStartMs ?? 0, 0),
+      dur - minLen,
+    );
+    final int wantedEnd =
+        widget.initialEndMs ?? start + math.min(_defaultLengthMs, maxLen);
+    final int end = math.min(
+      math.max(wantedEnd, start + minLen),
+      math.min(dur, start + maxLen),
+    );
     setState(() {
       _info = info;
       _ctrl = playerOk ? ctrl : null;
@@ -162,7 +170,10 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
 
   Future<void> _loadThumbs() async {
     final dur = _durationMs;
-    final times = [for (var i = 0; i < _thumbCount; i++) ((i + 0.5) * dur / _thumbCount).round()];
+    final times = [
+      for (var i = 0; i < _thumbCount; i++)
+        ((i + 0.5) * dur / _thumbCount).round(),
+    ];
     try {
       final thumbs = await WhatsAppService.extractVideoFrames(
         path: widget.videoPath,
@@ -180,7 +191,9 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
   /// Boucle sur le passage et suit la tête de lecture (~30 fois par seconde).
   Future<void> _tick() async {
     final c = _ctrl;
-    if (c == null || _tickBusy || !_wantPlay || _editing != null || _busy) return;
+    if (c == null || _tickBusy || !_wantPlay || _editing != null || _busy) {
+      return;
+    }
     _tickBusy = true;
     try {
       final p = (await c.position)?.inMilliseconds;
@@ -242,7 +255,9 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
       // On rejoue le résultat ; après la fin, on écoute surtout la coupe.
       _wantPlay = true;
       _loopAt = DateTime.now();
-      _seek(edge == TrimEdge.end ? math.max(_startMs, _endMs - 1500) : _startMs);
+      _seek(
+        edge == TrimEdge.end ? math.max(_startMs, _endMs - 1500) : _startMs,
+      );
       unawaited(_ctrl?.play());
     }
     setState(() {});
@@ -284,7 +299,9 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
       final span = _endMs - _startMs;
       final count = ((span / 1000.0) * _fps).round().clamp(4, 36);
       final step = span / count;
-      final times = [for (var i = 0; i < count; i++) _startMs + (i * step).round()];
+      final times = [
+        for (var i = 0; i < count; i++) _startMs + (i * step).round(),
+      ];
       final results = await Future.wait<Object?>([
         WhatsAppService.extractVideoFrames(
           path: widget.videoPath,
@@ -293,7 +310,11 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
           quality: 92,
         ),
         // Le son du passage est toujours gardé ; le studio permet de le retirer.
-        WhatsAppService.extractVideoAudio(path: widget.videoPath, startMs: _startMs, endMs: _endMs),
+        WhatsAppService.extractVideoAudio(
+          path: widget.videoPath,
+          startMs: _startMs,
+          endMs: _endMs,
+        ),
       ]);
       final bytes = results[0]! as List<Uint8List>;
       final audio = results[1] as String?;
@@ -315,10 +336,12 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
       setState(() => _busy = false);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          backgroundColor: StikioColors.erreur,
-          content: Text(tr.cutFailed('$e')),
-        ));
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: StikioColors.erreur,
+            content: Text(tr.cutFailed('$e')),
+          ),
+        );
     }
   }
 
@@ -334,59 +357,71 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
         title: Text(context.l.cut),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator(color: StikioColors.violet))
+          ? const Center(
+              child: CircularProgressIndicator(color: StikioColors.violet),
+            )
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!, textAlign: TextAlign.center, style: StikioTypography.body(context)),
-                  ),
-                )
-              : SafeArea(
-                  top: false,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                          child: Center(child: _buildPreview()),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Padding(
-                        // Poignées hors de la zone du geste « retour » d'Android :
-                        // sinon tirer le début depuis le bord ferme l'écran.
-                        padding: EdgeInsets.only(
-                          left: math.max(16.0, MediaQuery.systemGestureInsetsOf(context).left + 8),
-                          right: math.max(16.0, MediaQuery.systemGestureInsetsOf(context).right + 8),
-                        ),
-                        child: TrimTimeline(
-                          durationMs: _durationMs,
-                          startMs: _startMs,
-                          endMs: _endMs,
-                          positionMs: _ctrl == null ? null : _posMs,
-                          thumbnails: _thumbs,
-                          minLengthMs: _minLength,
-                          maxLengthMs: _maxLength,
-                          onChanged: _onChanged,
-                          onEditStart: _onEditStart,
-                          onEditEnd: _onEditEnd,
-                          onSeek: _onSeek,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
-                        child: StickerButton(
-                          label: context.l.done,
-                          icon: Icons.check_rounded,
-                          expanded: true,
-                          loading: _busy,
-                          onPressed: _busy ? null : _confirm,
-                        ),
-                      ),
-                    ],
-                  ),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: StikioTypography.body(context),
                 ),
+              ),
+            )
+          : SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      child: Center(child: _buildPreview()),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    // Poignées hors de la zone du geste « retour » d'Android :
+                    // sinon tirer le début depuis le bord ferme l'écran.
+                    padding: EdgeInsets.only(
+                      left: math.max(
+                        16.0,
+                        MediaQuery.systemGestureInsetsOf(context).left + 8,
+                      ),
+                      right: math.max(
+                        16.0,
+                        MediaQuery.systemGestureInsetsOf(context).right + 8,
+                      ),
+                    ),
+                    child: TrimTimeline(
+                      durationMs: _durationMs,
+                      startMs: _startMs,
+                      endMs: _endMs,
+                      positionMs: _ctrl == null ? null : _posMs,
+                      thumbnails: _thumbs,
+                      minLengthMs: _minLength,
+                      maxLengthMs: _maxLength,
+                      onChanged: _onChanged,
+                      onEditStart: _onEditStart,
+                      onEditEnd: _onEditEnd,
+                      onSeek: _onSeek,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+                    child: StickerButton(
+                      label: context.l.done,
+                      icon: Icons.check_rounded,
+                      expanded: true,
+                      loading: _busy,
+                      onPressed: _busy ? null : _confirm,
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -399,8 +434,15 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
       picture = VideoPlayer(c);
     } else if (_thumbs.isNotEmpty) {
       // Lecteur indisponible : vignette la plus proche du début.
-      final i = (_startMs / _durationMs * _thumbs.length).floor().clamp(0, _thumbs.length - 1);
-      picture = Image.memory(_thumbs[i], fit: BoxFit.cover, gaplessPlayback: true);
+      final i = (_startMs / _durationMs * _thumbs.length).floor().clamp(
+        0,
+        _thumbs.length - 1,
+      );
+      picture = Image.memory(
+        _thumbs[i],
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+      );
     } else {
       picture = const SizedBox.shrink();
     }
@@ -418,7 +460,10 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
                 Semantics(
                   button: true,
                   label: _wantPlay ? context.l.pause : context.l.play,
-                  child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _togglePlay),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _togglePlay,
+                  ),
                 ),
               if (ready && !_wantPlay)
                 IgnorePointer(
@@ -430,7 +475,11 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
                         color: StikioColors.encre.withValues(alpha: 0.55),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.play_arrow_rounded, size: 40, color: StikioColors.white),
+                      child: const Icon(
+                        Icons.play_arrow_rounded,
+                        size: 40,
+                        color: StikioColors.white,
+                      ),
                     ),
                   ),
                 ),

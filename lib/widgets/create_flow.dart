@@ -158,11 +158,7 @@ Widget _guided(CreateSource source, Widget tile, VoidCallback onTap) {
       ShowcaseCopy.video,
       tr.next,
     ),
-    CreateSource.text => (
-      ShowcasePlan.createText,
-      ShowcaseCopy.text,
-      tr.next,
-    ),
+    CreateSource.text => (ShowcasePlan.createText, ShowcaseCopy.text, tr.next),
     CreateSource.camera => (
       ShowcasePlan.createCamera,
       ShowcaseCopy.camera,
@@ -308,7 +304,9 @@ Future<String?> createSticker(
     if (context.mounted) _message(context, context.l.videoAndroidOnly);
     return null;
   } catch (e) {
-    if (context.mounted) _message(context, context.l.cannotOpenFileWith('$e'), error: true);
+    if (context.mounted) {
+      _message(context, context.l.cannotOpenFileWith('$e'), error: true);
+    }
     return null;
   }
   if (!context.mounted) return null;
@@ -345,7 +343,9 @@ Future<String?> createStickerFromShared(
     }
   } catch (_) {
     await MediaImport.discardPicked(path);
-    if (context.mounted) _message(context, context.l.cannotOpenFile, error: true);
+    if (context.mounted) {
+      _message(context, context.l.cannotOpenFile, error: true);
+    }
     return null;
   }
   if (media == null || !context.mounted) return null;

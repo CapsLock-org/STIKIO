@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -18,16 +19,18 @@ import 'stikio_widgets.dart';
 import 'tool_ui.dart';
 
 IconData soundKindIcon(SoundKind kind) => switch (kind) {
-      SoundKind.voice => Icons.mic_rounded,
-      SoundKind.file => Icons.audio_file_rounded,
-      SoundKind.video => Icons.movie_rounded,
-      SoundKind.fx => Icons.celebration_rounded,
-    };
+  SoundKind.voice => Icons.mic_rounded,
+  SoundKind.file => Icons.audio_file_rounded,
+  SoundKind.video => Icons.movie_rounded,
+  SoundKind.fx => Icons.celebration_rounded,
+};
 
 /// « 3,2 s » ou « 1:05 ».
 String formatSoundMs(int ms) {
   final s = ms / 1000;
-  if (s < 60) return '${s.toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.')} s';
+  if (s < 60) {
+    return '${s.toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.')} s';
+  }
   final m = s ~/ 60;
   final r = (s - m * 60).floor().toString().padLeft(2, '0');
   return '$m:$r';
@@ -140,10 +143,12 @@ class _SoundBrowserState extends State<SoundBrowser> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        backgroundColor: error ? StikioColors.erreur : StikioColors.encre,
-        content: Text(text),
-      ));
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: error ? StikioColors.erreur : StikioColors.encre,
+          content: Text(text),
+        ),
+      );
   }
 
   // ---------------------------------------------------------------- lecture
@@ -205,8 +210,12 @@ class _SoundBrowserState extends State<SoundBrowser> {
       }
       await _stop();
       final tmp = await getTemporaryDirectory();
-      final path = '${tmp.path}/rec_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+      final path =
+          '${tmp.path}/rec_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: path,
+      );
       _recordSeconds = 0;
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -227,7 +236,11 @@ class _SoundBrowserState extends State<SoundBrowser> {
     if (!mounted) return;
     setState(() => _recording = false);
     if (path != null) {
-      await _keep(path, kind: SoundKind.voice, fallbackMs: _recordSeconds * 1000);
+      await _keep(
+        path,
+        kind: SoundKind.voice,
+        fallbackMs: _recordSeconds * 1000,
+      );
     }
   }
 
@@ -235,10 +248,19 @@ class _SoundBrowserState extends State<SoundBrowser> {
     final file = await FilePicker.pickFile(type: FileType.audio);
     final path = file?.path;
     if (path == null) return;
-    await _keep(path, kind: SoundKind.file, name: SoundLibrary.nameFromPath(path));
+    await _keep(
+      path,
+      kind: SoundKind.file,
+      name: SoundLibrary.nameFromPath(path),
+    );
   }
 
-  Future<void> _keep(String path, {required SoundKind kind, String? name, int fallbackMs = 0}) async {
+  Future<void> _keep(
+    String path, {
+    required SoundKind kind,
+    String? name,
+    int fallbackMs = 0,
+  }) async {
     setState(() => _busy = true);
     try {
       final info = await SoundEngine.analyze(path);
@@ -279,8 +301,15 @@ class _SoundBrowserState extends State<SoundBrowser> {
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l.cancel)),
-          StickerButton(label: ctx.l.ok, height: 44, onPressed: () => Navigator.pop(ctx, ctrl.text)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.l.cancel),
+          ),
+          StickerButton(
+            label: ctx.l.ok,
+            height: 44,
+            onPressed: () => Navigator.pop(ctx, ctrl.text),
+          ),
         ],
       ),
     );
@@ -292,16 +321,22 @@ class _SoundBrowserState extends State<SoundBrowser> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(ctx.l.deleteNamed(s.name), style: StikioTypography.subtitle(ctx)),
-        content: Text(
-          ctx.l.deleteSoundNote,
-          style: StikioTypography.body(ctx),
+        title: Text(
+          ctx.l.deleteNamed(s.name),
+          style: StikioTypography.subtitle(ctx),
         ),
+        content: Text(ctx.l.deleteSoundNote, style: StikioTypography.body(ctx)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.l.cancel),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.l.delete, style: const TextStyle(color: StikioColors.erreur)),
+            child: Text(
+              ctx.l.delete,
+              style: const TextStyle(color: StikioColors.erreur),
+            ),
           ),
         ],
       ),
@@ -336,7 +371,9 @@ class _SoundBrowserState extends State<SoundBrowser> {
               ),
             ),
             const SizedBox(height: 10),
-            Expanded(child: _tab == 0 ? _buildMine(listBottom) : _buildFx(listBottom)),
+            Expanded(
+              child: _tab == 0 ? _buildMine(listBottom) : _buildFx(listBottom),
+            ),
             if (selectedLabel != null) _buildActionBar(selectedLabel, bottom),
           ],
         );
@@ -345,7 +382,12 @@ class _SoundBrowserState extends State<SoundBrowser> {
   }
 
   /// Bulle du guide de l'onglet Sons (pas dans le choix d'un son du studio).
-  Widget _guided(GlobalKey key, ({String title, String body}) copy, Widget child, {String? next}) {
+  Widget _guided(
+    GlobalKey key,
+    ({String title, String body}) copy,
+    Widget child, {
+    String? next,
+  }) {
     if (!widget.manage) return child;
     return StikioShowcase(
       showcaseKey: key,
@@ -357,11 +399,11 @@ class _SoundBrowserState extends State<SoundBrowser> {
   }
 
   Widget _buildRecorder() => _guided(
-        ShowcasePlan.soundsRecorder,
-        ShowcaseCopy.soundsRecorder,
-        _recorderCard(),
-        next: context.l.gotIt,
-      );
+    ShowcasePlan.soundsRecorder,
+    ShowcaseCopy.soundsRecorder,
+    _recorderCard(),
+    next: context.l.gotIt,
+  );
 
   Widget _recorderCard() {
     final mm = (_recordSeconds ~/ 60).toString();
@@ -377,7 +419,10 @@ class _SoundBrowserState extends State<SoundBrowser> {
         children: [
           Padding(
             padding: const EdgeInsets.all(6),
-            child: RecordHaloButton(recording: _recording, onTap: _toggleRecord),
+            child: RecordHaloButton(
+              recording: _recording,
+              onTap: _toggleRecord,
+            ),
           ),
           const SizedBox(width: 18),
           Expanded(
@@ -407,18 +452,22 @@ class _SoundBrowserState extends State<SoundBrowser> {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottom),
       children: [
-        if (widget.manage) ...[
-          _buildRecorder(),
-          const SizedBox(height: 14),
-        ],
+        if (widget.manage) ...[_buildRecorder(), const SizedBox(height: 14)],
         if (sounds.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 28),
             child: Column(
               children: [
-                const Icon(Icons.graphic_eq_rounded, size: 44, color: StikioColors.lavande),
+                const Icon(
+                  Icons.graphic_eq_rounded,
+                  size: 44,
+                  color: StikioColors.lavande,
+                ),
                 const SizedBox(height: 6),
-                Text(context.l.noSound, style: StikioTypography.caption(context)),
+                Text(
+                  context.l.noSound,
+                  style: StikioTypography.caption(context),
+                ),
               ],
             ),
           ),
@@ -463,7 +512,8 @@ class _SoundBrowserState extends State<SoundBrowser> {
                         s.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: StikioTypography.bodyBold(context).copyWith(fontSize: 15),
+                        style: StikioTypography.bodyBold(context)
+                            .copyWith(fontSize: 15),
                       ),
                       Text(meta, style: StikioTypography.caption(context)),
                     ],
@@ -472,13 +522,19 @@ class _SoundBrowserState extends State<SoundBrowser> {
                 if (widget.manage)
                   PopupMenuButton<String>(
                     tooltip: context.l.more,
-                    icon: const Icon(Icons.more_vert_rounded, color: StikioColors.encreDouce),
+                    icon: const Icon(
+                      Icons.more_vert_rounded,
+                      color: StikioColors.encreDouce,
+                    ),
                     onSelected: (v) => v == 'rename' ? _rename(s) : _delete(s),
                     itemBuilder: (ctx) => [
                       PopupMenuItem(value: 'rename', child: Text(ctx.l.rename)),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text(ctx.l.delete, style: const TextStyle(color: StikioColors.erreur)),
+                        child: Text(
+                          ctx.l.delete,
+                          style: const TextStyle(color: StikioColors.erreur),
+                        ),
                       ),
                     ],
                   )
@@ -512,7 +568,8 @@ class _SoundBrowserState extends State<SoundBrowser> {
           selected: selected,
           label: fx.label,
           child: GestureDetector(
-            onTap: () => _play(key, () async => (await SoundFxLibrary.file(fx)).path),
+            onTap: () =>
+                _play(key, () async => (await SoundFxLibrary.file(fx)).path),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               decoration: BoxDecoration(
@@ -536,8 +593,10 @@ class _SoundBrowserState extends State<SoundBrowser> {
                     fx.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: StikioTypography.caption(context, color: StikioColors.encre)
-                        .copyWith(fontWeight: FontWeight.w700, fontSize: 12),
+                    style: StikioTypography.caption(
+                      context,
+                      color: StikioColors.encre,
+                    ).copyWith(fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                 ],
               ),
@@ -559,7 +618,11 @@ class _SoundBrowserState extends State<SoundBrowser> {
         borderRadius: BorderRadius.circular(StikioRadius.lg),
         border: Border.all(color: StikioColors.lavande, width: 1.5),
         boxShadow: const [
-          BoxShadow(color: Color(0x1A1B1033), blurRadius: 14, offset: Offset(0, 4)),
+          BoxShadow(
+            color: Color(0x1A1B1033),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
         ],
       ),
       child: Row(

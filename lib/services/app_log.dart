@@ -35,7 +35,9 @@ class AppLog {
     } catch (_) {
       return; // pas de journal, l'appli fonctionne quand même
     }
-    write('--- démarrage ${DateTime.now().toIso8601String()} · ${Platform.operatingSystem} ${Platform.operatingSystemVersion}');
+    write(
+      '--- démarrage ${DateTime.now().toIso8601String()} · ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+    );
 
     _previousPrint = debugPrint;
     debugPrint = (String? message, {int? wrapWidth}) {
@@ -45,7 +47,9 @@ class AppLog {
 
     final previousFlutterError = FlutterError.onError;
     FlutterError.onError = (details) {
-      write('ERREUR Flutter : ${details.exceptionAsString()}\n${details.stack}');
+      write(
+        'ERREUR Flutter : ${details.exceptionAsString()}\n${details.stack}',
+      );
       previousFlutterError?.call(details);
     };
     final previousPlatformError = PlatformDispatcher.instance.onError;
@@ -72,6 +76,8 @@ class AppLog {
     if (f == null) return;
     await _sink?.flush();
     if (!await f.exists()) return;
-    await SharePlus.instance.share(ShareParams(files: [XFile(f.path)], text: 'Stikio log'));
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(f.path)], text: 'Stikio log'),
+    );
   }
 }

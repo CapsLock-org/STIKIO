@@ -46,7 +46,11 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final PackStore _store = PackStore();
   final SoundLibrary _sounds = SoundLibrary();
-  late final Future<void> _init = Future.wait([_store.init(), _sounds.init(), LocaleController.instance.load()]);
+  late final Future<void> _init = Future.wait([
+    _store.init(),
+    _sounds.init(),
+    LocaleController.instance.load(),
+  ]);
 
   /// Splash animé du démarrage à froid, qui prend la suite de l'écran natif
   /// (le web n'a pas d'écran natif).
@@ -77,13 +81,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Retour après une mise à jour de WhatsApp (Play Store).
-    if (state == AppLifecycleState.resumed) _afterInit(_store.syncWhatsAppVersions);
+    if (state == AppLifecycleState.resumed) {
+      _afterInit(_store.syncWhatsAppVersions);
+    }
   }
 
   void _afterInit(Future<void> Function() job) {
-    unawaited(_init.then((_) => job()).catchError((Object e) {
-      debugPrint('Sons WhatsApp : $e');
-    }));
+    unawaited(
+      _init.then((_) => job()).catchError((Object e) {
+        debugPrint('Sons WhatsApp : $e');
+      }),
+    );
   }
 
   @override

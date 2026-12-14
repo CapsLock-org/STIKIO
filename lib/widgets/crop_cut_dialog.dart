@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -163,9 +164,7 @@ class _CropCutDialogState extends State<CropCutDialog> {
     if (_mode == _CropMode.polygon && pts.length < 3) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(content: Text(context.l.cropNeed3)),
-        );
+        ..showSnackBar(SnackBar(content: Text(context.l.cropNeed3)));
       return;
     }
     if (!_usesFrame && pts.length < 3) {
@@ -449,7 +448,9 @@ class _CropCutDialogState extends State<CropCutDialog> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
               child: StickerButton(
-                label: _processing ? context.l.cropCutting : context.l.cropApply,
+                label: _processing
+                    ? context.l.cropCutting
+                    : context.l.cropApply,
                 icon: Icons.check_rounded,
                 loading: _processing,
                 expanded: true,

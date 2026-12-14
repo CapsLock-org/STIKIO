@@ -162,7 +162,8 @@ class _NavTileState extends State<_NavTile> {
   @override
   Widget build(BuildContext context) {
     final on = widget.selected ?? false;
-    final background = widget.color ?? (on ? StikioColors.violet : StikioColors.white);
+    final background =
+        widget.color ?? (on ? StikioColors.violet : StikioColors.white);
     final foreground = on ? StikioColors.white : StikioColors.encre;
     return Semantics(
       button: true,
@@ -196,7 +197,8 @@ class _NavTileState extends State<_NavTile> {
                 shape: _shape,
                 shadows: [
                   ..._softShadow,
-                  if (widget.relief case final relief?) BoxShadow(color: relief, offset: const Offset(0, 3)),
+                  if (widget.relief case final relief?)
+                    BoxShadow(color: relief, offset: const Offset(0, 3)),
                 ],
               ),
               // L'icône change de couleur au même rythme que le fond.

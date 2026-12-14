@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -31,8 +32,9 @@ class PackStore extends ChangeNotifier {
   /// WhatsApp choisi la dernière fois (quand WhatsApp et Business sont installés).
   String? _preferredWhatsApp;
 
-  WhatsAppTarget? get preferredWhatsApp =>
-      _preferredWhatsApp == null ? null : WhatsAppTarget.fromPackage(_preferredWhatsApp!);
+  WhatsAppTarget? get preferredWhatsApp => _preferredWhatsApp == null
+      ? null
+      : WhatsAppTarget.fromPackage(_preferredWhatsApp!);
 
   Future<void> setPreferredWhatsApp(WhatsAppTarget target) async {
     if (_preferredWhatsApp == target.packageName) return;
@@ -52,7 +54,8 @@ class PackStore extends ChangeNotifier {
 
   Directory dirOf(StickerPack p) => Directory('${root.path}/${p.identifier}');
 
-  File fileOf(StickerPack p, StickerItem s) => File('${dirOf(p).path}/${s.file}');
+  File fileOf(StickerPack p, StickerItem s) =>
+      File('${dirOf(p).path}/${s.file}');
 
   File trayFileOf(StickerPack p) => File('${dirOf(p).path}/${p.trayImageFile}');
 
@@ -79,7 +82,8 @@ class PackStore extends ChangeNotifier {
     return null;
   }
 
-  StickerPack? get lastPack => packById(lastPackId) ?? (packs.isEmpty ? null : packs.first);
+  StickerPack? get lastPack =>
+      packById(lastPackId) ?? (packs.isEmpty ? null : packs.first);
 
   int get totalStickers => packs.fold(0, (a, p) => a + p.stickers.length);
 
@@ -110,13 +114,17 @@ class PackStore extends ChangeNotifier {
         );
         packs
           ..clear()
-          ..addAll(((j['packs'] as List?) ?? const []).map(
-            (e) => StickerPack.fromJson(Map<String, dynamic>.from(e as Map)),
-          ));
+          ..addAll(
+            ((j['packs'] as List?) ?? const []).map(
+              (e) => StickerPack.fromJson(Map<String, dynamic>.from(e as Map)),
+            ),
+          );
         lastPackId = j['lastPackId'] as String?;
         _preferredWhatsApp = j['preferredWhatsApp'] as String?;
         final seen = j['seenWhatsApp'];
-        if (seen is Map) _seenWhatsApp = seen.map((k, v) => MapEntry('$k', '$v'));
+        if (seen is Map) {
+          _seenWhatsApp = seen.map((k, v) => MapEntry('$k', '$v'));
+        }
       } catch (_) {
         // Fichier illisible : on garde une liste vide sans écraser le disque
         // tant que l'utilisateur ne modifie rien.
@@ -133,13 +141,18 @@ class PackStore extends ChangeNotifier {
     if (!await legacy.exists()) return;
     try {
       final pack = StickerPack.fromJson(
-        Map<String, dynamic>.from(jsonDecode(await legacy.readAsString()) as Map),
+        Map<String, dynamic>.from(
+          jsonDecode(await legacy.readAsString()) as Map,
+        ),
       );
       if (packById(pack.identifier) == null) {
         final d = dirOf(pack);
         await d.create(recursive: true);
         for (final s in pack.stickers) {
-          await _moveIfExists(File('${root.path}/${s.file}'), File('${d.path}/${s.file}'));
+          await _moveIfExists(
+            File('${root.path}/${s.file}'),
+            File('${d.path}/${s.file}'),
+          );
           final a = s.audio;
           if (a != null) {
             await Directory('${d.path}/audio').create(recursive: true);
@@ -177,7 +190,9 @@ class PackStore extends ChangeNotifier {
   Future<StickerPack> createPack({String? name, String? publisher}) async {
     final p = StickerPack(
       identifier: 'pack_${_newId()}',
-      name: (name == null || name.trim().isEmpty) ? 'Mon pack ${packs.length + 1}' : name.trim(),
+      name: (name == null || name.trim().isEmpty)
+          ? 'Mon pack ${packs.length + 1}'
+          : name.trim(),
       publisher: (publisher == null || publisher.trim().isEmpty)
           ? defaultPublisher
           : publisher.trim(),
@@ -198,7 +213,11 @@ class PackStore extends ChangeNotifier {
     return createPack();
   }
 
-  Future<void> updatePackInfo(StickerPack p, String name, String publisher) async {
+  Future<void> updatePackInfo(
+    StickerPack p,
+    String name,
+    String publisher,
+  ) async {
     p.name = name.trim();
     p.publisher = publisher.trim();
     await save(p);
@@ -206,7 +225,9 @@ class PackStore extends ChangeNotifier {
 
   Future<void> deletePack(StickerPack p) async {
     packs.removeWhere((e) => e.identifier == p.identifier);
-    if (lastPackId == p.identifier) lastPackId = packs.isEmpty ? null : packs.first.identifier;
+    if (lastPackId == p.identifier) {
+      lastPackId = packs.isEmpty ? null : packs.first.identifier;
+    }
     final d = dirOf(p);
     if (await d.exists()) await d.delete(recursive: true);
     await _persist();
@@ -246,9 +267,12 @@ class PackStore extends ChangeNotifier {
     await dirOf(pack).create(recursive: true);
     await File('${dirOf(pack).path}/$fileName').writeAsBytes(webp, flush: true);
 
-    final audioRel =
-        audioSourcePath == null ? null : await _importAudio(pack, id, audioSourcePath);
-    final sound = audioRel == null ? null : await _prepareWaSound(pack, id, audioRel);
+    final audioRel = audioSourcePath == null
+        ? null
+        : await _importAudio(pack, id, audioSourcePath);
+    final sound = audioRel == null
+        ? null
+        : await _prepareWaSound(pack, id, audioRel);
 
     final item = StickerItem(
       id: id,
@@ -265,7 +289,11 @@ class PackStore extends ChangeNotifier {
     return item;
   }
 
-  Future<String> _importAudio(StickerPack pack, String id, String sourcePath) async {
+  Future<String> _importAudio(
+    StickerPack pack,
+    String id,
+    String sourcePath,
+  ) async {
     final dot = sourcePath.lastIndexOf('.');
     final slash = sourcePath.lastIndexOf(RegExp(r'[/\\]'));
     final ext = (dot > slash && dot != -1) ? sourcePath.substring(dot) : '.m4a';
@@ -278,12 +306,17 @@ class PackStore extends ChangeNotifier {
   /// Convertit le son du sticker au format des packs WhatsApp (Opus mono
   /// ≤ 10 s). Renvoie le nom du fichier, ou null si la conversion échoue :
   /// le sticker part alors sans son plutôt que de faire refuser le pack.
-  Future<String?> _prepareWaSound(StickerPack pack, String id, String audioRel) async {
+  Future<String?> _prepareWaSound(
+    StickerPack pack,
+    String id,
+    String audioRel,
+  ) async {
     if (!WhatsAppService.supported) return null;
     try {
       final r = await WhatsAppService.prepareStickerSound(
         input: '${dirOf(pack).path}/$audioRel',
-        outputBase: '${dirOf(pack).path}/snd_${id}_${DateTime.now().millisecondsSinceEpoch}',
+        outputBase:
+            '${dirOf(pack).path}/snd_${id}_${DateTime.now().millisecondsSinceEpoch}',
       );
       return r?.name;
     } catch (e) {
@@ -305,7 +338,11 @@ class PackStore extends ChangeNotifier {
     var changed = false;
     for (final s in List<StickerItem>.from(pack.stickers)) {
       final audio = s.audio;
-      if (audio == null || audioOf(pack, s) == null || waSoundOf(pack, s) != null) continue;
+      if (audio == null ||
+          audioOf(pack, s) == null ||
+          waSoundOf(pack, s) != null) {
+        continue;
+      }
       final key = '${pack.identifier}/${s.id}/$audio';
       if (_soundFailures.contains(key)) continue;
       final name = await _prepareWaSound(pack, s.id, audio);
@@ -332,10 +369,14 @@ class PackStore extends ChangeNotifier {
   Future<void> syncWhatsAppVersions() async {
     final infos = await WhatsAppService.soundInfo();
     if (infos.isEmpty) return;
-    final now = {for (final e in infos.entries) e.key.packageName: e.value.version ?? ''};
+    final now = {
+      for (final e in infos.entries) e.key.packageName: e.value.version ?? '',
+    };
     if (mapEquals(now, _seenWhatsApp)) return;
     final upgraded = infos.entries.any(
-      (e) => e.value.versionSupportsSounds && _seenWhatsApp[e.key.packageName] != now[e.key.packageName],
+      (e) =>
+          e.value.versionSupportsSounds &&
+          _seenWhatsApp[e.key.packageName] != now[e.key.packageName],
     );
     _seenWhatsApp = now;
     if (upgraded) {
@@ -354,7 +395,9 @@ class PackStore extends ChangeNotifier {
   /// WhatsApp est prévenu pour les relire.
   Future<void> migrateWhatsAppSounds() async {
     for (final pack in List<StickerPack>.from(packs)) {
-      if (!pack.stickers.any((s) => s.audio != null && s.sound == null)) continue;
+      if (!pack.stickers.any((s) => s.audio != null && s.sound == null)) {
+        continue;
+      }
       if (await ensureWhatsAppSounds(pack)) {
         pack.imageDataVersion++;
         await _persist();
@@ -389,7 +432,8 @@ class PackStore extends ChangeNotifier {
       await _deleteWaSound(pack, existing);
       audioRel = null;
       sound = null;
-    } else if (audioSourcePath != null && audioSourcePath != currentAudio?.path) {
+    } else if (audioSourcePath != null &&
+        audioSourcePath != currentAudio?.path) {
       if (currentAudio != null) await currentAudio.delete();
       await _deleteWaSound(pack, existing);
       audioRel = await _importAudio(pack, existing.id, audioSourcePath);
@@ -411,8 +455,11 @@ class PackStore extends ChangeNotifier {
     await save(pack);
   }
 
-  Future<void> setEmojis(StickerPack pack, StickerItem s, List<String> emojis) =>
-      updateSticker(pack, s, emojis: emojis);
+  Future<void> setEmojis(
+    StickerPack pack,
+    StickerItem s,
+    List<String> emojis,
+  ) => updateSticker(pack, s, emojis: emojis);
 
   Future<void> duplicateSticker(StickerPack pack, StickerItem s) async {
     if (pack.isFull) return;
@@ -432,7 +479,9 @@ class PackStore extends ChangeNotifier {
     await dirOf(to).create(recursive: true);
     await fileOf(from, s).copy('${dirOf(to).path}/$fileName');
     final audio = audioOf(from, s);
-    final audioRel = audio == null ? null : await _importAudio(to, id, audio.path);
+    final audioRel = audio == null
+        ? null
+        : await _importAudio(to, id, audio.path);
     // Le son WhatsApp est déjà prêt : une copie suffit.
     String? sound;
     final wa = waSoundOf(from, s);
@@ -443,16 +492,18 @@ class PackStore extends ChangeNotifier {
     } else if (audioRel != null) {
       sound = await _prepareWaSound(to, id, audioRel);
     }
-    to.stickers.add(StickerItem(
-      id: id,
-      file: fileName,
-      emojis: List<String>.from(s.emojis),
-      label: s.label,
-      audio: audioRel,
-      sound: sound,
-      animated: s.animated,
-      wrapped: s.wrapped,
-    ));
+    to.stickers.add(
+      StickerItem(
+        id: id,
+        file: fileName,
+        emojis: List<String>.from(s.emojis),
+        label: s.label,
+        audio: audioRel,
+        sound: sound,
+        animated: s.animated,
+        wrapped: s.wrapped,
+      ),
+    );
     if (persist) await save(to);
     return true;
   }
@@ -469,7 +520,11 @@ class PackStore extends ChangeNotifier {
     return true;
   }
 
-  Future<void> reorderStickers(StickerPack pack, int oldIndex, int newIndex) async {
+  Future<void> reorderStickers(
+    StickerPack pack,
+    int oldIndex,
+    int newIndex,
+  ) async {
     if (oldIndex == newIndex) return;
     final item = pack.stickers.removeAt(oldIndex);
     pack.stickers.insert(newIndex.clamp(0, pack.stickers.length), item);
@@ -515,7 +570,10 @@ class PackStore extends ChangeNotifier {
       if (needsAnimated && !s.animated) {
         final bytes = await f.readAsBytes();
         if (!WebpAnimator.isAnimatedWebp(bytes)) {
-          await f.writeAsBytes(WebpAnimator.wrapStaticAsAnimated(bytes), flush: true);
+          await f.writeAsBytes(
+            WebpAnimator.wrapStaticAsAnimated(bytes),
+            flush: true,
+          );
         }
         s
           ..animated = true

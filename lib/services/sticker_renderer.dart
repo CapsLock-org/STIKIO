@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -170,13 +171,16 @@ class StickerPainter extends CustomPainter {
 
   void _paintBaseShapeAndImage(Canvas canvas, double side) {
     final rect = Offset.zero & Size.square(side);
-    final pad = outlineWidth > 0 ? (outlineWidth / 512.0) * side + side * 0.015 : 0.0;
+    final pad = outlineWidth > 0
+        ? (outlineWidth / 512.0) * side + side * 0.015
+        : 0.0;
     final hasMask = shape != StickerShape.none || backgroundColor != null;
 
     Path? clipPath;
     if (hasMask) {
-      final effectiveShape =
-          shape == StickerShape.none ? StickerShape.roundedRect : shape;
+      final effectiveShape = shape == StickerShape.none
+          ? StickerShape.roundedRect
+          : shape;
       clipPath = buildShapePath(effectiveShape, side, inset: pad);
     }
 
@@ -306,7 +310,13 @@ class StickerPainter extends CustomPainter {
     }
   }
 
-  static void _scaleAround(Canvas canvas, double x, double y, double sx, double sy) {
+  static void _scaleAround(
+    Canvas canvas,
+    double x,
+    double y,
+    double sx,
+    double sy,
+  ) {
     canvas.translate(x, y);
     canvas.scale(sx, sy);
     canvas.translate(-x, -y);
@@ -346,7 +356,8 @@ class StickerPainter extends CustomPainter {
       return;
     }
 
-    final path = Path()..moveTo(stroke.points.first.dx * side, stroke.points.first.dy * side);
+    final path = Path()
+      ..moveTo(stroke.points.first.dx * side, stroke.points.first.dy * side);
     for (var i = 1; i < stroke.points.length; i++) {
       final prev = stroke.points[i - 1] * side;
       final curr = stroke.points[i] * side;
@@ -360,7 +371,10 @@ class StickerPainter extends CustomPainter {
   void _paintStamp(Canvas canvas, double side, EmojiStamp stamp) {
     final fontSize = side * 0.18 * stamp.scale;
     final tp = TextPainter(
-      text: TextSpan(text: stamp.emoji, style: TextStyle(fontSize: fontSize)),
+      text: TextSpan(
+        text: stamp.emoji,
+        style: TextStyle(fontSize: fontSize),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
 
@@ -394,33 +408,38 @@ class StickerPainter extends CustomPainter {
   static TextStyle fontStyle(StickerFontOption font, double fontSize) {
     final base = switch (font) {
       StickerFontOption.bricolage => GoogleFonts.bricolageGrotesque(
-          fontWeight: FontWeight.w800,
-          letterSpacing: -0.03 * fontSize,
-        ),
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.03 * fontSize,
+      ),
       StickerFontOption.dmSans => GoogleFonts.dmSans(
-          fontWeight: FontWeight.w700,
-        ),
+        fontWeight: FontWeight.w700,
+      ),
       StickerFontOption.bebas => GoogleFonts.bebasNeue(
-          fontWeight: FontWeight.w400,
-          letterSpacing: 1.5,
-        ),
+        fontWeight: FontWeight.w400,
+        letterSpacing: 1.5,
+      ),
       StickerFontOption.anton => GoogleFonts.anton(),
       StickerFontOption.bangers => GoogleFonts.bangers(letterSpacing: 1.2),
       StickerFontOption.luckiest => GoogleFonts.luckiestGuy(),
       StickerFontOption.marker => GoogleFonts.permanentMarker(),
       StickerFontOption.pacifico => GoogleFonts.pacifico(
-          fontWeight: FontWeight.w400,
-        ),
+        fontWeight: FontWeight.w400,
+      ),
       StickerFontOption.lobster => GoogleFonts.lobster(),
       StickerFontOption.pressStart => GoogleFonts.pressStart2p(),
       StickerFontOption.mono => GoogleFonts.jetBrainsMono(
-          fontWeight: FontWeight.w700,
-        ),
+        fontWeight: FontWeight.w700,
+      ),
     };
     return base.copyWith(fontSize: fontSize);
   }
 
-  void _paintTextLayer(Canvas canvas, double side, StickerTextLayer layer, int index) {
+  void _paintTextLayer(
+    Canvas canvas,
+    double side,
+    StickerTextLayer layer,
+    int index,
+  ) {
     final fontSize = side * 0.12 * layer.scale;
     final maxWidth = side * 0.90;
 
@@ -455,10 +474,7 @@ class StickerPainter extends CustomPainter {
 
     TextPainter layoutText(Paint? foreground, Color? color) {
       return TextPainter(
-        text: TextSpan(
-          text: text,
-          style: resolveStyle(foreground, color),
-        ),
+        text: TextSpan(text: text, style: resolveStyle(foreground, color)),
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
         maxLines: 4,
@@ -526,7 +542,11 @@ class StickerPainter extends CustomPainter {
   }
 
   /// Construit le tracé de découpe de forme centré dans [side].
-  static Path buildShapePath(StickerShape shape, double side, {double inset = 0}) {
+  static Path buildShapePath(
+    StickerShape shape,
+    double side, {
+    double inset = 0,
+  }) {
     final m = inset + side * 0.06;
     final s = side - m * 2;
     final cx = side / 2;
@@ -537,15 +557,15 @@ class StickerPainter extends CustomPainter {
       case StickerShape.none:
         return Path()..addRect(Offset.zero & Size.square(side));
       case StickerShape.circle:
-        return Path()..addOval(Rect.fromCircle(center: Offset(cx, cy), radius: r));
-      case StickerShape.roundedRect:
         return Path()
-          ..addRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromLTWH(m, m, s, s),
-              Radius.circular(s * 0.22),
-            ),
-          );
+          ..addOval(Rect.fromCircle(center: Offset(cx, cy), radius: r));
+      case StickerShape.roundedRect:
+        return Path()..addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(m, m, s, s),
+            Radius.circular(s * 0.22),
+          ),
+        );
       case StickerShape.stikioFold:
         final corner = s * 0.25;
         final fold = s * 0.32;
@@ -554,11 +574,17 @@ class StickerPainter extends CustomPainter {
         return Path()
           ..moveTo(m + corner, m)
           ..lineTo(right - corner, m)
-          ..arcToPoint(Offset(right, m + corner), radius: Radius.circular(corner))
+          ..arcToPoint(
+            Offset(right, m + corner),
+            radius: Radius.circular(corner),
+          )
           ..lineTo(right, bottom - fold)
           ..lineTo(right - fold, bottom)
           ..lineTo(m + corner, bottom)
-          ..arcToPoint(Offset(m, bottom - corner), radius: Radius.circular(corner))
+          ..arcToPoint(
+            Offset(m, bottom - corner),
+            radius: Radius.circular(corner),
+          )
           ..lineTo(m, m + corner)
           ..arcToPoint(Offset(m + corner, m), radius: Radius.circular(corner))
           ..close();
@@ -566,24 +592,36 @@ class StickerPainter extends CustomPainter {
         return Path()
           ..moveTo(cx, m + s * 0.90)
           ..cubicTo(
-            m + s * 0.05, m + s * 0.62,
-            m, m + s * 0.24,
-            m + s * 0.26, m + s * 0.14,
+            m + s * 0.05,
+            m + s * 0.62,
+            m,
+            m + s * 0.24,
+            m + s * 0.26,
+            m + s * 0.14,
           )
           ..cubicTo(
-            m + s * 0.42, m + s * 0.08,
-            cx, m + s * 0.24,
-            cx, m + s * 0.30,
+            m + s * 0.42,
+            m + s * 0.08,
+            cx,
+            m + s * 0.24,
+            cx,
+            m + s * 0.30,
           )
           ..cubicTo(
-            cx, m + s * 0.24,
-            m + s * 0.58, m + s * 0.08,
-            m + s * 0.74, m + s * 0.14,
+            cx,
+            m + s * 0.24,
+            m + s * 0.58,
+            m + s * 0.08,
+            m + s * 0.74,
+            m + s * 0.14,
           )
           ..cubicTo(
-            m + s, m + s * 0.24,
-            m + s * 0.95, m + s * 0.62,
-            cx, m + s * 0.90,
+            m + s,
+            m + s * 0.24,
+            m + s * 0.95,
+            m + s * 0.62,
+            cx,
+            m + s * 0.90,
           )
           ..close();
       case StickerShape.star:
@@ -647,10 +685,26 @@ class StickerPainter extends CustomPainter {
     final c = contrast;
     final t = (1.0 - c) * 128.0 + b;
     var m = <double>[
-      c, 0, 0, 0, t,
-      0, c, 0, 0, t,
-      0, 0, c, 0, t,
-      0, 0, 0, 1, 0,
+      c,
+      0,
+      0,
+      0,
+      t,
+      0,
+      c,
+      0,
+      0,
+      t,
+      0,
+      0,
+      c,
+      0,
+      t,
+      0,
+      0,
+      0,
+      1,
+      0,
     ];
 
     List<double> mul(List<double> a, List<double> x) {
@@ -673,45 +727,141 @@ class StickerPainter extends CustomPainter {
         break;
       case StickerFilter.vivid:
         m = mul([
-          1.25, -0.1, -0.1, 0, 5,
-          -0.1, 1.25, -0.1, 0, 5,
-          -0.1, -0.1, 1.25, 0, 5,
-          0, 0, 0, 1, 0,
+          1.25,
+          -0.1,
+          -0.1,
+          0,
+          5,
+          -0.1,
+          1.25,
+          -0.1,
+          0,
+          5,
+          -0.1,
+          -0.1,
+          1.25,
+          0,
+          5,
+          0,
+          0,
+          0,
+          1,
+          0,
         ], m);
       case StickerFilter.bw:
         m = mul([
-          0.33, 0.59, 0.11, 0, 0,
-          0.33, 0.59, 0.11, 0, 0,
-          0.33, 0.59, 0.11, 0, 0,
-          0, 0, 0, 1, 0,
+          0.33,
+          0.59,
+          0.11,
+          0,
+          0,
+          0.33,
+          0.59,
+          0.11,
+          0,
+          0,
+          0.33,
+          0.59,
+          0.11,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ], m);
       case StickerFilter.sepia:
         m = mul([
-          0.393, 0.769, 0.189, 0, 0,
-          0.349, 0.686, 0.168, 0, 0,
-          0.272, 0.534, 0.131, 0, 0,
-          0, 0, 0, 1, 0,
+          0.393,
+          0.769,
+          0.189,
+          0,
+          0,
+          0.349,
+          0.686,
+          0.168,
+          0,
+          0,
+          0.272,
+          0.534,
+          0.131,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
         ], m);
       case StickerFilter.warm:
         m = mul([
-          1.12, 0, 0, 0, 10,
-          0, 1.03, 0, 0, 4,
-          0, 0, 0.88, 0, -6,
-          0, 0, 0, 1, 0,
+          1.12,
+          0,
+          0,
+          0,
+          10,
+          0,
+          1.03,
+          0,
+          0,
+          4,
+          0,
+          0,
+          0.88,
+          0,
+          -6,
+          0,
+          0,
+          0,
+          1,
+          0,
         ], m);
       case StickerFilter.cool:
         m = mul([
-          0.90, 0, 0, 0, -4,
-          0, 1.02, 0, 0, 4,
-          0, 0, 1.15, 0, 12,
-          0, 0, 0, 1, 0,
+          0.90,
+          0,
+          0,
+          0,
+          -4,
+          0,
+          1.02,
+          0,
+          0,
+          4,
+          0,
+          0,
+          1.15,
+          0,
+          12,
+          0,
+          0,
+          0,
+          1,
+          0,
         ], m);
       case StickerFilter.vintage:
         m = mul([
-          0.9, 0.15, 0.05, 0, 12,
-          0.05, 0.9, 0.1, 0, 8,
-          0.05, 0.1, 0.75, 0, 18,
-          0, 0, 0, 1, 0,
+          0.9,
+          0.15,
+          0.05,
+          0,
+          12,
+          0.05,
+          0.9,
+          0.1,
+          0,
+          8,
+          0.05,
+          0.1,
+          0.75,
+          0,
+          18,
+          0,
+          0,
+          0,
+          1,
+          0,
         ], m);
     }
 
@@ -725,7 +875,8 @@ class StickerPainter extends CustomPainter {
 class StickerRenderer {
   static const int stickerSize = 512; // exigence WhatsApp
   static const int trayIconSize = 96; // exigence WhatsApp
-  static const int maxStickerBytes = 100 * 1024; // 100 Ko pour un sticker statique
+  static const int maxStickerBytes =
+      100 * 1024; // 100 Ko pour un sticker statique
   static const int maxTrayBytes = 50 * 1024; // 50 Ko pour l'icône du pack
 
   /// Durée maximale d'une animation importée (WhatsApp : 10 s max).
@@ -760,7 +911,9 @@ class StickerRenderer {
     var elapsed = 0;
     for (var i = 0; i < total; i++) {
       final f = await codec.getNextFrame();
-      final d = f.duration.inMilliseconds <= 0 ? 100 : f.duration.inMilliseconds;
+      final d = f.duration.inMilliseconds <= 0
+          ? 100
+          : f.duration.inMilliseconds;
       if (total > 1 && elapsed + d > maxAnimationMs && all.isNotEmpty) break;
       all.add(f.image);
       durations.add(d);
@@ -785,7 +938,10 @@ class StickerRenderer {
   /// Détourage IA (ML Kit, sur l'appareil). Renvoie null si indisponible.
   /// [crop] recadre sur le sujet ; sinon l'image garde ses dimensions
   /// (nécessaire pour le pinceau « Restaurer » qui superpose l'original).
-  static Future<ui.Image?> removeBackgroundAI(ui.Image src, {bool crop = true}) async {
+  static Future<ui.Image?> removeBackgroundAI(
+    ui.Image src, {
+    bool crop = true,
+  }) async {
     final data = await src.toByteData(format: ui.ImageByteFormat.png);
     if (data == null) return null;
     final out = await WhatsAppService.segmentSubject(data.buffer.asUint8List());
@@ -796,7 +952,10 @@ class StickerRenderer {
 
   /// Recadre l'image sur sa zone non transparente (+ marge) pour que le sujet
   /// détouré remplisse le sticker.
-  static Future<ui.Image> cropToContent(ui.Image src, {double margin = 0.04}) async {
+  static Future<ui.Image> cropToContent(
+    ui.Image src, {
+    double margin = 0.04,
+  }) async {
     final data = await src.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (data == null) return src;
     final px = data.buffer.asUint8List();
@@ -899,7 +1058,10 @@ class StickerRenderer {
         if (d <= maxDist) {
           bytes[o + 3] = 0;
         } else if (d <= softDist) {
-          final alphaFactor = ((d - maxDist) / (softDist - maxDist)).clamp(0.0, 1.0);
+          final alphaFactor = ((d - maxDist) / (softDist - maxDist)).clamp(
+            0.0,
+            1.0,
+          );
           bytes[o + 3] = (bytes[o + 3] * alphaFactor).round();
           continue;
         } else {

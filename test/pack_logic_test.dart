@@ -29,12 +29,28 @@ Uint8List fakeStaticWebp({int w = 512, int h = 512}) {
   chunk('VP8X', vp8x);
   chunk('ALPH', [1, 2, 3]);
   // Frame tag (3) + start code 9d 01 2a + largeur/hauteur 14 bits.
-  chunk('VP8 ', [0, 0, 0, 0x9d, 0x01, 0x2a, w & 0xFF, (w >> 8) & 0x3F, h & 0xFF, (h >> 8) & 0x3F, 7, 7]);
+  chunk('VP8 ', [
+    0,
+    0,
+    0,
+    0x9d,
+    0x01,
+    0x2a,
+    w & 0xFF,
+    (w >> 8) & 0x3F,
+    h & 0xFF,
+    (h >> 8) & 0x3F,
+    7,
+    7,
+  ]);
   final body = b.toBytes();
   final n = body.length + 4;
   return Uint8List.fromList([
     ...'RIFF'.codeUnits,
-    n & 0xFF, (n >> 8) & 0xFF, (n >> 16) & 0xFF, (n >> 24) & 0xFF,
+    n & 0xFF,
+    (n >> 8) & 0xFF,
+    (n >> 16) & 0xFF,
+    (n >> 24) & 0xFF,
     ...'WEBP'.codeUnits,
     ...body,
   ]);
@@ -56,10 +72,11 @@ void main() {
     });
 
     test('lit les durées de frames d’un WebP animé', () {
-      final anim = WebpAnimator.muxFrames(
-        [fakeStaticWebp(), fakeStaticWebp(), fakeStaticWebp()],
-        frameDurationMs: 80,
-      );
+      final anim = WebpAnimator.muxFrames([
+        fakeStaticWebp(),
+        fakeStaticWebp(),
+        fakeStaticWebp(),
+      ], frameDurationMs: 80);
       final info = WebpInfo.parse(anim);
       expect(info.animated, isTrue);
       expect(info.width, 512);
@@ -93,7 +110,11 @@ void main() {
     test('emojis : dédoublonnés, 3 max, défaut si vide', () {
       expect(StickerItem(id: '1', file: 'a.webp').emojis, ['✨']);
       expect(
-        StickerItem(id: '1', file: 'a.webp', emojis: ['😂', '😂', ' ', '🔥', '❤️', '👍']).emojis,
+        StickerItem(
+          id: '1',
+          file: 'a.webp',
+          emojis: ['😂', '😂', ' ', '🔥', '❤️', '👍'],
+        ).emojis,
         ['😂', '🔥', '❤️'],
       );
     });
@@ -106,7 +127,13 @@ void main() {
         trayStickerId: 'b',
         stickers: [
           StickerItem(id: 'a', file: 's_a.webp', emojis: ['😂']),
-          StickerItem(id: 'b', file: 's_b.webp', animated: true, wrapped: true, audio: 'audio/b.m4a'),
+          StickerItem(
+            id: 'b',
+            file: 's_b.webp',
+            animated: true,
+            wrapped: true,
+            audio: 'audio/b.m4a',
+          ),
         ],
       );
       final q = StickerPack.fromJson(p.toJson());
@@ -127,7 +154,10 @@ void main() {
       expect(p.traySticker?.id, 'a');
       // Plus de minimum de 3 : WhatsApp tranche dès 1 sticker.
       expect(p.isPublishable, isTrue);
-      expect(StickerPack(identifier: 'y', name: 'n', publisher: 'p').isPublishable, isFalse);
+      expect(
+        StickerPack(identifier: 'y', name: 'n', publisher: 'p').isPublishable,
+        isFalse,
+      );
     });
 
     test('effets texte uniquement', () {
@@ -138,7 +168,11 @@ void main() {
 
   test('chaque animation se peint sur toute la boucle sans erreur', () {
     for (final m in StickerMotion.values) {
-      for (final shape in [StickerShape.none, StickerShape.circle, StickerShape.stikioFold]) {
+      for (final shape in [
+        StickerShape.none,
+        StickerShape.circle,
+        StickerShape.stikioFold,
+      ]) {
         for (final t in [0.0, 0.25, 0.5, 0.99]) {
           final rec = ui.PictureRecorder();
           StickerPainter(
@@ -149,7 +183,11 @@ void main() {
             motion: m,
             motionT: t,
             doodleStrokes: [
-              DoodleStroke(points: const [Offset(0.2, 0.2), Offset(0.6, 0.7)], color: const Color(0xFFFFC933), width: 12),
+              DoodleStroke(
+                points: const [Offset(0.2, 0.2), Offset(0.6, 0.7)],
+                color: const Color(0xFFFFC933),
+                width: 12,
+              ),
             ],
             stamps: [EmojiStamp(id: 's', emoji: '🔥')],
           ).paint(Canvas(rec), const Size(512, 512));

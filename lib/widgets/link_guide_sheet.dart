@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/stikio_theme.dart';
@@ -20,7 +21,9 @@ Future<LinkGuideChoice?> showLinkGuideSheet(
   String? source,
 }) {
   final app = source ?? context.l.linkAppGeneric;
-  final save = source == 'TikTok' ? context.l.linkSaveTikTok : context.l.linkSaveOther;
+  final save = source == 'TikTok'
+      ? context.l.linkSaveTikTok
+      : context.l.linkSaveOther;
   return showModalBottomSheet<LinkGuideChoice>(
     context: context,
     isScrollControlled: true,
@@ -45,7 +48,9 @@ Future<LinkGuideChoice?> showLinkGuideSheet(
               ),
               const SizedBox(height: 16),
               Text(
-                source == null ? ctx.l.linkVideoGeneric : ctx.l.linkVideoFrom(source),
+                source == null
+                    ? ctx.l.linkVideoGeneric
+                    : ctx.l.linkVideoFrom(source),
                 style: StikioTypography.title(ctx),
               ),
               const SizedBox(height: 6),

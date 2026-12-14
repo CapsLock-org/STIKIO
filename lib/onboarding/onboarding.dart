@@ -68,7 +68,10 @@ abstract final class Onboarding {
     try {
       final f = await _file();
       if (await f.exists()) {
-        flags = (await f.readAsLines()).map((l) => l.trim()).where((l) => l.isNotEmpty).toSet();
+        flags = (await f.readAsLines())
+            .map((l) => l.trim())
+            .where((l) => l.isNotEmpty)
+            .toSet();
       }
     } catch (_) {
       // Lecture impossible : on considère qu'aucun guide n'a été vu.
@@ -105,7 +108,10 @@ abstract final class Onboarding {
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (_running != null) return false;
     final view = ShowcaseView.get();
-    final shown = [for (final k in keys) if (view.isTargetRendered(k)) k];
+    final shown = [
+      for (final k in keys)
+        if (view.isTargetRendered(k)) k,
+    ];
     if (shown.isEmpty) return false;
     await _add([_flag(g)]);
     _running = g;

@@ -111,11 +111,10 @@ void paintStikioMark(
   canvas.drawPath(
     flapPath,
     Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(92, 92),
-        Offset(apex, apex),
-        [Color.lerp(fold, StikioColors.soleilDark, 0.35)!, fold],
-      ),
+      ..shader = ui.Gradient.linear(const Offset(92, 92), Offset(apex, apex), [
+        Color.lerp(fold, StikioColors.soleilDark, 0.35)!,
+        fold,
+      ]),
   );
 }
 
@@ -268,15 +267,24 @@ class _SoundWavePainter extends CustomPainter {
     canvas.scale(s, s);
     final p = Paint()..color = color;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(6, 9, 2.6, 6), const Radius.circular(1.3)),
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(6, 9, 2.6, 6),
+        const Radius.circular(1.3),
+      ),
       p,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(10.7, 6, 2.6, 12), const Radius.circular(1.3)),
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(10.7, 6, 2.6, 12),
+        const Radius.circular(1.3),
+      ),
       p,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(15.4, 9, 2.6, 6), const Radius.circular(1.3)),
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(15.4, 9, 2.6, 6),
+        const Radius.circular(1.3),
+      ),
       p,
     );
     canvas.restore();
@@ -457,7 +465,11 @@ class _StickerCircleButtonState extends State<StickerCircleButton> {
       duration: const Duration(milliseconds: 120),
       width: widget.size,
       height: widget.size,
-      transform: Matrix4.translationValues(0, (relief != null && _pressed) ? 3 : 0, 0),
+      transform: Matrix4.translationValues(
+        0,
+        (relief != null && _pressed) ? 3 : 0,
+        0,
+      ),
       decoration: BoxDecoration(
         color: enabled ? widget.backgroundColor : StikioColors.lavandeDisabled,
         shape: BoxShape.circle,

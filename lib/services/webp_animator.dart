@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -117,13 +118,15 @@ class WebpAnimator {
     ) async {
       final webpFrames = <Uint8List>[];
       for (final png in pngs) {
-        webpFrames.add(await FlutterImageCompress.compressWithList(
-          png,
-          minWidth: size,
-          minHeight: size,
-          quality: quality,
-          format: CompressFormat.webp,
-        ));
+        webpFrames.add(
+          await FlutterImageCompress.compressWithList(
+            png,
+            minWidth: size,
+            minHeight: size,
+            quality: quality,
+            format: CompressFormat.webp,
+          ),
+        );
       }
       final muxed = muxFrames(
         webpFrames,
@@ -218,7 +221,9 @@ class WebpAnimator {
     return riff.toBytes();
   }
 
-  static ({Uint8List bytes, bool hasAlpha}) _extractFrameChunks(Uint8List webp) {
+  static ({Uint8List bytes, bool hasAlpha}) _extractFrameChunks(
+    Uint8List webp,
+  ) {
     if (webp.length < 12) {
       throw Exception('Frame WebP invalide.');
     }
@@ -294,8 +299,9 @@ class WebpInfo {
   final List<int> frameDurationsMs;
 
   int get totalDurationMs => frameDurationsMs.fold(0, (a, b) => a + b);
-  int get minFrameDurationMs =>
-      frameDurationsMs.isEmpty ? 0 : frameDurationsMs.reduce((a, b) => a < b ? a : b);
+  int get minFrameDurationMs => frameDurationsMs.isEmpty
+      ? 0
+      : frameDurationsMs.reduce((a, b) => a < b ? a : b);
 
   static const invalid = WebpInfo(
     valid: false,
@@ -333,7 +339,11 @@ class WebpInfo {
           }
         case 'VP8L':
           if (width == 0 && size >= 5) {
-            final bits = b[d + 1] | (b[d + 2] << 8) | (b[d + 3] << 16) | (b[d + 4] << 24);
+            final bits =
+                b[d + 1] |
+                (b[d + 2] << 8) |
+                (b[d + 3] << 16) |
+                (b[d + 4] << 24);
             width = (bits & 0x3FFF) + 1;
             height = ((bits >> 14) & 0x3FFF) + 1;
           }

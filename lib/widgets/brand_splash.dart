@@ -31,7 +31,8 @@ class BrandSplash extends StatefulWidget {
   State<BrandSplash> createState() => _BrandSplashState();
 }
 
-class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStateMixin {
+class _BrandSplashState extends State<BrandSplash>
+    with SingleTickerProviderStateMixin {
   final SplashClock _clock = SplashClock();
   late final Ticker _ticker;
   BrandWordmark? _wordmark;
@@ -49,7 +50,9 @@ class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStat
     if (ready == null) {
       _ready = true;
     } else {
-      unawaited(ready.then((_) => _ready = true, onError: (Object _) => _ready = true));
+      unawaited(
+        ready.then((_) => _ready = true, onError: (Object _) => _ready = true),
+      );
     }
     _ticker = createTicker(_onTick)..start();
     unawaited(_loadWordmark());
@@ -77,7 +80,8 @@ class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStat
       color: StikioColors.white.withValues(alpha: 0.8),
     );
     try {
-      await GoogleFonts.pendingFonts([word, byline]).timeout(const Duration(seconds: 3));
+      await GoogleFonts.pendingFonts([word, byline])
+          .timeout(const Duration(seconds: 3));
     } catch (_) {
       // Police pas prête : la police de secours fera l'affaire.
     }
@@ -97,7 +101,8 @@ class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStat
     final last = _lastTick;
     _lastTick = elapsed;
     if (last != null) {
-      final step = (elapsed - last).inMicroseconds / Duration.microsecondsPerSecond;
+      final step =
+          (elapsed - last).inMicroseconds / Duration.microsecondsPerSecond;
       _time += math.min(step, maxStep);
     }
     final t = _time;
@@ -105,10 +110,16 @@ class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStat
     final waited = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
     final exitAt = _clock.exitAt;
     if (exitAt == null) {
-      final intro = _reduced ? BrandSplashPainter.reducedHold : BrandSplashPainter.introEnd;
-      if (t >= intro && (_ready || waited >= BrandSplashPainter.maxWait)) _clock.exitAt = t;
+      final intro = _reduced
+          ? BrandSplashPainter.reducedHold
+          : BrandSplashPainter.introEnd;
+      if (t >= intro && (_ready || waited >= BrandSplashPainter.maxWait)) {
+        _clock.exitAt = t;
+      }
     } else {
-      final length = _reduced ? BrandSplashPainter.reducedExit : BrandSplashPainter.exitDuration;
+      final length = _reduced
+          ? BrandSplashPainter.reducedExit
+          : BrandSplashPainter.exitDuration;
       if (t - exitAt >= length) {
         if (!_finished) {
           _finished = true;
@@ -145,7 +156,11 @@ class _BrandSplashState extends State<BrandSplash> with SingleTickerProviderStat
           label: 'Stikio',
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: BrandSplashPainter(clock: _clock, wordmark: _wordmark, reduced: _reduced),
+              painter: BrandSplashPainter(
+                clock: _clock,
+                wordmark: _wordmark,
+                reduced: _reduced,
+              ),
               child: const SizedBox.expand(),
             ),
           ),
@@ -180,7 +195,9 @@ class BrandWordmark {
     for (var i = 0; i < text.length; i++) {
       // Position de chaque lettre dans le mot entier : l'approche est gardée.
       lefts.add(full.getOffsetForCaret(TextPosition(offset: i), Rect.zero).dx);
-      final style = i == text.length - 1 ? word.copyWith(color: StikioColors.soleil) : word;
+      final style = i == text.length - 1
+          ? word.copyWith(color: StikioColors.soleil)
+          : word;
       letters.add(
         TextPainter(
           text: TextSpan(text: text[i], style: style),
@@ -216,7 +233,7 @@ class BrandWordmark {
 /// Dessin du splash à l'instant [SplashClock.time] (dp).
 class BrandSplashPainter extends CustomPainter {
   BrandSplashPainter({required this.clock, this.wordmark, this.reduced = false})
-      : super(repaint: clock);
+    : super(repaint: clock);
 
   final SplashClock clock;
   final BrandWordmark? wordmark;
@@ -251,8 +268,13 @@ class BrandSplashPainter extends CustomPainter {
     final center = bounds.center;
 
     if (reduced) {
-      final fade = exitAt == null ? 0.0 : _unit(t, exitAt, exitAt + reducedExit);
-      canvas.saveLayer(bounds, Paint()..color = Color.fromRGBO(0, 0, 0, 1 - fade));
+      final fade = exitAt == null
+          ? 0.0
+          : _unit(t, exitAt, exitAt + reducedExit);
+      canvas.saveLayer(
+        bounds,
+        Paint()..color = Color.fromRGBO(0, 0, 0, 1 - fade),
+      );
       canvas.drawRect(bounds, Paint()..color = StikioBrand.splashBackground);
       _drawMark(canvas, center, StikioBrand.splashMarkSize, 0, 1, null);
       canvas.restore();
@@ -273,7 +295,8 @@ class BrandSplashPainter extends CustomPainter {
   void _drawContent(Canvas canvas, Offset center, double t, double? exitAt) {
     // Le pictogramme monte et rapetisse pour laisser la place au mot.
     final lift = Curves.easeInOutCubic.transform(_unit(t, 0.95, 1.40));
-    final size = StikioBrand.splashMarkSize * _pop(t) * _lerp(1, _finalMarkScale, lift);
+    final size =
+        StikioBrand.splashMarkSize * _pop(t) * _lerp(1, _finalMarkScale, lift);
     final markCenter = center.translate(0, -_markLift * lift);
     final sound = _unit(t, 0.30, 0.65);
 
@@ -283,10 +306,18 @@ class BrandSplashPainter extends CustomPainter {
   }
 
   /// Ondes sonores de part et d'autre du sticker, qui s'éloignent en s'effaçant.
-  void _drawWaves(Canvas canvas, Offset c, double markSize, double t, double? exitAt, double amount) {
+  void _drawWaves(
+    Canvas canvas,
+    Offset c,
+    double markSize,
+    double t,
+    double? exitAt,
+    double amount,
+  ) {
     if (amount <= 0) return;
     const start = 0.45, period = 0.34, life = 1.0;
-    final lastBirth = exitAt ?? t; // plus de nouvelles ondes pendant le décollage
+    final lastBirth =
+        exitAt ?? t; // plus de nouvelles ondes pendant le décollage
     for (var j = math.max(0, ((t - life - start) / period).ceil()); ; j++) {
       final born = start + j * period;
       if (born > t || born > lastBirth) break;
@@ -345,10 +376,15 @@ class BrandSplashPainter extends CustomPainter {
       final rise = (1 - Curves.easeOutCubic.transform(q)) * 18;
       final alpha = (q * 3).clamp(0.0, 1.0);
       canvas.save();
-      canvas.translate(left + wm.lefts[i] + letter.width / 2, top + wm.height + rise);
+      canvas.translate(
+        left + wm.lefts[i] + letter.width / 2,
+        top + wm.height + rise,
+      );
       canvas.scale(scale);
       canvas.translate(-letter.width / 2, -wm.height);
-      if (alpha < 1) canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      if (alpha < 1) {
+        canvas.saveLayer(null, Paint()..color = Color.fromRGBO(0, 0, 0, alpha));
+      }
       letter.paint(canvas, Offset.zero);
       if (alpha < 1) canvas.restore();
       canvas.restore();
@@ -360,7 +396,10 @@ class BrandSplashPainter extends CustomPainter {
     // L'espacement suit aussi la dernière lettre : on le retire pour centrer.
     by.paint(
       canvas,
-      Offset(center.dx - (by.width - wm.bylineSpacing) / 2, center.dy + _bylineTop + (1 - b) * 6),
+      Offset(
+        center.dx - (by.width - wm.bylineSpacing) / 2,
+        center.dy + _bylineTop + (1 - b) * 6,
+      ),
     );
     canvas.restore();
   }
@@ -368,29 +407,66 @@ class BrandSplashPainter extends CustomPainter {
   /// Arrivée : léger écrasement, saut, puis ressort amorti.
   static double _pop(double t) {
     if (t < 0.12) return 1;
-    if (t < 0.30) return _lerp(1, 0.88, Curves.easeOutCubic.transform(_unit(t, 0.12, 0.30)));
-    if (t < 0.56) return _lerp(0.88, 1.10, Curves.easeOutCubic.transform(_unit(t, 0.30, 0.56)));
+    if (t < 0.30) {
+      return _lerp(
+        1,
+        0.88,
+        Curves.easeOutCubic.transform(_unit(t, 0.12, 0.30)),
+      );
+    }
+    if (t < 0.56) {
+      return _lerp(
+        0.88,
+        1.10,
+        Curves.easeOutCubic.transform(_unit(t, 0.30, 0.56)),
+      );
+    }
     return 1 + 0.10 * _spring(t - 0.56);
   }
 
   /// Petit déhanché pendant le saut (radians).
   static double _wiggle(double t) {
     if (t < 0.12) return 0;
-    if (t < 0.30) return _lerp(0, -0.10, Curves.easeOutCubic.transform(_unit(t, 0.12, 0.30)));
-    if (t < 0.56) return _lerp(-0.10, 0.07, Curves.easeInOutCubic.transform(_unit(t, 0.30, 0.56)));
+    if (t < 0.30) {
+      return _lerp(
+        0,
+        -0.10,
+        Curves.easeOutCubic.transform(_unit(t, 0.12, 0.30)),
+      );
+    }
+    if (t < 0.56) {
+      return _lerp(
+        -0.10,
+        0.07,
+        Curves.easeInOutCubic.transform(_unit(t, 0.30, 0.56)),
+      );
+    }
     return 0.07 * _spring(t - 0.56);
   }
 
   /// Le coin se redresse pendant l'écrasement, puis se replie plus fort et revient.
   static double _flap(double t) {
     if (t < 0.12) return 1;
-    if (t < 0.30) return _lerp(1, 0.55, Curves.easeOutCubic.transform(_unit(t, 0.12, 0.30)));
-    if (t < 0.56) return _lerp(0.55, 1.18, Curves.easeOutCubic.transform(_unit(t, 0.30, 0.56)));
+    if (t < 0.30) {
+      return _lerp(
+        1,
+        0.55,
+        Curves.easeOutCubic.transform(_unit(t, 0.12, 0.30)),
+      );
+    }
+    if (t < 0.56) {
+      return _lerp(
+        0.55,
+        1.18,
+        Curves.easeOutCubic.transform(_unit(t, 0.30, 0.56)),
+      );
+    }
     return 1 + 0.18 * _spring(t - 0.56);
   }
 
   /// Oscillation amortie : 1 au départ, puis vers 0.
-  static double _spring(double dt) => math.exp(-6 * dt) * math.cos(2 * math.pi * 1.6 * dt);
+  static double _spring(double dt) =>
+      math.exp(-6 * dt) * math.cos(2 * math.pi * 1.6 * dt);
 
   // Égaliseur : deux sinus par barre, fréquences et phases différentes.
   static const List<double> _f1 = [1.9, 2.6, 2.2, 2.9, 2.4];
@@ -399,10 +475,11 @@ class BrandSplashPainter extends CustomPainter {
   static const List<double> _p2 = [1.1, 0.2, 2.6, 1.9, 0.5];
 
   static List<double> _bars(double t, double amount) => List.generate(5, (i) {
-        final v = 0.34 * math.sin(2 * math.pi * _f1[i] * t + _p1[i]) +
-            0.2 * math.sin(2 * math.pi * _f2[i] * t + _p2[i]);
-        return 1 + amount * v;
-      });
+    final v =
+        0.34 * math.sin(2 * math.pi * _f1[i] * t + _p1[i]) +
+        0.2 * math.sin(2 * math.pi * _f2[i] * t + _p2[i]);
+    return 1 + amount * v;
+  });
 
   @override
   bool shouldRepaint(BrandSplashPainter old) =>
@@ -443,10 +520,22 @@ class _Peel {
     final removed = Path.combine(PathOperation.intersect, screen, half(1));
     // Symétrie par rapport au pli : P' = P − 2 (P·u − c) u.
     final m = Float64List.fromList([
-      1 - 2 * _u.dx * _u.dx, -2 * _u.dx * _u.dy, 0, 0,
-      -2 * _u.dx * _u.dy, 1 - 2 * _u.dy * _u.dy, 0, 0,
-      0, 0, 1, 0,
-      2 * c * _u.dx, 2 * c * _u.dy, 0, 1,
+      1 - 2 * _u.dx * _u.dx,
+      -2 * _u.dx * _u.dy,
+      0,
+      0,
+      -2 * _u.dx * _u.dy,
+      1 - 2 * _u.dy * _u.dy,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      2 * c * _u.dx,
+      2 * c * _u.dy,
+      0,
+      1,
     ]);
     return _Peel._(kept, removed, removed.transform(m), q, start - c);
   }
@@ -458,7 +547,10 @@ class _Peel {
     canvas.drawRect(
       bounds,
       Paint()
-        ..shader = ui.Gradient.linear(fold, fold + _u * 28, const [Color(0x40000000), Color(0x00000000)]),
+        ..shader = ui.Gradient.linear(fold, fold + _u * 28, const [
+          Color(0x40000000),
+          Color(0x00000000),
+        ]),
     );
     canvas.restore();
     // Ombre du rabat sur la partie encore collée.
@@ -490,6 +582,7 @@ class _Peel {
   }
 }
 
-double _unit(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
+double _unit(double t, double a, double b) =>
+    ((t - a) / (b - a)).clamp(0.0, 1.0);
 
 double _lerp(double a, double b, double f) => a + (b - a) * f;

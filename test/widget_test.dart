@@ -1,4 +1,5 @@
 import 'package:stikio/l10n/app_localizations.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -29,10 +30,7 @@ void main() {
                 label: 'Ajouter à WhatsApp',
                 onPressed: () => tapped = true,
               ),
-              const StickerButton(
-                label: 'Désactivé',
-                onPressed: null,
-              ),
+              const StickerButton(label: 'Désactivé', onPressed: null),
             ],
           ),
         ),
@@ -58,13 +56,28 @@ void main() {
   test('WebpAnimator muxes frames into a valid animated WebP container', () {
     // Minimal fake single-frame WebP containing a VP8L chunk
     final fakeFrame = Uint8List.fromList([
-      ...'RIFF'.codeUnits, 16, 0, 0, 0,
+      ...'RIFF'.codeUnits,
+      16,
+      0,
+      0,
+      0,
       ...'WEBP'.codeUnits,
-      ...'VP8L'.codeUnits, 4, 0, 0, 0, 0x2F, 0x00, 0x00, 0x00,
+      ...'VP8L'.codeUnits,
+      4,
+      0,
+      0,
+      0,
+      0x2F,
+      0x00,
+      0x00,
+      0x00,
     ]);
     expect(WebpAnimator.isAnimatedWebp(fakeFrame), isFalse);
 
-    final animated = WebpAnimator.muxFrames([fakeFrame, fakeFrame], frameDurationMs: 100);
+    final animated = WebpAnimator.muxFrames([
+      fakeFrame,
+      fakeFrame,
+    ], frameDurationMs: 100);
     expect(String.fromCharCodes(animated.sublist(0, 4)), 'RIFF');
     expect(String.fromCharCodes(animated.sublist(8, 12)), 'WEBP');
     expect(WebpAnimator.isAnimatedWebp(animated), isTrue);

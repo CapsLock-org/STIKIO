@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,8 +21,10 @@ enum SoundKind {
     fx => tr.kindFx,
   };
 
-  static SoundKind parse(String? value) =>
-      SoundKind.values.firstWhere((k) => k.name == value, orElse: () => SoundKind.file);
+  static SoundKind parse(String? value) => SoundKind.values.firstWhere(
+    (k) => k.name == value,
+    orElse: () => SoundKind.file,
+  );
 }
 
 /// Un son de « Mes sons » : réutilisable sur autant de stickers que voulu.
@@ -45,24 +48,24 @@ class SavedSound {
   final DateTime createdAt;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'file': file,
-        'kind': kind.name,
-        'durationMs': durationMs,
-        'createdAt': createdAt.millisecondsSinceEpoch,
-      };
+    'id': id,
+    'name': name,
+    'file': file,
+    'kind': kind.name,
+    'durationMs': durationMs,
+    'createdAt': createdAt.millisecondsSinceEpoch,
+  };
 
   factory SavedSound.fromJson(Map<String, dynamic> j) => SavedSound(
-        id: j['id'] as String,
-        name: (j['name'] as String?) ?? 'Son',
-        file: j['file'] as String,
-        kind: SoundKind.parse(j['kind'] as String?),
-        durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
-        createdAt: DateTime.fromMillisecondsSinceEpoch(
-          (j['createdAt'] as num?)?.toInt() ?? 0,
-        ),
-      );
+    id: j['id'] as String,
+    name: (j['name'] as String?) ?? 'Son',
+    file: j['file'] as String,
+    kind: SoundKind.parse(j['kind'] as String?),
+    durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
+    createdAt: DateTime.fromMillisecondsSinceEpoch(
+      (j['createdAt'] as num?)?.toInt() ?? 0,
+    ),
+  );
 }
 
 /// Son choisi pour un sticker : de « Mes sons », un bruitage, une vidéo…
@@ -75,11 +78,11 @@ class PickedSound {
   });
 
   factory PickedSound.saved(SoundLibrary library, SavedSound s) => PickedSound(
-        path: library.fileOf(s).path,
-        label: s.name,
-        kind: s.kind,
-        savedId: s.id,
-      );
+    path: library.fileOf(s).path,
+    label: s.name,
+    kind: s.kind,
+    savedId: s.id,
+  );
 
   final String path;
   final String label;
@@ -119,16 +122,20 @@ class SoundLibrary extends ChangeNotifier {
 
   /// [root] : dossier imposé (tests) ; sinon `<documents>/sounds`.
   Future<void> init({Directory? root}) async {
-    dir = root ?? Directory('${(await getApplicationDocumentsDirectory()).path}/sounds');
+    dir =
+        root ??
+        Directory('${(await getApplicationDocumentsDirectory()).path}/sounds');
     await dir.create(recursive: true);
     if (await _index.exists()) {
       try {
         final j = jsonDecode(await _index.readAsString()) as Map;
         sounds
           ..clear()
-          ..addAll(((j['sounds'] as List?) ?? const []).map(
-            (e) => SavedSound.fromJson(Map<String, dynamic>.from(e as Map)),
-          ));
+          ..addAll(
+            ((j['sounds'] as List?) ?? const []).map(
+              (e) => SavedSound.fromJson(Map<String, dynamic>.from(e as Map)),
+            ),
+          );
       } catch (_) {
         // Index illisible : liste vide, les fichiers restent sur le disque.
       }
@@ -179,7 +186,8 @@ class SoundLibrary extends ChangeNotifier {
     int durationMs = 0,
   }) async {
     _counter = (_counter + 1) % 1000;
-    final id = 'snd_${DateTime.now().millisecondsSinceEpoch}${_counter.toString().padLeft(3, '0')}';
+    final id =
+        'snd_${DateTime.now().millisecondsSinceEpoch}${_counter.toString().padLeft(3, '0')}';
     final fileName = '$id${_extensionOf(sourcePath)}';
     await File(sourcePath).copy('${dir.path}/$fileName');
     final clean = name == null ? '' : _clip(name);
@@ -223,7 +231,10 @@ class SoundLibrary extends ChangeNotifier {
   Future<void> _persist() async {
     final tmp = File('${_index.path}.tmp');
     await tmp.writeAsString(
-      jsonEncode({'version': 1, 'sounds': sounds.map((s) => s.toJson()).toList()}),
+      jsonEncode({
+        'version': 1,
+        'sounds': sounds.map((s) => s.toJson()).toList(),
+      }),
       flush: true,
     );
     await tmp.rename(_index.path);

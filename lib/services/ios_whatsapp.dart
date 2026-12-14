@@ -12,7 +12,9 @@ import 'pack_store.dart';
 /// WhatsApp iOS reçoit le pack par le presse-papiers puis s'ouvre sur l'écran
 /// « Ajouter ce pack ? ». Il n'y a pas de sons de sticker côté iPhone.
 class IosWhatsApp {
-  static const MethodChannel _channel = MethodChannel('com.capslockdev.stikio/ios_whatsapp');
+  static const MethodChannel _channel = MethodChannel(
+    'com.capslockdev.stikio/ios_whatsapp',
+  );
 
   static bool get supported => !kIsWeb && Platform.isIOS;
 
@@ -36,7 +38,9 @@ class IosWhatsApp {
         'emojis': s.emojis,
       });
     }
-    AppLog.write('iOS WhatsApp : envoi de « ${pack.name} » (${stickers.length} stickers)');
+    AppLog.write(
+      'iOS WhatsApp : envoi de « ${pack.name} » (${stickers.length} stickers)',
+    );
     try {
       final ok = await _channel.invokeMethod<bool>('addStickerPack', {
         'identifier': pack.identifier,
@@ -45,7 +49,9 @@ class IosWhatsApp {
         'tray': tray,
         'stickers': stickers,
       });
-      AppLog.write('iOS WhatsApp : ouverture ${ok == true ? 'réussie' : 'refusée'}');
+      AppLog.write(
+        'iOS WhatsApp : ouverture ${ok == true ? 'réussie' : 'refusée'}',
+      );
       return ok == true ? null : 'open_failed';
     } on PlatformException catch (e) {
       AppLog.write('iOS WhatsApp : erreur ${e.code} ${e.message}');

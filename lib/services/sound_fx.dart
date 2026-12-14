@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -138,7 +139,11 @@ class SoundFxLibrary {
       Float64List((seconds * sampleRate).round());
 
   /// Onde « cuivrée » : somme d'harmoniques décroissantes.
-  static double _brass(double phase, {int harmonics = 6, double rolloff = 1.0}) {
+  static double _brass(
+    double phase, {
+    int harmonics = 6,
+    double rolloff = 1.0,
+  }) {
     var v = 0.0;
     for (var k = 1; k <= harmonics; k++) {
       v += math.sin(phase * k) / math.pow(k, rolloff);
@@ -151,7 +156,12 @@ class SoundFxLibrary {
       math.sin(phase) + math.sin(3 * phase) / 3 + math.sin(5 * phase) / 5;
 
   /// Enveloppe attaque / relâche linéaires dans [0, len].
-  static double _ar(double t, double len, {double attack = 0.01, double release = 0.05}) {
+  static double _ar(
+    double t,
+    double len, {
+    double attack = 0.01,
+    double release = 0.05,
+  }) {
     if (t < 0 || t > len) return 0;
     if (t < attack) return t / attack;
     if (t > len - release) return math.max(0.0, (len - t) / release);
@@ -176,7 +186,8 @@ class SoundFxLibrary {
     for (var i = 0; i < n && i0 + i < s.length; i++) {
       final t = i / sampleRate;
       phase += _tau * freq(t) / sampleRate;
-      final env = _ar(t, len, attack: attack, release: release) *
+      final env =
+          _ar(t, len, attack: attack, release: release) *
           (decay > 0 ? math.exp(-decay * t) : 1);
       s[i0 + i] += gain * env * wave(phase);
     }
@@ -190,7 +201,10 @@ class SoundFxLibrary {
       s,
       0,
       0.9,
-      (t) => 170 + 90 * math.sin(_tau * 11 * t) * math.exp(-3 * t) + 80 * math.exp(-7 * t),
+      (t) =>
+          170 +
+          90 * math.sin(_tau * 11 * t) * math.exp(-3 * t) +
+          80 * math.exp(-7 * t),
       (p) => math.sin(p) + 0.35 * math.sin(2 * p),
       decay: 3.2,
       attack: 0.005,
@@ -201,8 +215,16 @@ class SoundFxLibrary {
 
   static Float64List _pop() {
     final s = _buffer(0.14);
-    _note(s, 0, 0.14, (t) => 180 + 900 * math.exp(-t * 28), math.sin,
-        decay: 30, attack: 0.002, release: 0.02);
+    _note(
+      s,
+      0,
+      0.14,
+      (t) => 180 + 900 * math.exp(-t * 28),
+      math.sin,
+      decay: 30,
+      attack: 0.002,
+      release: 0.02,
+    );
     return s;
   }
 
@@ -211,30 +233,75 @@ class SoundFxLibrary {
     const base = 880.0;
     const partials = [(1.0, 1.0, 2.2), (2.76, 0.4, 3.5), (5.4, 0.2, 6.0)];
     for (final (ratio, amp, dec) in partials) {
-      _note(s, 0, 1.6, (_) => base * ratio, math.sin,
-          gain: amp, decay: dec, attack: 0.004, release: 0.05);
+      _note(
+        s,
+        0,
+        1.6,
+        (_) => base * ratio,
+        math.sin,
+        gain: amp,
+        decay: dec,
+        attack: 0.004,
+        release: 0.05,
+      );
     }
     return s;
   }
 
   static Float64List _coin() {
     final s = _buffer(0.55);
-    _note(s, 0, 0.08, (_) => 988, _softSquare, gain: 0.6, attack: 0.002, release: 0.005);
-    _note(s, 0.08, 0.47, (_) => 1319, _softSquare,
-        gain: 0.6, decay: 5, attack: 0.002, release: 0.08);
+    _note(
+      s,
+      0,
+      0.08,
+      (_) => 988,
+      _softSquare,
+      gain: 0.6,
+      attack: 0.002,
+      release: 0.005,
+    );
+    _note(
+      s,
+      0.08,
+      0.47,
+      (_) => 1319,
+      _softSquare,
+      gain: 0.6,
+      decay: 5,
+      attack: 0.002,
+      release: 0.08,
+    );
     return s;
   }
 
   static Float64List _tada() {
     final s = _buffer(1.7);
-    double vib(double f, double t) => f * (1 + 0.006 * math.sin(_tau * 5.5 * t));
+    double vib(double f, double t) =>
+        f * (1 + 0.006 * math.sin(_tau * 5.5 * t));
     final arp = [523.25, 659.25, 783.99];
     for (var i = 0; i < arp.length; i++) {
-      _note(s, i * 0.1, 0.12, (t) => arp[i], (p) => _brass(p), gain: 0.7, release: 0.03);
+      _note(
+        s,
+        i * 0.1,
+        0.12,
+        (t) => arp[i],
+        (p) => _brass(p),
+        gain: 0.7,
+        release: 0.03,
+      );
     }
     for (final f in [523.25, 659.25, 783.99, 1046.5]) {
-      _note(s, 0.34, 1.3, (t) => vib(f, t), (p) => _brass(p),
-          gain: 0.45, decay: 1.6, attack: 0.02, release: 0.25);
+      _note(
+        s,
+        0.34,
+        1.3,
+        (t) => vib(f, t),
+        (p) => _brass(p),
+        gain: 0.45,
+        decay: 1.6,
+        attack: 0.02,
+        release: 0.25,
+      );
     }
     return s;
   }
@@ -243,7 +310,15 @@ class SoundFxLibrary {
     final s = _buffer(0.85);
     for (final start in [0.0, 0.45]) {
       _note(s, start, 0.36, (_) => 110, _softSquare, gain: 0.6, release: 0.02);
-      _note(s, start, 0.36, (_) => 116.5, _softSquare, gain: 0.6, release: 0.02);
+      _note(
+        s,
+        start,
+        0.36,
+        (_) => 116.5,
+        _softSquare,
+        gain: 0.6,
+        release: 0.02,
+      );
     }
     return s;
   }
@@ -252,20 +327,42 @@ class SoundFxLibrary {
     final s = _buffer(2.5);
     final notes = [(0.0, 392.0, 0.45), (0.5, 370.0, 0.45), (1.0, 349.2, 0.45)];
     for (final (start, f, len) in notes) {
-      _note(s, start, len, (_) => f, (p) => _brass(p, harmonics: 8, rolloff: 1.3),
-          attack: 0.03, release: 0.08);
-    }
-    _note(s, 1.5, 1.0, (t) => 329.6 * (1 + 0.025 * math.sin(_tau * 6 * t) * math.min(1, t * 2)),
+      _note(
+        s,
+        start,
+        len,
+        (_) => f,
         (p) => _brass(p, harmonics: 8, rolloff: 1.3),
-        attack: 0.03, release: 0.35);
+        attack: 0.03,
+        release: 0.08,
+      );
+    }
+    _note(
+      s,
+      1.5,
+      1.0,
+      (t) => 329.6 * (1 + 0.025 * math.sin(_tau * 6 * t) * math.min(1, t * 2)),
+      (p) => _brass(p, harmonics: 8, rolloff: 1.3),
+      attack: 0.03,
+      release: 0.35,
+    );
     return s;
   }
 
   static Float64List _laser() {
     final s = _buffer(0.5);
     for (final start in [0.0, 0.25]) {
-      _note(s, start, 0.22, (t) => 150 + 1800 * math.exp(-t * 9), _softSquare,
-          gain: 0.6, decay: 4, attack: 0.002, release: 0.04);
+      _note(
+        s,
+        start,
+        0.22,
+        (t) => 150 + 1800 * math.exp(-t * 9),
+        _softSquare,
+        gain: 0.6,
+        decay: 4,
+        attack: 0.002,
+        release: 0.04,
+      );
     }
     return s;
   }
@@ -295,7 +392,10 @@ class SoundFxLibrary {
       for (var i = 0; i < n && i0 + i < s.length; i++) {
         final t = i / sampleRate;
         final env = math.exp(-t * 90);
-        s[i0 + i] += gain * env * ((rnd.nextDouble() * 2 - 1) * 0.8 + 0.4 * math.sin(_tau * 190 * t));
+        s[i0 + i] +=
+            gain *
+            env *
+            ((rnd.nextDouble() * 2 - 1) * 0.8 + 0.4 * math.sin(_tau * 190 * t));
       }
     }
     // Cymbale : bruit « dérivé » (aigus) qui décroît.
@@ -308,8 +408,17 @@ class SoundFxLibrary {
       prev = w;
     }
     // Grosse caisse sous la cymbale.
-    _note(s, 1.65, 0.4, (t) => 55 + 60 * math.exp(-t * 20), math.sin,
-        gain: 0.9, decay: 8, attack: 0.002, release: 0.05);
+    _note(
+      s,
+      1.65,
+      0.4,
+      (t) => 55 + 60 * math.exp(-t * 20),
+      math.sin,
+      gain: 0.9,
+      decay: 8,
+      attack: 0.002,
+      release: 0.05,
+    );
     return s;
   }
 
@@ -333,8 +442,16 @@ class SoundFxLibrary {
   static Float64List _alarm() {
     final s = _buffer(1.0);
     for (var k = 0; k < 5; k++) {
-      _note(s, k * 0.2, 0.12, (_) => k.isEven ? 1000 : 1250, _softSquare,
-          gain: 0.5, attack: 0.003, release: 0.01);
+      _note(
+        s,
+        k * 0.2,
+        0.12,
+        (_) => k.isEven ? 1000 : 1250,
+        _softSquare,
+        gain: 0.5,
+        attack: 0.003,
+        release: 0.01,
+      );
     }
     return s;
   }
@@ -347,7 +464,12 @@ class SoundFxLibrary {
       for (var i = 0; i < n && i0 + i < s.length; i++) {
         final t = i / sampleRate;
         final pulse = math.max(0.0, math.sin(_tau * 32 * t));
-        s[i0 + i] += 0.35 * pulse * pulse * math.sin(_tau * 4500 * t) * _ar(t, 0.22, release: 0.03);
+        s[i0 + i] +=
+            0.35 *
+            pulse *
+            pulse *
+            math.sin(_tau * 4500 * t) *
+            _ar(t, 0.22, release: 0.03);
       }
     }
     return s;
@@ -355,9 +477,23 @@ class SoundFxLibrary {
 
   static Float64List _heartbeat() {
     final s = _buffer(1.7);
-    for (final (start, g) in [(0.0, 1.0), (0.24, 0.75), (0.85, 1.0), (1.09, 0.75)]) {
-      _note(s, start, 0.22, (t) => 48 + 30 * math.exp(-t * 25), math.sin,
-          gain: g, decay: 14, attack: 0.004, release: 0.04);
+    for (final (start, g) in [
+      (0.0, 1.0),
+      (0.24, 0.75),
+      (0.85, 1.0),
+      (1.09, 0.75),
+    ]) {
+      _note(
+        s,
+        start,
+        0.22,
+        (t) => 48 + 30 * math.exp(-t * 25),
+        math.sin,
+        gain: g,
+        decay: 14,
+        attack: 0.004,
+        release: 0.04,
+      );
     }
     return s;
   }

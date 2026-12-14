@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -18,7 +19,9 @@ String formatTrimMs(int ms) {
   final s = (v % 60000) ~/ 1000;
   final frac = (v % 1000).toString().padLeft(3, '0');
   final sep = tr.localeName == 'fr' ? ',' : '.';
-  return m > 0 ? '$m:${s.toString().padLeft(2, "0")}$sep$frac' : '$s$sep$frac\u00A0s';
+  return m > 0
+      ? '$m:${s.toString().padLeft(2, "0")}$sep$frac'
+      : '$s$sep$frac\u00A0s';
 }
 
 /// Frise de découpe : vignettes, passage gardé entre deux poignées, tête de
@@ -93,7 +96,8 @@ class _TrimTimelineState extends State<TrimTimeline> {
   double get _track => math.max(1, _width - 2 * _h);
   int get _dur => math.max(1, widget.durationMs);
   double _x(int ms) => _h + ms / _dur * _track;
-  int _msAt(double x) => ((x - _h) / _track * _dur).round().clamp(0, widget.durationMs);
+  int _msAt(double x) =>
+      ((x - _h) / _track * _dur).round().clamp(0, widget.durationMs);
 
   double get _coarsePerPx => _dur / _track;
 
@@ -108,7 +112,10 @@ class _TrimTimelineState extends State<TrimTimeline> {
 
   int _clampEnd(int raw, int start) {
     final lo = math.min(widget.durationMs, start + widget.minLengthMs);
-    final hi = math.max(lo, math.min(widget.durationMs, start + widget.maxLengthMs));
+    final hi = math.max(
+      lo,
+      math.min(widget.durationMs, start + widget.maxLengthMs),
+    );
     return raw.clamp(lo, hi);
   }
 
@@ -119,7 +126,9 @@ class _TrimTimelineState extends State<TrimTimeline> {
     final nearStart = x >= xs - _h - 14 && x <= xs + inner;
     final nearEnd = x >= xe - inner && x <= xe + _h + 14;
     if (nearStart && nearEnd) {
-      return (x - (xs - _h / 2)).abs() <= (x - (xe + _h / 2)).abs() ? TrimEdge.start : TrimEdge.end;
+      return (x - (xs - _h / 2)).abs() <= (x - (xe + _h / 2)).abs()
+          ? TrimEdge.start
+          : TrimEdge.end;
     }
     if (nearStart) return TrimEdge.start;
     if (nearEnd) return TrimEdge.end;
@@ -162,11 +171,15 @@ class _TrimTimelineState extends State<TrimTimeline> {
       case TrimEdge.start:
         raw = _originMs + delta;
         value = _clampStart(raw, widget.endMs);
-        if (value != widget.startMs) widget.onChanged(value, widget.endMs, edge);
+        if (value != widget.startMs) {
+          widget.onChanged(value, widget.endMs, edge);
+        }
       case TrimEdge.end:
         raw = _originMs + delta;
         value = _clampEnd(raw, widget.startMs);
-        if (value != widget.endMs) widget.onChanged(widget.startMs, value, edge);
+        if (value != widget.endMs) {
+          widget.onChanged(widget.startMs, value, edge);
+        }
       case TrimEdge.window:
         final len = _originEndMs - _originMs;
         raw = _originMs + delta;
@@ -216,12 +229,16 @@ class _TrimTimelineState extends State<TrimTimeline> {
     widget.onEditEnd?.call(edge);
   }
 
-  TextStyle _digits(double size, Color color, {FontWeight weight = FontWeight.w700}) => GoogleFonts.dmSans(
-        fontSize: size,
-        fontWeight: weight,
-        color: color,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+  TextStyle _digits(
+    double size,
+    Color color, {
+    FontWeight weight = FontWeight.w700,
+  }) => GoogleFonts.dmSans(
+    fontSize: size,
+    fontWeight: weight,
+    color: color,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -240,32 +257,43 @@ class _TrimTimelineState extends State<TrimTimeline> {
               child: RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
                 gestures: {
-                  TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-                    TapGestureRecognizer.new,
-                    (r) => r.onTapUp = _tapUp,
-                  ),
+                  TapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        TapGestureRecognizer
+                      >(TapGestureRecognizer.new, (r) => r.onTapUp = _tapUp),
                   HorizontalDragGestureRecognizer:
-                      GestureRecognizerFactoryWithHandlers<HorizontalDragGestureRecognizer>(
-                    HorizontalDragGestureRecognizer.new,
-                    (r) => r
-                      ..dragStartBehavior = DragStartBehavior.down
-                      ..onStart = ((d) => _begin(d.localPosition.dx, fine: false))
-                      ..onUpdate = ((d) => _move(d.localPosition.dx - _downX))
-                      ..onEnd = ((_) => _finish())
-                      ..onCancel = (() {
-                        if (!_fine) _finish();
-                      }),
-                  ),
-                  LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                    () => LongPressGestureRecognizer(duration: const Duration(milliseconds: 300)),
-                    (r) => r
-                      ..onLongPressStart = ((d) => _begin(d.localPosition.dx, fine: true))
-                      ..onLongPressMoveUpdate = ((d) => _move(d.offsetFromOrigin.dx))
-                      ..onLongPressEnd = ((_) => _finish())
-                      ..onLongPressCancel = (() {
-                        if (_fine) _finish();
-                      }),
-                  ),
+                      GestureRecognizerFactoryWithHandlers<
+                        HorizontalDragGestureRecognizer
+                      >(
+                        HorizontalDragGestureRecognizer.new,
+                        (r) => r
+                          ..dragStartBehavior = DragStartBehavior.down
+                          ..onStart = ((d) =>
+                              _begin(d.localPosition.dx, fine: false))
+                          ..onUpdate = ((d) =>
+                              _move(d.localPosition.dx - _downX))
+                          ..onEnd = ((_) => _finish())
+                          ..onCancel = (() {
+                            if (!_fine) _finish();
+                          }),
+                      ),
+                  LongPressGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        LongPressGestureRecognizer
+                      >(
+                        () => LongPressGestureRecognizer(
+                          duration: const Duration(milliseconds: 300),
+                        ),
+                        (r) => r
+                          ..onLongPressStart = ((d) =>
+                              _begin(d.localPosition.dx, fine: true))
+                          ..onLongPressMoveUpdate = ((d) =>
+                              _move(d.offsetFromOrigin.dx))
+                          ..onLongPressEnd = ((_) => _finish())
+                          ..onLongPressCancel = (() {
+                            if (_fine) _finish();
+                          }),
+                      ),
                 },
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -303,14 +331,22 @@ class _TrimTimelineState extends State<TrimTimeline> {
                       width: _h + 12,
                       top: 0,
                       bottom: 0,
-                      child: _handleSemantics(TrimEdge.start, tr.trimStart, widget.startMs),
+                      child: _handleSemantics(
+                        TrimEdge.start,
+                        tr.trimStart,
+                        widget.startMs,
+                      ),
                     ),
                     Positioned(
                       left: xe - 6,
                       width: _h + 12,
                       top: 0,
                       bottom: 0,
-                      child: _handleSemantics(TrimEdge.end, tr.trimEnd, widget.endMs),
+                      child: _handleSemantics(
+                        TrimEdge.end,
+                        tr.trimEnd,
+                        widget.endMs,
+                      ),
                     ),
                   ],
                 ),
@@ -364,13 +400,18 @@ class _TrimTimelineState extends State<TrimTimeline> {
         key: const ValueKey('trim-hint'),
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.touch_app_rounded, size: 16, color: StikioColors.encreDouce),
+          const Icon(
+            Icons.touch_app_rounded,
+            size: 16,
+            color: StikioColors.encreDouce,
+          ),
           const SizedBox(width: 6),
           Text(context.l.trimHint, style: StikioTypography.caption(context)),
         ],
       );
     }
-    final ms = _liveMs ??
+    final ms =
+        _liveMs ??
         switch (edge) {
           TrimEdge.end => widget.endMs,
           TrimEdge.playhead => widget.positionMs ?? 0,
@@ -395,10 +436,17 @@ class _TrimTimelineState extends State<TrimTimeline> {
           child: ShaderMask(
             blendMode: BlendMode.dstIn,
             shaderCallback: (r) => const LinearGradient(
-              colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+              colors: [
+                Color(0x00000000),
+                Color(0xFF000000),
+                Color(0xFF000000),
+                Color(0x00000000),
+              ],
               stops: [0, 0.25, 0.75, 1],
             ).createShader(r),
-            child: CustomPaint(painter: _RulerPainter(centerMs: ms, msPerPx: _finePerPx)),
+            child: CustomPaint(
+              painter: _RulerPainter(centerMs: ms, msPerPx: _finePerPx),
+            ),
           ),
         ),
         Align(alignment: Alignment.topCenter, child: pill),
@@ -416,7 +464,10 @@ class _TrimTimelineState extends State<TrimTimeline> {
         children: [
           Text(
             formatTrimMs(widget.startMs),
-            style: _digits(13, startHot ? StikioColors.violet : StikioColors.encreDouce),
+            style: _digits(
+              13,
+              startHot ? StikioColors.violet : StikioColors.encreDouce,
+            ),
           ),
           const Spacer(),
           Container(
@@ -433,7 +484,10 @@ class _TrimTimelineState extends State<TrimTimeline> {
           const Spacer(),
           Text(
             formatTrimMs(widget.endMs),
-            style: _digits(13, endHot ? StikioColors.violet : StikioColors.encreDouce),
+            style: _digits(
+              13,
+              endHot ? StikioColors.violet : StikioColors.encreDouce,
+            ),
           ),
         ],
       ),
@@ -473,16 +527,44 @@ class _TrimPainter extends CustomPainter {
     final mid = top + height / 2;
 
     canvas.save();
-    canvas.clipRRect(RRect.fromLTRBR(trackLeft, top, trackRight, bottom, const Radius.circular(10)));
+    canvas.clipRRect(
+      RRect.fromLTRBR(
+        trackLeft,
+        top,
+        trackRight,
+        bottom,
+        const Radius.circular(10),
+      ),
+    );
     final scrim = Paint()..color = StikioColors.encre.withValues(alpha: 0.58);
-    if (xs > trackLeft) canvas.drawRect(Rect.fromLTRB(trackLeft, top, xs, bottom), scrim);
-    if (xe < trackRight) canvas.drawRect(Rect.fromLTRB(xe, top, trackRight, bottom), scrim);
+    if (xs > trackLeft) {
+      canvas.drawRect(Rect.fromLTRB(trackLeft, top, xs, bottom), scrim);
+    }
+    if (xe < trackRight) {
+      canvas.drawRect(Rect.fromLTRB(xe, top, trackRight, bottom), scrim);
+    }
     canvas.restore();
 
     final frame = Path()
       ..fillType = PathFillType.evenOdd
-      ..addRRect(RRect.fromLTRBR(xs - handle, top - 3, xe + handle, bottom + 3, const Radius.circular(10)))
-      ..addRRect(RRect.fromLTRBR(xs, top + 1, math.max(xs, xe), bottom - 1, const Radius.circular(3)));
+      ..addRRect(
+        RRect.fromLTRBR(
+          xs - handle,
+          top - 3,
+          xe + handle,
+          bottom + 3,
+          const Radius.circular(10),
+        ),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(
+          xs,
+          top + 1,
+          math.max(xs, xe),
+          bottom - 1,
+          const Radius.circular(3),
+        ),
+      );
     canvas.drawShadow(frame, StikioColors.encre, 2, false);
     canvas.drawPath(frame, Paint()..color = StikioColors.soleil);
 
@@ -490,14 +572,25 @@ class _TrimPainter extends CustomPainter {
       ..color = StikioColors.encre
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
-    for (final (cx, edge) in [(xs - handle / 2, TrimEdge.start), (xe + handle / 2, TrimEdge.end)]) {
+    for (final (cx, edge) in [
+      (xs - handle / 2, TrimEdge.start),
+      (xe + handle / 2, TrimEdge.end),
+    ]) {
       final hot = active == edge || active == TrimEdge.window;
       final len = hot ? 24.0 : 16.0;
-      canvas.drawLine(Offset(cx, mid - len / 2), Offset(cx, mid + len / 2), grip);
+      canvas.drawLine(
+        Offset(cx, mid - len / 2),
+        Offset(cx, mid + len / 2),
+        grip,
+      );
       if (fine && active == edge) {
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset(cx, mid), width: handle + 12, height: height + 16),
+            Rect.fromCenter(
+              center: Offset(cx, mid),
+              width: handle + 12,
+              height: height + 16,
+            ),
             const Radius.circular(12),
           ),
           Paint()
@@ -512,10 +605,17 @@ class _TrimPainter extends CustomPainter {
     if (px != null) {
       final x = px.clamp(trackLeft, trackRight).toDouble();
       final bar = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, mid), width: 3.5, height: height + 12),
+        Rect.fromCenter(
+          center: Offset(x, mid),
+          width: 3.5,
+          height: height + 12,
+        ),
         const Radius.circular(2),
       );
-      canvas.drawRRect(bar.shift(const Offset(0, 1)), Paint()..color = const Color(0x40000000));
+      canvas.drawRRect(
+        bar.shift(const Offset(0, 1)),
+        Paint()..color = const Color(0x40000000),
+      );
       canvas.drawRRect(bar, Paint()..color = StikioColors.white);
     }
   }
@@ -554,7 +654,11 @@ class _RulerPainter extends CustomPainter {
     for (var t = math.max(0, first); t <= last; t += 10) {
       final x = cx + (t - centerMs) / msPerPx;
       final len = t % 100 == 0 ? 14.0 : (t % 50 == 0 ? 9.0 : 5.0);
-      canvas.drawLine(Offset(x, base - len), Offset(x, base), t % 100 == 0 ? major : minor);
+      canvas.drawLine(
+        Offset(x, base - len),
+        Offset(x, base),
+        t % 100 == 0 ? major : minor,
+      );
     }
     canvas.drawLine(
       Offset(cx, base - 20),
@@ -567,5 +671,6 @@ class _RulerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RulerPainter old) => old.centerMs != centerMs || old.msPerPx != msPerPx;
+  bool shouldRepaint(_RulerPainter old) =>
+      old.centerMs != centerMs || old.msPerPx != msPerPx;
 }

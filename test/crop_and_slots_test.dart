@@ -1,4 +1,5 @@
 import 'package:stikio/l10n/app_localizations.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -24,7 +25,8 @@ Future<ui.Image> _solid(int w, int h) {
 Future<ByteData> _rgba(ui.Image img) async =>
     (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
 
-int _alpha(ByteData d, ui.Image img, int x, int y) => d.getUint8((y * img.width + x) * 4 + 3);
+int _alpha(ByteData d, ui.Image img, int x, int y) =>
+    d.getUint8((y * img.width + x) * 4 + 3);
 
 /// Image 512×512 de bruit : le pire cas pour le poids d'un sticker.
 Future<Uint8List> _noisePng() async {
@@ -34,9 +36,16 @@ Future<Uint8List> _noisePng() async {
     px[i] = i % 4 == 3 ? 255 : rnd.nextInt(256);
   }
   final done = Completer<ui.Image>();
-  ui.decodeImageFromPixels(px, 512, 512, ui.PixelFormat.rgba8888, done.complete);
+  ui.decodeImageFromPixels(
+    px,
+    512,
+    512,
+    ui.PixelFormat.rgba8888,
+    done.complete,
+  );
   final img = await done.future;
-  return (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+  return (await img.toByteData(format: ui.ImageByteFormat.png))!.buffer
+      .asUint8List();
 }
 
 void main() {
@@ -64,27 +73,38 @@ void main() {
   });
 
   test('refus WhatsApp traduit en français', () {
-    const r = AddPackResult(added: false, error: 'handleStickerPackPreviewResult/failed');
+    const r = AddPackResult(
+      added: false,
+      error: 'handleStickerPackPreviewResult/failed',
+    );
     expect(r.readableError, contains('trop lourd'));
     const cancel = AddPackResult(added: false, error: 'cancelled_or_failed');
     expect(cancel.readableError, isNull);
   });
 
-  test('icône du pack : redessinée en 96×96 quelle que soit la source', () async {
-    final src = await _solid(512, 512);
-    final png = (await src.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
-    final tray = await StickerRenderer.trayPng(png);
-    final b = ByteData.sublistView(tray);
-    expect(b.getUint32(16), StickerRenderer.trayIconSize); // largeur (IHDR)
-    expect(b.getUint32(20), StickerRenderer.trayIconSize); // hauteur
-    expect(tray.length, lessThan(50 * 1024));
-  });
+  test(
+    'icône du pack : redessinée en 96×96 quelle que soit la source',
+    () async {
+      final src = await _solid(512, 512);
+      final png = (await src.toByteData(format: ui.ImageByteFormat.png))!.buffer
+          .asUint8List();
+      final tray = await StickerRenderer.trayPng(png);
+      final b = ByteData.sublistView(tray);
+      expect(b.getUint32(16), StickerRenderer.trayIconSize); // largeur (IHDR)
+      expect(b.getUint32(20), StickerRenderer.trayIconSize); // hauteur
+      expect(tray.length, lessThan(50 * 1024));
+    },
+  );
 
   group('CropShapes', () {
     test('cercle : sortie carrée, coins transparents, centre opaque', () async {
       final src = await _solid(400, 200);
       // Cadre carré en pixels : 0.5 de la largeur (200 px) × toute la hauteur.
-      final out = await CropShapes.frame(src, const Rect.fromLTWH(0.25, 0, 0.5, 1), oval: true);
+      final out = await CropShapes.frame(
+        src,
+        const Rect.fromLTWH(0.25, 0, 0.5, 1),
+        oval: true,
+      );
       expect(out.width, 200);
       expect(out.height, 200);
       final d = await _rgba(out);
@@ -96,7 +116,10 @@ void main() {
 
     test('rectangle : garde tout le cadre', () async {
       final src = await _solid(300, 300);
-      final out = await CropShapes.frame(src, const Rect.fromLTWH(0.1, 0.1, 0.5, 0.3));
+      final out = await CropShapes.frame(
+        src,
+        const Rect.fromLTWH(0.1, 0.1, 0.5, 0.3),
+      );
       expect(out.width, 150);
       expect(out.height, 90);
       final d = await _rgba(out);
@@ -121,8 +144,12 @@ void main() {
   });
 
   group('Écran de découpe', () {
-    Finder imageFinder() =>
-        find.descendant(of: find.byType(AspectRatio), matching: find.byType(CustomPaint)).first;
+    Finder imageFinder() => find
+        .descendant(
+          of: find.byType(AspectRatio),
+          matching: find.byType(CustomPaint),
+        )
+        .first;
 
     Future<Rect> open(WidgetTester tester, String mode) async {
       tester.view.physicalSize = const Size(800, 1400);
@@ -131,9 +158,12 @@ void main() {
       final src = (await tester.runAsync(() => _solid(200, 200)))!;
       await tester.pumpWidget(
         MaterialApp(
-        locale: const Locale('fr'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,theme: buildStikioTheme(), home: CropCutDialog(image: src)),
+          locale: const Locale('fr'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: buildStikioTheme(),
+          home: CropCutDialog(image: src),
+        ),
       );
       await tester.tap(find.text(mode));
       await tester.pumpAndSettle();
@@ -146,7 +176,9 @@ void main() {
         .map((e) => (e.widget as Text).data)
         .join();
 
-    testWidgets('polygone : chaque touche pose un coin, l’image ne bouge pas', (tester) async {
+    testWidgets('polygone : chaque touche pose un coin, l’image ne bouge pas', (
+      tester,
+    ) async {
       final box = await open(tester, 'Polygone');
       expect(hint(tester), contains('0/3'));
 
@@ -168,7 +200,9 @@ void main() {
       expect(hint(tester), contains('2/3'));
     });
 
-    testWidgets('polygone incomplet : on reste sur l’écran avec un conseil', (tester) async {
+    testWidgets('polygone incomplet : on reste sur l’écran avec un conseil', (
+      tester,
+    ) async {
       final box = await open(tester, 'Polygone');
       await tester.tapAt(box.center);
       await tester.pumpAndSettle();

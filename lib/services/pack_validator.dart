@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:typed_data';
 
 import '../models/sticker_models.dart';
@@ -54,16 +55,17 @@ class PackValidator {
     if (n < StickerPack.minStickers) {
       issues.add(PackIssue(IssueLevel.error, tr.pvEmpty));
     } else if (n < StickerPack.whatsappDocMinStickers) {
-      issues.add(PackIssue(
-        IssueLevel.warning,
-        tr.pvDocMin(StickerPack.whatsappDocMinStickers, n),
-      ));
+      issues.add(
+        PackIssue(
+          IssueLevel.warning,
+          tr.pvDocMin(StickerPack.whatsappDocMinStickers, n),
+        ),
+      );
     }
     if (n > StickerPack.maxStickers) {
-      issues.add(PackIssue(
-        IssueLevel.error,
-        tr.pvMax(StickerPack.maxStickers, n),
-      ));
+      issues.add(
+        PackIssue(IssueLevel.error, tr.pvMax(StickerPack.maxStickers, n)),
+      );
     }
     if (pack.name.trim().isEmpty) {
       issues.add(PackIssue(IssueLevel.error, tr.pvNeedName));
@@ -75,7 +77,8 @@ class PackValidator {
     } else if (pack.publisher.length > StickerPack.maxNameLength) {
       issues.add(PackIssue(IssueLevel.error, tr.pvAuthorLong));
     }
-    if (!_identifierChars.hasMatch(pack.identifier) || pack.identifier.length > 128) {
+    if (!_identifierChars.hasMatch(pack.identifier) ||
+        pack.identifier.length > 128) {
       issues.add(PackIssue(IssueLevel.error, tr.pvBadId));
     }
 
@@ -87,21 +90,18 @@ class PackValidator {
       } else {
         final len = await tray.length();
         if (len > trayMaxBytes) {
-          issues.add(PackIssue(
-            IssueLevel.warning,
-            tr.pvTrayHeavy(_kb(len)),
-          ));
+          issues.add(PackIssue(IssueLevel.warning, tr.pvTrayHeavy(_kb(len))));
         }
-        final dims = _pngSize(await tray.openRead(0, 32).fold<List<int>>(
-              <int>[],
-              (a, b) => a..addAll(b),
-            ));
+        final dims = _pngSize(
+          await tray
+              .openRead(0, 32)
+              .fold<List<int>>(<int>[], (a, b) => a..addAll(b)),
+        );
         if (dims != null &&
-            (dims.$1 != dims.$2 || dims.$1 < trayMinSide || dims.$1 > trayMaxSide)) {
-          issues.add(PackIssue(
-            IssueLevel.error,
-            tr.pvTraySquare,
-          ));
+            (dims.$1 != dims.$2 ||
+                dims.$1 < trayMinSide ||
+                dims.$1 > trayMaxSide)) {
+          issues.add(PackIssue(IssueLevel.error, tr.pvTraySquare));
         }
       }
     }
@@ -113,64 +113,79 @@ class PackValidator {
       final label = tr.pvSticker(i + 1);
       final f = store.fileOf(pack, s);
       if (!await f.exists()) {
-        issues.add(PackIssue(IssueLevel.error, tr.pvFileMissing(label), stickerId: s.id));
+        issues.add(
+          PackIssue(IssueLevel.error, tr.pvFileMissing(label), stickerId: s.id),
+        );
         continue;
       }
       final Uint8List bytes = await f.readAsBytes();
       final info = WebpInfo.parse(bytes);
       if (!info.valid) {
-        issues.add(PackIssue(IssueLevel.error, tr.pvNotWebp(label), stickerId: s.id));
+        issues.add(
+          PackIssue(IssueLevel.error, tr.pvNotWebp(label), stickerId: s.id),
+        );
         continue;
       }
       if (info.width != 512 || info.height != 512) {
-        issues.add(PackIssue(
-          IssueLevel.error,
-          tr.pvWrongSize(label, info.width, info.height),
-          stickerId: s.id,
-        ));
+        issues.add(
+          PackIssue(
+            IssueLevel.error,
+            tr.pvWrongSize(label, info.width, info.height),
+            stickerId: s.id,
+          ),
+        );
       }
       if (info.animated) {
         animatedCount++;
         if (bytes.length > animatedMaxBytes) {
-          issues.add(PackIssue(
-            IssueLevel.error,
-            tr.pvAnimHeavy(label, _kb(bytes.length)),
-            stickerId: s.id,
-          ));
+          issues.add(
+            PackIssue(
+              IssueLevel.error,
+              tr.pvAnimHeavy(label, _kb(bytes.length)),
+              stickerId: s.id,
+            ),
+          );
         }
-        if (info.frameDurationsMs.isNotEmpty && info.minFrameDurationMs < minFrameMs) {
-          issues.add(PackIssue(
-            IssueLevel.error,
-            tr.pvFrameShort(label),
-            stickerId: s.id,
-          ));
+        if (info.frameDurationsMs.isNotEmpty &&
+            info.minFrameDurationMs < minFrameMs) {
+          issues.add(
+            PackIssue(
+              IssueLevel.error,
+              tr.pvFrameShort(label),
+              stickerId: s.id,
+            ),
+          );
         }
         if (info.totalDurationMs > maxAnimationMs) {
-          issues.add(PackIssue(
-            IssueLevel.error,
-            tr.pvAnimLong(label, (info.totalDurationMs / 1000).toStringAsFixed(1)),
-            stickerId: s.id,
-          ));
+          issues.add(
+            PackIssue(
+              IssueLevel.error,
+              tr.pvAnimLong(
+                label,
+                (info.totalDurationMs / 1000).toStringAsFixed(1),
+              ),
+              stickerId: s.id,
+            ),
+          );
         }
       } else if (bytes.length > staticMaxBytes) {
-        issues.add(PackIssue(
-          IssueLevel.error,
-          tr.pvStaticHeavy(label, _kb(bytes.length)),
-          stickerId: s.id,
-        ));
+        issues.add(
+          PackIssue(
+            IssueLevel.error,
+            tr.pvStaticHeavy(label, _kb(bytes.length)),
+            stickerId: s.id,
+          ),
+        );
       }
       if (s.emojis.isEmpty || s.emojis.length > StickerItem.maxEmojis) {
-        issues.add(PackIssue(
-          IssueLevel.error,
-          tr.pvEmojiCount(label),
-          stickerId: s.id,
-        ));
-      } else if (s.emojis.length == 1 && s.emojis.first == StickerItem.defaultEmojis.first) {
-        issues.add(PackIssue(
-          IssueLevel.warning,
-          tr.pvEmojiPick(label),
-          stickerId: s.id,
-        ));
+        issues.add(
+          PackIssue(IssueLevel.error, tr.pvEmojiCount(label), stickerId: s.id),
+        );
+      } else if (s.emojis.length == 1 &&
+          s.emojis.first == StickerItem.defaultEmojis.first) {
+        issues.add(
+          PackIssue(IssueLevel.warning, tr.pvEmojiPick(label), stickerId: s.id),
+        );
       }
     }
 
@@ -190,36 +205,34 @@ class PackValidator {
         final s = pack.stickers[i];
         final label = tr.pvSticker(i + 1);
         if (store.waSoundOf(pack, s) == null) {
-          issues.add(PackIssue(
-            IssueLevel.warning,
-            tr.pvSoundNotConverted(label),
-            stickerId: s.id,
-          ));
+          issues.add(
+            PackIssue(
+              IssueLevel.warning,
+              tr.pvSoundNotConverted(label),
+              stickerId: s.id,
+            ),
+          );
           continue;
         }
         if (checks.isEmpty) continue; // contrôle natif indisponible
         final c = byFile[s.file];
         if (c == null || !c.ok) {
-          issues.add(PackIssue(
-            IssueLevel.warning,
-            tr.pvSoundBad(label, c?.error ?? tr.pvUnreadable),
-            stickerId: s.id,
-          ));
+          issues.add(
+            PackIssue(
+              IssueLevel.warning,
+              tr.pvSoundBad(label, c?.error ?? tr.pvUnreadable),
+              stickerId: s.id,
+            ),
+          );
         }
       }
     }
 
     if (animatedCount > 0 && animatedCount < n) {
-      issues.add(PackIssue(
-        IssueLevel.error,
-        tr.pvMixed,
-      ));
+      issues.add(PackIssue(IssueLevel.error, tr.pvMixed));
     }
     if (n >= StickerPack.whatsappDocMinStickers && n < 6) {
-      issues.add(PackIssue(
-        IssueLevel.warning,
-        tr.pvTip,
-      ));
+      issues.add(PackIssue(IssueLevel.warning, tr.pvTip));
     }
 
     return PackReport(issues);
@@ -230,8 +243,11 @@ class PackValidator {
   /// Largeur/hauteur depuis l'en-tête IHDR d'un PNG.
   static (int, int)? _pngSize(List<int> b) {
     if (b.length < 24) return null;
-    if (b[0] != 0x89 || b[1] != 0x50 || b[2] != 0x4E || b[3] != 0x47) return null;
-    int be(int o) => (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+    if (b[0] != 0x89 || b[1] != 0x50 || b[2] != 0x4E || b[3] != 0x47) {
+      return null;
+    }
+    int be(int o) =>
+        (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
     return (be(16), be(20));
   }
 }

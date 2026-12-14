@@ -19,7 +19,10 @@ void main() {
         final end = src.indexOf('child:', m.end);
         if (end < 0) continue;
         final args = src.substring(m.end, end);
-        if (!args.contains('excludeSemantics: true') || !args.contains('button: true')) continue;
+        if (!args.contains('excludeSemantics: true') ||
+            !args.contains('button: true')) {
+          continue;
+        }
         if (!args.contains('onTap:')) {
           final line = '\n'.allMatches(src.substring(0, m.start)).length + 1;
           missing.add('${file.path}:$line');

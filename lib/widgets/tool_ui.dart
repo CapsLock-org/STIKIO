@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -25,16 +26,23 @@ const List<Color> kStikioPalette = [
   Color(0xFF8B5A2B),
 ];
 
-TextStyle _label({required bool strong, required Color color, double size = 11.5}) =>
-    GoogleFonts.dmSans(
-      fontSize: size,
-      height: 1.2,
-      fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
-      color: color,
-    );
+TextStyle _label({
+  required bool strong,
+  required Color color,
+  double size = 11.5,
+}) => GoogleFonts.dmSans(
+  fontSize: size,
+  height: 1.2,
+  fontWeight: strong ? FontWeight.w800 : FontWeight.w600,
+  color: color,
+);
 
 class ToolBarItem {
-  const ToolBarItem({required this.icon, required this.label, this.dot = false});
+  const ToolBarItem({
+    required this.icon,
+    required this.label,
+    this.dot = false,
+  });
   final IconData icon;
   final String label;
 
@@ -63,8 +71,7 @@ class EditorToolBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        for (var i = 0; i < items.length; i++)
-          Expanded(child: _wrap(i)),
+        for (var i = 0; i < items.length; i++) Expanded(child: _wrap(i)),
       ],
     );
   }
@@ -85,7 +92,11 @@ extension on EditorToolBar {
 }
 
 class _ToolBarButton extends StatelessWidget {
-  const _ToolBarButton({required this.item, required this.selected, required this.onTap});
+  const _ToolBarButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
   final ToolBarItem item;
   final bool selected;
   final VoidCallback onTap;
@@ -131,7 +142,10 @@ class _ToolBarButton extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: StikioColors.soleil,
                             shape: BoxShape.circle,
-                            border: Border.all(color: StikioColors.white, width: 1.5),
+                            border: Border.all(
+                              color: StikioColors.white,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
@@ -242,12 +256,18 @@ class ToolTile extends StatelessWidget {
                     ? SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.4, color: fg),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.4,
+                          color: fg,
+                        ),
                       )
                     : preview ??
-                        (emoji != null
-                            ? Text(emoji!, style: const TextStyle(fontSize: 25))
-                            : Icon(icon, size: 24, color: fg)),
+                          (emoji != null
+                              ? Text(
+                                  emoji!,
+                                  style: const TextStyle(fontSize: 25),
+                                )
+                              : Icon(icon, size: 24, color: fg)),
               ),
               const SizedBox(height: 5),
               Text(
@@ -351,10 +371,16 @@ class ColorDots extends StatelessWidget {
               decoration: BoxDecoration(
                 color: c ?? StikioColors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: StikioColors.encre.withValues(alpha: 0.14)),
+                border: Border.all(
+                  color: StikioColors.encre.withValues(alpha: 0.14),
+                ),
               ),
               child: c == null
-                  ? const Icon(Icons.block_rounded, size: 18, color: StikioColors.erreur)
+                  ? const Icon(
+                      Icons.block_rounded,
+                      size: 18,
+                      color: StikioColors.erreur,
+                    )
                   : null,
             ),
           ),
@@ -366,10 +392,7 @@ class ColorDots extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
-        children: [
-          if (allowNone) dot(null),
-          for (final c in colors) dot(c),
-        ],
+        children: [if (allowNone) dot(null), for (final c in colors) dot(c)],
       ),
     );
   }
@@ -439,7 +462,11 @@ class CompactSlider extends StatelessWidget {
               child: Text(
                 valueText!,
                 textAlign: TextAlign.right,
-                style: _label(strong: true, color: StikioColors.encreDouce, size: 12.5),
+                style: _label(
+                  strong: true,
+                  color: StikioColors.encreDouce,
+                  size: 12.5,
+                ),
               ),
             ),
         ],
@@ -485,15 +512,21 @@ class SegmentTabs extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: i == selected ? StikioColors.encre : Colors.transparent,
+                      color: i == selected
+                          ? StikioColors.encre
+                          : Colors.transparent,
                       borderRadius: BorderRadius.circular(StikioRadius.pill),
                     ),
                     child: Text(
                       labels[i],
                       style: GoogleFonts.dmSans(
                         fontSize: 14,
-                        fontWeight: i == selected ? FontWeight.w700 : FontWeight.w600,
-                        color: i == selected ? StikioColors.white : StikioColors.encreDouce,
+                        fontWeight: i == selected
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                        color: i == selected
+                            ? StikioColors.white
+                            : StikioColors.encreDouce,
                       ),
                     ),
                   ),
@@ -552,7 +585,11 @@ class OptionChip extends StatelessWidget {
                 Text(leading!, style: const TextStyle(fontSize: 16)),
                 const SizedBox(width: 5),
               ] else if (icon != null) ...[
-                Icon(icon, size: 17, color: selected ? StikioColors.white : StikioColors.encre),
+                Icon(
+                  icon,
+                  size: 17,
+                  color: selected ? StikioColors.white : StikioColors.encre,
+                ),
                 const SizedBox(width: 5),
               ],
               Text(

@@ -28,13 +28,19 @@ void main() {
     });
 
     test('une version bloquée ne joue pas les sons', () {
-      const ok = WhatsAppSoundInfo(target: WhatsAppTarget.consumer, version: '2.26.48.74');
+      const ok = WhatsAppSoundInfo(
+        target: WhatsAppTarget.consumer,
+        version: '2.26.48.74',
+      );
       const refused = WhatsAppSoundInfo(
         target: WhatsAppTarget.business,
         version: '2.26.48.77',
         blocked: true,
       );
-      const old = WhatsAppSoundInfo(target: WhatsAppTarget.business, version: '2.26.47.79');
+      const old = WhatsAppSoundInfo(
+        target: WhatsAppTarget.business,
+        version: '2.26.47.79',
+      );
       expect(ok.playsPackSounds, isTrue);
       expect(refused.playsPackSounds, isFalse);
       expect(old.playsPackSounds, isFalse);
@@ -59,7 +65,11 @@ void main() {
         'already_added',
         null,
       ]) {
-        expect(AddPackResult(added: false, error: e).rejectedByWhatsApp, isFalse, reason: '$e');
+        expect(
+          AddPackResult(added: false, error: e).rejectedByWhatsApp,
+          isFalse,
+          reason: '$e',
+        );
       }
       expect(const AddPackResult(added: true).rejectedByWhatsApp, isFalse);
     });
@@ -81,13 +91,23 @@ void main() {
     });
 
     test('ancien contents.json sans son WhatsApp', () {
-      final s = StickerItem.fromJson({'id': '1', 'file': 's_1.webp', 'audio': 'audio/a.m4a'});
+      final s = StickerItem.fromJson({
+        'id': '1',
+        'file': 's_1.webp',
+        'audio': 'audio/a.m4a',
+      });
       expect(s.sound, isNull);
       expect(s.toJson().containsKey('sound'), isFalse);
     });
 
     test('withSound garde le reste du sticker', () {
-      final s = StickerItem(id: '7', file: 's_7.webp', emojis: ['😂'], label: 'GG', audio: 'audio/x.m4a');
+      final s = StickerItem(
+        id: '7',
+        file: 's_7.webp',
+        emojis: ['😂'],
+        label: 'GG',
+        audio: 'audio/x.m4a',
+      );
       final t = s.withSound('snd_7_1.opus');
       expect(t.sound, 'snd_7_1.opus');
       expect(t.emojis, ['😂']);

@@ -29,9 +29,9 @@ Future<_State> _pump(
   final st = _State(start, end);
   await tester.pumpWidget(
     MaterialApp(
-        locale: const Locale('fr'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+      locale: const Locale('fr'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: buildStikioTheme(),
       home: Scaffold(
         body: Center(
@@ -63,7 +63,8 @@ Future<_State> _pump(
 /// Point de la frise à l'instant [ms] (au milieu de la bande de vignettes).
 Offset _at(WidgetTester tester, double x) {
   final origin = tester.getTopLeft(find.byType(TrimTimeline));
-  return origin + Offset(x, TrimTimeline.topHeight + 6 + TrimTimeline.stripHeight / 2);
+  return origin +
+      Offset(x, TrimTimeline.topHeight + 6 + TrimTimeline.stripHeight / 2);
 }
 
 double _x(int ms, int duration) => _handle + ms / duration * _track;
@@ -91,7 +92,10 @@ void main() {
 
   testWidgets('le début ne dépasse pas la fin moins 300 ms', (tester) async {
     final st = await _pump(tester);
-    await tester.dragFrom(_at(tester, _x(1000, 10000) - _handle / 2), const Offset(300, 0));
+    await tester.dragFrom(
+      _at(tester, _x(1000, 10000) - _handle / 2),
+      const Offset(300, 0),
+    );
     await tester.pumpAndSettle();
     expect(st.start, 3700);
     expect(st.end, 4000);
@@ -99,13 +103,18 @@ void main() {
 
   testWidgets('la fin est limitée à 5 s après le début', (tester) async {
     final st = await _pump(tester);
-    await tester.dragFrom(_at(tester, _x(4000, 10000) + _handle / 2), const Offset(300, 0));
+    await tester.dragFrom(
+      _at(tester, _x(4000, 10000) + _handle / 2),
+      const Offset(300, 0),
+    );
     await tester.pumpAndSettle();
     expect(st.start, 1000);
     expect(st.end, 6000);
   });
 
-  testWidgets('glisser le passage le décale sans changer sa durée', (tester) async {
+  testWidgets('glisser le passage le décale sans changer sa durée', (
+    tester,
+  ) async {
     final st = await _pump(tester);
     final mid = (_x(1000, 10000) + _x(4000, 10000)) / 2;
     await tester.dragFrom(_at(tester, mid), const Offset(_track / 10, 0));
@@ -115,11 +124,15 @@ void main() {
     expect(st.edits, [TrimEdge.window]);
   });
 
-  testWidgets('appui long : réglage fin, 2 ms par point, avec la règle', (tester) async {
+  testWidgets('appui long : réglage fin, 2 ms par point, avec la règle', (
+    tester,
+  ) async {
     final st = await _pump(tester);
     expect(find.byKey(const ValueKey('trim-hint')), findsOneWidget);
 
-    final gesture = await tester.startGesture(_at(tester, _x(4000, 10000) + _handle / 2));
+    final gesture = await tester.startGesture(
+      _at(tester, _x(4000, 10000) + _handle / 2),
+    );
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.byKey(const ValueKey('trim-fine')), findsOneWidget);
     expect(find.byKey(const ValueKey('trim-hint')), findsNothing);
@@ -143,7 +156,9 @@ void main() {
     expect(find.byKey(const ValueKey('trim-hint')), findsOneWidget);
   });
 
-  testWidgets('toucher hors du passage place la tête de lecture', (tester) async {
+  testWidgets('toucher hors du passage place la tête de lecture', (
+    tester,
+  ) async {
     final st = await _pump(tester);
     await tester.tapAt(_at(tester, _x(8000, 10000)));
     await tester.pumpAndSettle();
@@ -155,10 +170,16 @@ void main() {
   testWidgets('lecteur d’écran : ±100 ms sur une poignée', (tester) async {
     final semantics = tester.ensureSemantics();
     final st = await _pump(tester);
-    tester.semantics.performAction(find.semantics.byLabel('Fin'), SemanticsAction.increase);
+    tester.semantics.performAction(
+      find.semantics.byLabel('Fin'),
+      SemanticsAction.increase,
+    );
     await tester.pumpAndSettle();
     expect(st.end, 4100);
-    tester.semantics.performAction(find.semantics.byLabel('Début'), SemanticsAction.decrease);
+    tester.semantics.performAction(
+      find.semantics.byLabel('Début'),
+      SemanticsAction.decrease,
+    );
     await tester.pumpAndSettle();
     expect(st.start, 900);
     semantics.dispose();

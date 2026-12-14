@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -14,7 +15,11 @@ import 'whatsapp_service.dart';
 
 /// Passage d'une vidéo locale.
 class VideoClip {
-  const VideoClip({required this.path, required this.startMs, required this.endMs});
+  const VideoClip({
+    required this.path,
+    required this.startMs,
+    required this.endMs,
+  });
 
   final String path;
   final int startMs;
@@ -53,10 +58,20 @@ class MediaImport {
 
   static final ImagePicker _picker = ImagePicker();
 
-  static const _videoExtensions = ['.mp4', '.mov', '.3gp', '.webm', '.mkv', '.m4v', '.avi'];
+  static const _videoExtensions = [
+    '.mp4',
+    '.mov',
+    '.3gp',
+    '.webm',
+    '.mkv',
+    '.m4v',
+    '.avi',
+  ];
 
   static bool isVideo(String path, {String? mimeType}) {
-    if (mimeType != null && mimeType.isNotEmpty) return mimeType.startsWith('video/');
+    if (mimeType != null && mimeType.isNotEmpty) {
+      return mimeType.startsWith('video/');
+    }
     final p = path.toLowerCase();
     return _videoExtensions.any(p.endsWith);
   }
@@ -66,7 +81,9 @@ class MediaImport {
     // Sans maxWidth : image_picker ré-encoderait un GIF en image fixe.
     final x = await _picker.pickMedia();
     if (x == null || !context.mounted) return null;
-    if (isVideo(x.path, mimeType: x.mimeType)) return fromVideo(context, x.path);
+    if (isVideo(x.path, mimeType: x.mimeType)) {
+      return fromVideo(context, x.path);
+    }
     final bytes = await x.readAsBytes();
     await discardPicked(x.path);
     return fromImageBytes(bytes);
@@ -126,7 +143,8 @@ class MediaImport {
   }
 
   /// Rouvre « Couper » sur le passage déjà choisi (depuis le studio).
-  static Future<StickerSource?> retrim(BuildContext context, VideoClip clip) => fromVideo(
+  static Future<StickerSource?> retrim(BuildContext context, VideoClip clip) =>
+      fromVideo(
         context,
         clip.path,
         startMs: clip.startMs,
@@ -138,16 +156,26 @@ class MediaImport {
   /// (une vidéo de galerie y est copiée en entier). Ne touche jamais un
   /// fichier hors de ce cache.
   static Future<void> discardPicked(String? path) async {
-    if (path == null || path.isEmpty || path.split(Platform.pathSeparator).contains('..')) return;
+    if (path == null ||
+        path.isEmpty ||
+        path.split(Platform.pathSeparator).contains('..')) {
+      return;
+    }
     try {
-      final cache = Directory((await getTemporaryDirectory()).path).absolute.path;
-      final prefix = cache.endsWith(Platform.pathSeparator) ? cache : '$cache${Platform.pathSeparator}';
+      final cache = Directory((await getTemporaryDirectory()).path)
+          .absolute
+          .path;
+      final prefix = cache.endsWith(Platform.pathSeparator)
+          ? cache
+          : '$cache${Platform.pathSeparator}';
       if (!path.startsWith(prefix)) return;
       final file = File(path);
       if (await file.exists()) await file.delete();
       // image_picker range chaque copie dans un sous-dossier à usage unique.
       final dir = file.parent;
-      if (dir.parent.absolute.path == cache && await dir.exists() && await dir.list().isEmpty) {
+      if (dir.parent.absolute.path == cache &&
+          await dir.exists() &&
+          await dir.list().isEmpty) {
         await dir.delete();
       }
     } catch (_) {
@@ -155,20 +183,30 @@ class MediaImport {
     }
   }
 
-  static final RegExp _pickerDir =
-      RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
-  static final RegExp _pickerFile = RegExp(r'^(scaled_|image_picker).*\.(jpe?g|png|webp|gif|heic)$');
+  static final RegExp _pickerDir = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  );
+  static final RegExp _pickerFile = RegExp(
+    r'^(scaled_|image_picker).*\.(jpe?g|png|webp|gif|heic)$',
+  );
 
   /// Au démarrage : supprime les copies d'image_picker laissées en cache par
   /// une séance interrompue (dossiers nommés par un UUID, photos « scaled_ » /
   /// « image_picker »). Seulement au-delà de [olderThan], jamais ce qui sert.
-  static Future<void> sweepPickerCache({Duration olderThan = const Duration(hours: 1)}) async {
+  static Future<void> sweepPickerCache({
+    Duration olderThan = const Duration(hours: 1),
+  }) async {
     try {
       final cache = Directory((await getTemporaryDirectory()).path);
       final limit = DateTime.now().subtract(olderThan);
       await for (final e in cache.list(followLinks: false)) {
-        final name = e.uri.pathSegments.lastWhere((s) => s.isNotEmpty, orElse: () => '');
-        final match = e is Directory ? _pickerDir.hasMatch(name) : _pickerFile.hasMatch(name);
+        final name = e.uri.pathSegments.lastWhere(
+          (s) => s.isNotEmpty,
+          orElse: () => '',
+        );
+        final match = e is Directory
+            ? _pickerDir.hasMatch(name)
+            : _pickerFile.hasMatch(name);
         if (!match) continue;
         if ((await e.stat()).modified.isAfter(limit)) continue;
         await e.delete(recursive: true);
@@ -186,7 +224,10 @@ class MediaImport {
     if (count > 1) {
       final d = await StickerRenderer.decodeFrames(bytes);
       if (d.frames.length > 1) {
-        return StickerSource(frames: d.frames, frameDurationMs: d.frameDurationMs);
+        return StickerSource(
+          frames: d.frames,
+          frameDurationMs: d.frameDurationMs,
+        );
       }
     }
     return StickerSource(frames: [await decodeStill(bytes)], isPhoto: true);
@@ -195,7 +236,10 @@ class MediaImport {
   /// Décodage complet (orientation EXIF appliquée par le moteur), puis
   /// réduction à [maxSide] : une taille cible au décodage déformerait une
   /// photo pivotée par EXIF sur certains moteurs.
-  static Future<ui.Image> decodeStill(Uint8List bytes, {int maxSide = 1600}) async {
+  static Future<ui.Image> decodeStill(
+    Uint8List bytes, {
+    int maxSide = 1600,
+  }) async {
     final img = await StickerRenderer.decode(bytes);
     final big = math.max(img.width, img.height);
     if (big <= maxSide) return img;

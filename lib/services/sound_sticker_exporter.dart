@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -57,7 +58,8 @@ class SoundStickerExporter {
         onProgress?.call(0.75 * (i + 1) / decoded.frames.length);
       }
       final tmp = await getTemporaryDirectory();
-      final out = '${tmp.path}/Stikio_son_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final out =
+          '${tmp.path}/Stikio_son_${DateTime.now().millisecondsSinceEpoch}.mp4';
       final r = await SoundEngine.finishVideo(
         session,
         outputPath: out,
@@ -76,14 +78,22 @@ class SoundStickerExporter {
   }
 
   /// Image opaque side×side (RGBA) : fond + sticker centré.
-  static Future<Uint8List> composeFrame(ui.Image frame, Color background) async {
+  static Future<Uint8List> composeFrame(
+    ui.Image frame,
+    Color background,
+  ) async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     canvas.drawRect(
       Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble()),
       Paint()..color = background.withValues(alpha: 1),
     );
-    final box = Rect.fromLTWH(padding, padding, side - 2 * padding, side - 2 * padding);
+    final box = Rect.fromLTWH(
+      padding,
+      padding,
+      side - 2 * padding,
+      side - 2 * padding,
+    );
     final fitted = applyBoxFit(
       BoxFit.contain,
       Size(frame.width.toDouble(), frame.height.toDouble()),

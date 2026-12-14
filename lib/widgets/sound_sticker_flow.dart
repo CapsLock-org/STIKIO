@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -35,8 +36,13 @@ Future<void> offerSoundSticker(
   // WhatsApp 2.26.48.10+ garde le son dans le pack : rien à proposer.
   final apps = await WhatsAppService.soundInfo();
   final preferred = store.preferredWhatsApp;
-  final relevant = preferred != null && apps.containsKey(preferred) ? [apps[preferred]!] : apps.values;
-  if (relevant.any((a) => a.playsPackSounds) && store.waSoundOf(pack, sticker) != null) return;
+  final relevant = preferred != null && apps.containsKey(preferred)
+      ? [apps[preferred]!]
+      : apps.values;
+  if (relevant.any((a) => a.playsPackSounds) &&
+      store.waSoundOf(pack, sticker) != null) {
+    return;
+  }
   if (!context.mounted) return;
   final go = await showModalBottomSheet<bool>(
     context: context,
@@ -57,14 +63,20 @@ Future<void> offerSoundSticker(
                     color: StikioColors.lavande,
                     borderRadius: BorderRadius.circular(StikioRadius.lg),
                   ),
-                  child: Image.file(store.fileOf(pack, sticker), fit: BoxFit.contain),
+                  child: Image.file(
+                    store.fileOf(pack, sticker),
+                    fit: BoxFit.contain,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(ctx.l.ssYourStickerHasSound, style: StikioTypography.subtitle(ctx)),
+                      Text(
+                        ctx.l.ssYourStickerHasSound,
+                        style: StikioTypography.subtitle(ctx),
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         ctx.l.ssWhatsappMutes,
@@ -96,7 +108,13 @@ Future<void> offerSoundSticker(
     ),
   );
   if (go == true && context.mounted) {
-    await showSoundStickerSheet(context, store: store, pack: pack, sticker: sticker, snack: snack);
+    await showSoundStickerSheet(
+      context,
+      store: store,
+      pack: pack,
+      sticker: sticker,
+      snack: snack,
+    );
   }
 }
 
@@ -238,38 +256,46 @@ Future<void> _showWhatsAppGuide(
   required int durationMs,
   required SnackFn snack,
 }) {
-  final secs = (durationMs / 1000).toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.');
+  final secs = (durationMs / 1000)
+      .toStringAsFixed(1)
+      .replaceAll('.', tr.localeName == 'fr' ? ',' : '.');
   Widget step(int n, String title, String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(color: StikioColors.violet, shape: BoxShape.circle),
-              child: Text(
-                '$n',
-                style: const TextStyle(color: StikioColors.white, fontWeight: FontWeight.w800),
-              ),
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: StikioColors.violet,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            '$n',
+            style: const TextStyle(
+              color: StikioColors.white,
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Builder(
-                builder: (ctx) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: StikioTypography.bodyBold(ctx)),
-                    const SizedBox(height: 2),
-                    Text(text, style: StikioTypography.caption(ctx)),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      );
+        const SizedBox(width: 12),
+        Expanded(
+          child: Builder(
+            builder: (ctx) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: StikioTypography.bodyBold(ctx)),
+                const SizedBox(height: 2),
+                Text(text, style: StikioTypography.caption(ctx)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 
   return showModalBottomSheet<void>(
     context: context,
@@ -283,10 +309,16 @@ Future<void> _showWhatsAppGuide(
           children: [
             Row(
               children: [
-                const Icon(Icons.check_circle_rounded, color: StikioColors.succes),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  color: StikioColors.succes,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(ctx.l.ssVideoReady(secs), style: StikioTypography.subtitle(ctx)),
+                  child: Text(
+                    ctx.l.ssVideoReady(secs),
+                    style: StikioTypography.subtitle(ctx),
+                  ),
                 ),
               ],
             ),
@@ -301,9 +333,7 @@ Future<void> _showWhatsAppGuide(
             step(
               2,
               ctx.l.ssStep2Title,
-              durationMs > 5000
-                  ? ctx.l.ssStep2Long
-                  : ctx.l.ssStep2Short,
+              durationMs > 5000 ? ctx.l.ssStep2Long : ctx.l.ssStep2Short,
             ),
             step(3, ctx.l.ssStep3Title, ctx.l.ssStep3Body),
             Container(
@@ -316,7 +346,11 @@ Future<void> _showWhatsAppGuide(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.info_outline_rounded, size: 18, color: StikioColors.violet),
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 18,
+                    color: StikioColors.violet,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -393,7 +427,10 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Text(context.l.ssSoundVersion, style: StikioTypography.subtitle(context)),
+            Text(
+              context.l.ssSoundVersion,
+              style: StikioTypography.subtitle(context),
+            ),
             const SizedBox(height: 16),
             Center(
               child: AnimatedContainer(
@@ -408,14 +445,20 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
                 ),
                 child: Stack(
                   children: [
-                    Positioned.fill(child: Image.file(widget.file, fit: BoxFit.contain)),
+                    Positioned.fill(
+                      child: Image.file(widget.file, fit: BoxFit.contain),
+                    ),
                     const Positioned(
                       right: 0,
                       bottom: 0,
                       child: CircleAvatar(
                         radius: 14,
                         backgroundColor: StikioColors.encre,
-                        child: Icon(Icons.volume_up_rounded, size: 16, color: StikioColors.white),
+                        child: Icon(
+                          Icons.volume_up_rounded,
+                          size: 16,
+                          color: StikioColors.white,
+                        ),
                       ),
                     ),
                   ],
@@ -423,7 +466,10 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Text(context.l.ssBackground, style: StikioTypography.kicker(context)),
+            Text(
+              context.l.ssBackground,
+              style: StikioTypography.kicker(context),
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
@@ -440,7 +486,9 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
                         color: c,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _bg == c ? StikioColors.violet : StikioColors.lavande,
+                          color: _bg == c
+                              ? StikioColors.violet
+                              : StikioColors.lavande,
                           width: _bg == c ? 4 : 2,
                         ),
                       ),
@@ -453,7 +501,8 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               label: context.l.ssCreateInWhatsApp,
               icon: Icons.volume_up_rounded,
               expanded: true,
-              onPressed: () => Navigator.pop(context, (_SoundAction.whatsappSticker, _bg)),
+              onPressed: () =>
+                  Navigator.pop(context, (_SoundAction.whatsappSticker, _bg)),
             ),
             const SizedBox(height: 8),
             StickerButton(
@@ -462,7 +511,8 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               variant: StickerButtonVariant.secondary,
               height: 46,
               expanded: true,
-              onPressed: () => Navigator.pop(context, (_SoundAction.video, _bg)),
+              onPressed: () =>
+                  Navigator.pop(context, (_SoundAction.video, _bg)),
             ),
           ],
         ),

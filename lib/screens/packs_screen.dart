@@ -58,7 +58,6 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
 
   PackStore get store => widget.store;
 
-
   @override
   void initState() {
     super.initState();
@@ -118,7 +117,8 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final since = _savingSince;
     if (since == null) return;
-    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused) {
       _awayToSave = true;
       return;
     }
@@ -146,7 +146,10 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
         final shared = await ShareInbox.take();
         if (shared == null || !mounted) return;
         if (shared.link != null) {
-          final choice = await showLinkGuideSheet(context, source: shared.linkSource);
+          final choice = await showLinkGuideSheet(
+            context,
+            source: shared.linkSource,
+          );
           if (!mounted) return;
           if (choice == LinkGuideChoice.pick) {
             await _createFrom(CreateSource.video);
@@ -196,13 +199,19 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
 
   void _snack(String message, {bool isError = false, bool isSuccess = false}) {
     if (!mounted) return;
-    final bg = isError ? StikioColors.erreur : (isSuccess ? StikioColors.succes : StikioColors.encre);
+    final bg = isError
+        ? StikioColors.erreur
+        : (isSuccess ? StikioColors.succes : StikioColors.encre);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(backgroundColor: bg, content: Text(message)));
   }
 
-  Future<void> _openPack(StickerPack p, {String? justSavedId, bool syncOnOpen = false}) async {
+  Future<void> _openPack(
+    StickerPack p, {
+    String? justSavedId,
+    bool syncOnOpen = false,
+  }) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => PackScreen(
@@ -243,13 +252,23 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
-          StickerButton(label: ctx.l.create, height: 44, onPressed: () => Navigator.pop(ctx, true)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.l.cancel),
+          ),
+          StickerButton(
+            label: ctx.l.create,
+            height: 44,
+            onPressed: () => Navigator.pop(ctx, true),
+          ),
         ],
       ),
     );
     if (ok != true) return;
-    final p = await store.createPack(name: name.text, publisher: publisher.text);
+    final p = await store.createPack(
+      name: name.text,
+      publisher: publisher.text,
+    );
     if (mounted) _openPack(p);
   }
 
@@ -332,7 +351,13 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
   Future<void> _quickPublish(StickerPack p) async {
     setState(() => _publishingId = p.identifier);
     try {
-      await publishPackFlow(context, store: store, pack: p, snack: _snack, onDone: _refreshStatuses);
+      await publishPackFlow(
+        context,
+        store: store,
+        pack: p,
+        snack: _snack,
+        onDone: _refreshStatuses,
+      );
     } finally {
       if (mounted) setState(() => _publishingId = null);
     }
@@ -351,7 +376,10 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
           index: _tab,
           children: [
             _buildStickersTab(),
-            SoundsTab(library: widget.sounds, onCreate: (p) => _create(sound: p)),
+            SoundsTab(
+              library: widget.sounds,
+              onCreate: (p) => _create(sound: p),
+            ),
           ],
         ),
       ),
@@ -410,12 +438,18 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                     const Spacer(),
                     IconButton(
                       tooltip: context.l.language,
-                      icon: const Icon(Icons.translate_rounded, color: StikioColors.encre),
+                      icon: const Icon(
+                        Icons.translate_rounded,
+                        color: StikioColors.encre,
+                      ),
                       onPressed: () => showLanguageSheet(context),
                     ),
                     IconButton(
                       tooltip: context.l.newPack,
-                      icon: const Icon(Icons.create_new_folder_outlined, color: StikioColors.encre),
+                      icon: const Icon(
+                        Icons.create_new_folder_outlined,
+                        color: StikioColors.encre,
+                      ),
                       onPressed: _newPack,
                     ),
                   ],
@@ -423,7 +457,10 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
               ),
             ),
             if (packs.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: _buildEmpty(bottom))
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _buildEmpty(bottom),
+              )
             else
               SliverPadding(
                 padding: EdgeInsets.only(bottom: 16 + bottom),
@@ -470,7 +507,12 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
         icon: Icons.check_circle_rounded,
         background: StikioColors.succesBg,
         foreground: StikioColors.succes,
-        onTap: () => openPackInWhatsApp(context, store: store, status: status, snack: _snack),
+        onTap: () => openPackInWhatsApp(
+          context,
+          store: store,
+          status: status,
+          snack: _snack,
+        ),
       );
     } else if (p.isPublishable) {
       trailing = _PackPill(
@@ -503,7 +545,11 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
               children: [
                 Row(
                   children: [
-                    SizedBox(width: 48, height: 48, child: PackTrayThumb(store: store, pack: p)),
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: PackTrayThumb(store: store, pack: p),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -516,7 +562,9 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            p.animated ? context.l.stickerCountAnimated(n) : context.l.stickerCount(n),
+                            p.animated
+                                ? context.l.stickerCountAnimated(n)
+                                : context.l.stickerCount(n),
                             style: StikioTypography.caption(context),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -541,13 +589,16 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                                     padding: const EdgeInsets.all(4),
                                     decoration: BoxDecoration(
                                       color: StikioColors.papier,
-                                      borderRadius: BorderRadius.circular(StikioRadius.md),
+                                      borderRadius: BorderRadius.circular(
+                                        StikioRadius.md,
+                                      ),
                                     ),
                                     child: Image.file(
                                       store.fileOf(p, previews[i]),
                                       fit: BoxFit.contain,
                                       gaplessPlayback: true,
-                                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                                      errorBuilder: (_, _, _) =>
+                                          const SizedBox.shrink(),
                                     ),
                                   )
                                 : const SizedBox.shrink(),
@@ -602,7 +653,9 @@ class _PackPill extends StatelessWidget {
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(StikioRadius.pill),
-            boxShadow: relief == null ? null : [BoxShadow(color: relief!, offset: const Offset(0, 3))],
+            boxShadow: relief == null
+                ? null
+                : [BoxShadow(color: relief!, offset: const Offset(0, 3))],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -611,14 +664,20 @@ class _PackPill extends StatelessWidget {
                 SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2.2, color: foreground),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: foreground,
+                  ),
                 )
               else
                 Icon(icon, size: 18, color: foreground),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: StikioTypography.bodyBold(context, color: foreground).copyWith(fontSize: 14),
+                style: StikioTypography.bodyBold(
+                  context,
+                  color: foreground,
+                ).copyWith(fontSize: 14),
               ),
             ],
           ),

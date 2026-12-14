@@ -56,37 +56,37 @@ class StickerItem {
 
   /// Copie avec un autre son WhatsApp (null : aucun).
   StickerItem withSound(String? sound) => StickerItem(
-        id: id,
-        file: file,
-        emojis: emojis,
-        label: label,
-        audio: audio,
-        sound: sound,
-        animated: animated,
-        wrapped: wrapped,
-      );
+    id: id,
+    file: file,
+    emojis: emojis,
+    label: label,
+    audio: audio,
+    sound: sound,
+    animated: animated,
+    wrapped: wrapped,
+  );
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'file': file,
-        'emojis': emojis,
-        'label': label,
-        if (audio != null) 'audio': audio,
-        if (sound != null) 'sound': sound,
-        if (animated) 'animated': true,
-        if (wrapped) 'wrapped': true,
-      };
+    'id': id,
+    'file': file,
+    'emojis': emojis,
+    'label': label,
+    if (audio != null) 'audio': audio,
+    if (sound != null) 'sound': sound,
+    if (animated) 'animated': true,
+    if (wrapped) 'wrapped': true,
+  };
 
   factory StickerItem.fromJson(Map<String, dynamic> j) => StickerItem(
-        id: j['id'] as String,
-        file: j['file'] as String,
-        emojis: j['emojis'] is List ? List<String>.from(j['emojis'] as List) : null,
-        label: (j['label'] as String?) ?? '',
-        audio: j['audio'] as String?,
-        sound: j['sound'] as String?,
-        animated: (j['animated'] as bool?) ?? false,
-        wrapped: (j['wrapped'] as bool?) ?? false,
-      );
+    id: j['id'] as String,
+    file: j['file'] as String,
+    emojis: j['emojis'] is List ? List<String>.from(j['emojis'] as List) : null,
+    label: (j['label'] as String?) ?? '',
+    audio: j['audio'] as String?,
+    sound: j['sound'] as String?,
+    animated: (j['animated'] as bool?) ?? false,
+    wrapped: (j['wrapped'] as bool?) ?? false,
+  );
 }
 
 /// Un pack de stickers (ce que WhatsApp lit via le ContentProvider).
@@ -101,8 +101,8 @@ class StickerPack {
     this.trayStickerId,
     int? createdAt,
     List<StickerItem>? stickers,
-  })  : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
-        stickers = stickers ?? [];
+  }) : createdAt = createdAt ?? DateTime.now().millisecondsSinceEpoch,
+       stickers = stickers ?? [];
 
   /// Stikio laisse WhatsApp trancher : un pack s'envoie dès 1 sticker.
   /// (La doc WhatsApp annonce 3 minimum ; si WhatsApp refuse, son message
@@ -139,28 +139,28 @@ class StickerPack {
   }
 
   Map<String, dynamic> toJson() => {
-        'identifier': identifier,
-        'name': name,
-        'publisher': publisher,
-        'trayImageFile': trayImageFile,
-        'imageDataVersion': imageDataVersion.toString(),
-        'animated': animated,
-        if (trayStickerId != null) 'trayStickerId': trayStickerId,
-        'createdAt': createdAt,
-        'stickers': stickers.map((s) => s.toJson()).toList(),
-      };
+    'identifier': identifier,
+    'name': name,
+    'publisher': publisher,
+    'trayImageFile': trayImageFile,
+    'imageDataVersion': imageDataVersion.toString(),
+    'animated': animated,
+    if (trayStickerId != null) 'trayStickerId': trayStickerId,
+    'createdAt': createdAt,
+    'stickers': stickers.map((s) => s.toJson()).toList(),
+  };
 
   factory StickerPack.fromJson(Map<String, dynamic> j) => StickerPack(
-        identifier: j['identifier'] as String,
-        name: j['name'] as String,
-        publisher: j['publisher'] as String,
-        trayImageFile: (j['trayImageFile'] as String?) ?? 'tray.png',
-        imageDataVersion: int.tryParse('${j['imageDataVersion']}') ?? 1,
-        animated: (j['animated'] as bool?) ?? false,
-        trayStickerId: j['trayStickerId'] as String?,
-        createdAt: (j['createdAt'] as num?)?.toInt(),
-        stickers: ((j['stickers'] as List?) ?? const [])
-            .map((e) => StickerItem.fromJson(Map<String, dynamic>.from(e as Map)))
-            .toList(),
-      );
+    identifier: j['identifier'] as String,
+    name: j['name'] as String,
+    publisher: j['publisher'] as String,
+    trayImageFile: (j['trayImageFile'] as String?) ?? 'tray.png',
+    imageDataVersion: int.tryParse('${j['imageDataVersion']}') ?? 1,
+    animated: (j['animated'] as bool?) ?? false,
+    trayStickerId: j['trayStickerId'] as String?,
+    createdAt: (j['createdAt'] as num?)?.toInt(),
+    stickers: ((j['stickers'] as List?) ?? const [])
+        .map((e) => StickerItem.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+  );
 }

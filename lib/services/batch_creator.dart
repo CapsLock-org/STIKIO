@@ -81,6 +81,11 @@ class BatchCreator {
     } finally {
       if (created > 0) await store.commitBatch(pack);
     }
-    return BatchResult(created: created, aiCut: aiCut, failed: failed, skippedFull: skipped);
+    return BatchResult(
+      created: created,
+      aiCut: aiCut,
+      failed: failed,
+      skippedFull: skipped,
+    );
   }
 }

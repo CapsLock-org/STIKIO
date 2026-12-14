@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/stikio_theme.dart';
@@ -125,16 +126,16 @@ class StickerTextLayer {
   StickerTextStyleType styleType;
 
   StickerTextLayer copy() => StickerTextLayer(
-        id: id,
-        text: text,
-        offset: offset,
-        scale: scale,
-        rotation: rotation,
-        color: color,
-        accentColor: accentColor,
-        font: font,
-        styleType: styleType,
-      );
+    id: id,
+    text: text,
+    offset: offset,
+    scale: scale,
+    rotation: rotation,
+    color: color,
+    accentColor: accentColor,
+    font: font,
+    styleType: styleType,
+  );
 }
 
 /// Animation appliquée au sticker entier (ou au texte) pour générer
@@ -198,11 +199,11 @@ class DoodleStroke {
   bool get isRestore => kind == StrokeKind.restore;
 
   DoodleStroke copy() => DoodleStroke(
-        points: List<Offset>.from(points),
-        color: color,
-        width: width,
-        kind: kind,
-      );
+    points: List<Offset>.from(points),
+    color: color,
+    width: width,
+    kind: kind,
+  );
 }
 
 class EmojiStamp {
@@ -221,10 +222,10 @@ class EmojiStamp {
   double rotation;
 
   EmojiStamp copy() => EmojiStamp(
-        id: id,
-        emoji: emoji,
-        offset: offset,
-        scale: scale,
-        rotation: rotation,
-      );
+    id: id,
+    emoji: emoji,
+    offset: offset,
+    scale: scale,
+    rotation: rotation,
+  );
 }

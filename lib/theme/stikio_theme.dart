@@ -177,10 +177,7 @@ ThemeData buildStikioTheme() {
       color: StikioColors.encre,
       fontWeight: FontWeight.w700,
     ),
-    bodyMedium: GoogleFonts.dmSans(
-      color: StikioColors.encre,
-      fontSize: 16,
-    ),
+    bodyMedium: GoogleFonts.dmSans(color: StikioColors.encre, fontSize: 16),
     bodySmall: GoogleFonts.dmSans(
       color: StikioColors.encreDouce,
       fontSize: 13,
@@ -188,20 +185,21 @@ ThemeData buildStikioTheme() {
     ),
   );
 
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: StikioColors.violet,
-    brightness: Brightness.light,
-  ).copyWith(
-    primary: StikioColors.violet,
-    onPrimary: StikioColors.white,
-    secondary: StikioColors.soleil,
-    onSecondary: StikioColors.encre,
-    surface: StikioColors.papier,
-    onSurface: StikioColors.encre,
-    surfaceContainerHighest: StikioColors.lavande,
-    error: StikioColors.erreur,
-    onError: StikioColors.white,
-  );
+  final colorScheme =
+      ColorScheme.fromSeed(
+        seedColor: StikioColors.violet,
+        brightness: Brightness.light,
+      ).copyWith(
+        primary: StikioColors.violet,
+        onPrimary: StikioColors.white,
+        secondary: StikioColors.soleil,
+        onSecondary: StikioColors.encre,
+        surface: StikioColors.papier,
+        onSurface: StikioColors.encre,
+        surfaceContainerHighest: StikioColors.lavande,
+        error: StikioColors.erreur,
+        onError: StikioColors.white,
+      );
 
   return ThemeData(
     useMaterial3: true,

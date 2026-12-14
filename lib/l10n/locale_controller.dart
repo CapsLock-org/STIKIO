@@ -41,7 +41,9 @@ class LocaleController extends ChangeNotifier {
       final f = await _file();
       if (await f.exists()) {
         final code = (await f.readAsString()).trim();
-        if (AppLocalizations.supportedLocales.any((l) => l.languageCode == code)) {
+        if (AppLocalizations.supportedLocales.any(
+          (l) => l.languageCode == code,
+        )) {
           _choice = Locale(code);
         }
       }
@@ -68,7 +70,8 @@ class LocaleController extends ChangeNotifier {
 }
 
 /// Textes dans la langue courante, utilisables sans [BuildContext].
-AppLocalizations get tr => lookupAppLocalizations(LocaleController.instance.effective);
+AppLocalizations get tr =>
+    lookupAppLocalizations(LocaleController.instance.effective);
 
 extension L10nContext on BuildContext {
   AppLocalizations get l => AppLocalizations.of(this);

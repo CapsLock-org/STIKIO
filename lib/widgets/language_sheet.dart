@@ -17,7 +17,9 @@ Future<void> showLanguageSheet(BuildContext context) {
         return ListTile(
           leading: Icon(icon, color: StikioColors.encre),
           title: Text(label),
-          trailing: selected ? const Icon(Icons.check_rounded, color: StikioColors.violet) : null,
+          trailing: selected
+              ? const Icon(Icons.check_rounded, color: StikioColors.violet)
+              : null,
           onTap: () {
             ctrl.set(value);
             Navigator.pop(ctx);

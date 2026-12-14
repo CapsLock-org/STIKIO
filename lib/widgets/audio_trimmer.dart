@@ -61,7 +61,8 @@ class _AudioTrimmerState extends State<AudioTrimmer> {
 
   static double _trackWidth(double w) => math.max(1.0, w - 2 * _h);
   double _xOf(num ms, double w) => _h + ms / _total * _trackWidth(w);
-  double _msOf(double x, double w) => ((x - _h) / _trackWidth(w) * _total).clamp(0.0, _total.toDouble());
+  double _msOf(double x, double w) =>
+      ((x - _h) / _trackWidth(w) * _total).clamp(0.0, _total.toDouble());
 
   void _start(Offset p, double w) {
     if (_locked) return;
@@ -200,7 +201,11 @@ class _TrimPainter extends CustomPainter {
       final amp = math.max(0.06, peaks[i]) * amp0;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(x, mid), width: math.max(1.5, barW * 0.6), height: amp * 2),
+          Rect.fromCenter(
+            center: Offset(x, mid),
+            width: math.max(1.5, barW * 0.6),
+            height: amp * 2,
+          ),
           const Radius.circular(2),
         ),
         x >= sx && x <= ex ? on : off,
@@ -210,8 +215,24 @@ class _TrimPainter extends CustomPainter {
     // Cadre jaune autour de la sélection, poignées dehors.
     final frame = Path()
       ..fillType = PathFillType.evenOdd
-      ..addRRect(RRect.fromLTRBR(sx - h, 0, ex + h, size.height, const Radius.circular(9)))
-      ..addRRect(RRect.fromLTRBR(sx, top, math.max(sx, ex), bottom, const Radius.circular(3)));
+      ..addRRect(
+        RRect.fromLTRBR(
+          sx - h,
+          0,
+          ex + h,
+          size.height,
+          const Radius.circular(9),
+        ),
+      )
+      ..addRRect(
+        RRect.fromLTRBR(
+          sx,
+          top,
+          math.max(sx, ex),
+          bottom,
+          const Radius.circular(3),
+        ),
+      );
     canvas.drawShadow(frame, StikioColors.encre, 1.5, false);
     canvas.drawPath(frame, Paint()..color = StikioColors.soleil);
 
@@ -219,10 +240,17 @@ class _TrimPainter extends CustomPainter {
       ..color = StikioColors.encre
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
-    for (final (cx, edge) in [(sx - h / 2, _Drag.left), (ex + h / 2, _Drag.right)]) {
+    for (final (cx, edge) in [
+      (sx - h / 2, _Drag.left),
+      (ex + h / 2, _Drag.right),
+    ]) {
       final hot = active == edge || active == _Drag.move;
       final len = math.min(hot ? 22.0 : 14.0, size.height * 0.5);
-      canvas.drawLine(Offset(cx, mid - len / 2), Offset(cx, mid + len / 2), grip);
+      canvas.drawLine(
+        Offset(cx, mid - len / 2),
+        Offset(cx, mid + len / 2),
+        grip,
+      );
     }
 
     final px = progressX;

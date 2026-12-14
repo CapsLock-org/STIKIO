@@ -35,8 +35,18 @@ abstract final class ShowcasePlan {
   static final soundsRecorder = GlobalKey(debugLabel: 'sc_sounds_recorder');
 
   static List<GlobalKey> home() => [createButton, stickersTab, soundsTab];
-  static List<GlobalKey> create() => [createGallery, createVideo, createText, createCamera];
-  static List<GlobalKey> editor() => [editorImage, editorText, editorSound, editorSave];
+  static List<GlobalKey> create() => [
+    createGallery,
+    createVideo,
+    createText,
+    createCamera,
+  ];
+  static List<GlobalKey> editor() => [
+    editorImage,
+    editorText,
+    editorSound,
+    editorSave,
+  ];
   static List<GlobalKey> pack() => [packAdd, packWhatsApp];
   static List<GlobalKey> sounds() => [soundsSegments, soundsRecorder];
 }
@@ -44,27 +54,42 @@ abstract final class ShowcasePlan {
 /// Textes des bulles : un titre court, une phrase. Pas d'emoji.
 abstract final class ShowcaseCopy {
   // Accueil.
-  static ({String title, String body}) get create => (title: tr.scCreateTitle, body: tr.scCreateBody);
-  static ({String title, String body}) get stickers => (title: tr.scStickersTitle, body: tr.scStickersBody);
-  static ({String title, String body}) get sounds => (title: tr.scSoundsTitle, body: tr.scSoundsBody);
+  static ({String title, String body}) get create =>
+      (title: tr.scCreateTitle, body: tr.scCreateBody);
+  static ({String title, String body}) get stickers =>
+      (title: tr.scStickersTitle, body: tr.scStickersBody);
+  static ({String title, String body}) get sounds =>
+      (title: tr.scSoundsTitle, body: tr.scSoundsBody);
 
   // Feuille « Créer ».
-  static ({String title, String body}) get gallery => (title: tr.scGalleryTitle, body: tr.scGalleryBody);
-  static ({String title, String body}) get video => (title: tr.scVideoTitle, body: tr.scVideoBody);
-  static ({String title, String body}) get text => (title: tr.scTextTitle, body: tr.scTextBody);
-  static ({String title, String body}) get camera => (title: tr.scCameraTitle, body: tr.scCameraBody);
+  static ({String title, String body}) get gallery =>
+      (title: tr.scGalleryTitle, body: tr.scGalleryBody);
+  static ({String title, String body}) get video =>
+      (title: tr.scVideoTitle, body: tr.scVideoBody);
+  static ({String title, String body}) get text =>
+      (title: tr.scTextTitle, body: tr.scTextBody);
+  static ({String title, String body}) get camera =>
+      (title: tr.scCameraTitle, body: tr.scCameraBody);
 
   // Studio.
-  static ({String title, String body}) get editorImage => (title: tr.scEditorImageTitle, body: tr.scEditorImageBody);
-  static ({String title, String body}) get editorText => (title: tr.scEditorTextTitle, body: tr.scEditorTextBody);
-  static ({String title, String body}) get editorSound => (title: tr.scEditorSoundTitle, body: tr.scEditorSoundBody);
-  static ({String title, String body}) get editorSave => (title: tr.scEditorSaveTitle, body: tr.scEditorSaveBody);
+  static ({String title, String body}) get editorImage =>
+      (title: tr.scEditorImageTitle, body: tr.scEditorImageBody);
+  static ({String title, String body}) get editorText =>
+      (title: tr.scEditorTextTitle, body: tr.scEditorTextBody);
+  static ({String title, String body}) get editorSound =>
+      (title: tr.scEditorSoundTitle, body: tr.scEditorSoundBody);
+  static ({String title, String body}) get editorSave =>
+      (title: tr.scEditorSaveTitle, body: tr.scEditorSaveBody);
 
   // Pack.
-  static ({String title, String body}) get packAdd => (title: tr.scPackAddTitle, body: tr.scPackAddBody);
-  static ({String title, String body}) get packWhatsApp => (title: tr.scPackWhatsAppTitle, body: tr.scPackWhatsAppBody);
+  static ({String title, String body}) get packAdd =>
+      (title: tr.scPackAddTitle, body: tr.scPackAddBody);
+  static ({String title, String body}) get packWhatsApp =>
+      (title: tr.scPackWhatsAppTitle, body: tr.scPackWhatsAppBody);
 
   // Onglet Sons.
-  static ({String title, String body}) get soundsSegments => (title: tr.scSoundsSegmentsTitle, body: tr.scSoundsSegmentsBody);
-  static ({String title, String body}) get soundsRecorder => (title: tr.scSoundsRecorderTitle, body: tr.scSoundsRecorderBody);
+  static ({String title, String body}) get soundsSegments =>
+      (title: tr.scSoundsSegmentsTitle, body: tr.scSoundsSegmentsBody);
+  static ({String title, String body}) get soundsRecorder =>
+      (title: tr.scSoundsRecorderTitle, body: tr.scSoundsRecorderBody);
 }

@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -147,15 +148,37 @@ class EditorScreen extends StatefulWidget {
   State<EditorScreen> createState() => _EditorScreenState();
 }
 
-class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderStateMixin {
+class _EditorScreenState extends State<EditorScreen>
+    with SingleTickerProviderStateMixin {
   static const double _panelHeight = 190;
 
   static const List<String> _quickWords = [
-    'WOW', 'MDR', 'OUI', 'NON', 'GG', 'BRAVO', 'CHUT', 'TOP !',
+    'WOW',
+    'MDR',
+    'OUI',
+    'NON',
+    'GG',
+    'BRAVO',
+    'CHUT',
+    'TOP !',
   ];
 
   static const List<String> _quickEmojis = [
-    '😂', '🔥', '❤️', '😍', '👍', '💯', '✨', '😭', '🎉', '👀', '💀', '🙏', '😎', '💥', '👑',
+    '😂',
+    '🔥',
+    '❤️',
+    '😍',
+    '👍',
+    '💯',
+    '✨',
+    '😭',
+    '🎉',
+    '👀',
+    '💀',
+    '🙏',
+    '😎',
+    '💥',
+    '👑',
   ];
 
   final TextEditingController _textCtrl = TextEditingController();
@@ -298,12 +321,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       }
     });
     _posSub = _player.onPositionChanged.listen((p) {
-      if (mounted && _playingAudio) setState(() => _playPosMs = p.inMilliseconds);
+      if (mounted && _playingAudio) {
+        setState(() => _playPosMs = p.inMilliseconds);
+      }
     });
-    _tool = widget.startTool ??
+    _tool =
+        widget.startTool ??
         (widget.startWithText
             ? EditorTool.text
-            : (widget.initialSound != null ? EditorTool.sound : EditorTool.image));
+            : (widget.initialSound != null
+                  ? EditorTool.sound
+                  : EditorTool.image));
     _init();
   }
 
@@ -320,9 +348,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       if (await file.exists()) {
         final bytes = await file.readAsBytes();
         // Un sticker animé garde toutes ses images (sinon l'édition le figerait).
-        final decoded = await StickerRenderer.decodeFrames(bytes, maxFrames: 60);
+        final decoded = await StickerRenderer.decodeFrames(
+          bytes,
+          maxFrames: 60,
+        );
         if (!mounted || decoded.frames.isEmpty) return;
-        final keepAnimation = existing.isTrulyAnimated && decoded.frames.length > 1;
+        final keepAnimation =
+            existing.isTrulyAnimated && decoded.frames.length > 1;
         setState(() {
           _originalImage = decoded.frames.first;
           _image = decoded.frames.first;
@@ -354,7 +386,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (!mounted) return;
     if (widget.startWithText) {
       _activateTypoMode('WOW', record: false);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _focusText(selectAll: true));
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _focusText(selectAll: true),
+      );
     }
     if (src != null && src.isPhoto) await _toggleAiCutout(auto: true);
     _startGuide();
@@ -417,25 +451,25 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   // ---------------------------------------------------------------- historique
 
   _EditorSnapshot _captureSnapshot() => _EditorSnapshot(
-        scale: _scale,
-        offset: _offset,
-        rotation: _rotation,
-        flipH: _flipH,
-        flipV: _flipV,
-        shape: _shape,
-        backgroundColor: _backgroundColor,
-        outlineWidth: _outlineWidth,
-        outlineColor: _outlineColor,
-        hasShadow: _hasShadow,
-        filter: _filter,
-        brightness: _brightness,
-        contrast: _contrast,
-        eraserStrokes: _eraserStrokes.map((e) => e.copy()).toList(),
-        doodleStrokes: _doodleStrokes.map((e) => e.copy()).toList(),
-        stamps: _stamps.map((e) => e.copy()).toList(),
-        textLayers: _textLayers.map((e) => e.copy()).toList(),
-        motion: _motion,
-      );
+    scale: _scale,
+    offset: _offset,
+    rotation: _rotation,
+    flipH: _flipH,
+    flipV: _flipV,
+    shape: _shape,
+    backgroundColor: _backgroundColor,
+    outlineWidth: _outlineWidth,
+    outlineColor: _outlineColor,
+    hasShadow: _hasShadow,
+    filter: _filter,
+    brightness: _brightness,
+    contrast: _contrast,
+    eraserStrokes: _eraserStrokes.map((e) => e.copy()).toList(),
+    doodleStrokes: _doodleStrokes.map((e) => e.copy()).toList(),
+    stamps: _stamps.map((e) => e.copy()).toList(),
+    textLayers: _textLayers.map((e) => e.copy()).toList(),
+    motion: _motion,
+  );
 
   void _pushHistory() {
     _undoStack.add(_captureSnapshot());
@@ -488,32 +522,31 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     bool forExport = false,
     ui.Image? overrideImage,
     double? motionT,
-  }) =>
-      StickerPainter(
-        image: overrideImage ?? _image,
-        restoreImage: _videoFrames.length > 1 ? null : _originalImage,
-        motion: _motion,
-        motionT: motionT ?? _motionCtrl.value,
-        scale: _scale,
-        offset: _offset,
-        rotation: _rotation,
-        flipH: _flipH,
-        flipV: _flipV,
-        shape: _shape,
-        backgroundColor: _backgroundColor,
-        outlineWidth: _outlineWidth,
-        outlineColor: _outlineColor,
-        hasShadow: _hasShadow,
-        filter: _filter,
-        brightness: _brightness,
-        contrast: _contrast,
-        eraserStrokes: _eraserStrokes,
-        doodleStrokes: _doodleStrokes,
-        stamps: _stamps,
-        textLayers: _textLayers,
-        selectedLayerId: forExport ? null : _selectedLayerId,
-        showGuides: !forExport && _isDraggingCanvas,
-      );
+  }) => StickerPainter(
+    image: overrideImage ?? _image,
+    restoreImage: _videoFrames.length > 1 ? null : _originalImage,
+    motion: _motion,
+    motionT: motionT ?? _motionCtrl.value,
+    scale: _scale,
+    offset: _offset,
+    rotation: _rotation,
+    flipH: _flipH,
+    flipV: _flipV,
+    shape: _shape,
+    backgroundColor: _backgroundColor,
+    outlineWidth: _outlineWidth,
+    outlineColor: _outlineColor,
+    hasShadow: _hasShadow,
+    filter: _filter,
+    brightness: _brightness,
+    contrast: _contrast,
+    eraserStrokes: _eraserStrokes,
+    doodleStrokes: _doodleStrokes,
+    stamps: _stamps,
+    textLayers: _textLayers,
+    selectedLayerId: forExport ? null : _selectedLayerId,
+    showGuides: !forExport && _isDraggingCanvas,
+  );
 
   // --------------------------------------------------------------- outils
 
@@ -532,7 +565,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         }
         _syncTextController();
       } else if (t == EditorTool.emoji) {
-        if (!_stamps.any((s) => s.id == _selectedLayerId)) _selectedLayerId = null;
+        if (!_stamps.any((s) => s.id == _selectedLayerId)) {
+          _selectedLayerId = null;
+        }
       } else {
         _selectedLayerId = null;
       }
@@ -550,7 +585,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   /// Durée d'une image dans le sticker : vitesse réelle ÷ vitesse choisie,
   /// dans les 10 s d'animation acceptées par WhatsApp.
   int get _videoFrameMs {
-    final maxMs = math.max(20, PackValidator.maxAnimationMs ~/ math.max(1, _videoFrames.length));
+    final maxMs = math.max(
+      20,
+      PackValidator.maxAnimationMs ~/ math.max(1, _videoFrames.length),
+    );
     return (_videoBaseFrameMs / _videoSpeed).round().clamp(20, maxMs);
   }
 
@@ -611,7 +649,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _videoAudioPath = videoAudio;
       // Le son de la vidéo ne remplace qu'un autre son de vidéo.
       if (_audioSrc == null || _audioKind == SoundKind.video) {
-        await _setAudioSource(videoAudio, label: tr.videoSound, kind: SoundKind.video, keepAll: true);
+        await _setAudioSource(
+          videoAudio,
+          label: tr.videoSound,
+          kind: SoundKind.video,
+          keepAll: true,
+        );
       }
     }
   }
@@ -621,8 +664,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       final src = camera
           ? await MediaImport.fromCamera()
           : videoOnly
-              ? await MediaImport.fromVideoGallery(context)
-              : await MediaImport.fromGallery(context);
+          ? await MediaImport.fromVideoGallery(context)
+          : await MediaImport.fromGallery(context);
       if (src == null || !mounted) return;
       await _applySource(src);
       if (src.isPhoto) await _toggleAiCutout(auto: true);
@@ -681,8 +724,15 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       if (audio == null) {
         _removeAudio();
       } else {
-        await _setAudioSource(audio, label: tr.videoSound, kind: SoundKind.video, keepAll: true);
-        if (mounted && voice != VoiceEffect.none) _changeAudio(() => _voice = voice);
+        await _setAudioSource(
+          audio,
+          label: tr.videoSound,
+          kind: SoundKind.video,
+          keepAll: true,
+        );
+        if (mounted && voice != VoiceEffect.none) {
+          _changeAudio(() => _voice = voice);
+        }
       }
     }
     // Le détourage est refait sur les nouvelles images, sans toucher au cadrage.
@@ -787,9 +837,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         final out = <ui.Image>[];
         for (var i = 0; i < _videoFramesOriginal.length; i++) {
           if (mounted) {
-            setState(() => _processingLabel = tr.cutoutProgressN(i + 1, _videoFramesOriginal.length));
+            setState(
+              () => _processingLabel = tr.cutoutProgressN(
+                i + 1,
+                _videoFramesOriginal.length,
+              ),
+            );
           }
-          final c = await StickerRenderer.removeBackgroundAI(_videoFramesOriginal[i], crop: false);
+          final c = await StickerRenderer.removeBackgroundAI(
+            _videoFramesOriginal[i],
+            crop: false,
+          );
           if (c == null) throw const _AiUnavailable();
           out.add(c);
         }
@@ -817,10 +875,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       }
     } on _AiUnavailable {
       if (!auto) {
-        _snack(
-          tr.cutoutUnavailable,
-          isError: true,
-        );
+        _snack(tr.cutoutUnavailable, isError: true);
       }
     } catch (e) {
       if (!auto) _snack(tr.cutoutFailed('$e'), isError: true);
@@ -850,7 +905,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _aiCut = false;
     });
     try {
-      final cut = await StickerRenderer.removeBackgroundFloodFill(orig, tolerance: _bgTolerance);
+      final cut = await StickerRenderer.removeBackgroundFloodFill(
+        orig,
+        tolerance: _bgTolerance,
+      );
       if (mounted) {
         setState(() {
           _image = cut;
@@ -919,7 +977,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (!mounted) return;
     _textFocus.requestFocus();
     if (selectAll) {
-      _textCtrl.selection = TextSelection(baseOffset: 0, extentOffset: _textCtrl.text.length);
+      _textCtrl.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _textCtrl.text.length,
+      );
     }
   }
 
@@ -930,7 +991,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       id: id,
       text: initial.isEmpty ? tr.textDefault : initial,
       // 1er texte sous le sujet, façon mème ; les suivants au centre.
-      offset: _textLayers.isEmpty && _image != null ? const Offset(0, 0.3) : Offset.zero,
+      offset: _textLayers.isEmpty && _image != null
+          ? const Offset(0, 0.3)
+          : Offset.zero,
     );
     setState(() {
       _textLayers.add(layer);
@@ -943,7 +1006,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   /// Mot tout prêt : sticker texte si la toile est vide, sinon un calque.
   void _addQuickText(String word, int index) {
-    final blank = _image == null &&
+    final blank =
+        _image == null &&
         _backgroundColor == null &&
         _textLayers.isEmpty &&
         _stamps.isEmpty &&
@@ -960,13 +1024,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   }
 
   void _deleteSelectedLayer() {
-    final id = _tool == EditorTool.text ? _activeTextLayer?.id : _selectedLayerId;
+    final id = _tool == EditorTool.text
+        ? _activeTextLayer?.id
+        : _selectedLayerId;
     if (id == null) return;
     _pushHistory();
     setState(() {
       _textLayers.removeWhere((l) => l.id == id);
       _stamps.removeWhere((s) => s.id == id);
-      _selectedLayerId = _tool == EditorTool.text && _textLayers.isNotEmpty ? _textLayers.last.id : null;
+      _selectedLayerId = _tool == EditorTool.text && _textLayers.isNotEmpty
+          ? _textLayers.last.id
+          : null;
       _syncTextController();
     });
   }
@@ -1014,7 +1082,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         ..value = 0;
       return;
     }
-    final frames = _videoFrames.length > 1 ? _videoFrames.length : _motionFrames;
+    final frames = _videoFrames.length > 1
+        ? _videoFrames.length
+        : _motionFrames;
     final frameMs = _videoFrames.length > 1 ? _videoFrameMs : _motionFrameMs;
     _motionCtrl
       ..duration = Duration(milliseconds: (frames * frameMs).clamp(300, 10000))
@@ -1031,8 +1101,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       }
       await _stopPreview();
       final tmp = await getTemporaryDirectory();
-      final path = '${tmp.path}/rec_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+      final path =
+          '${tmp.path}/rec_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: path,
+      );
       _recordSeconds = 0;
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -1053,12 +1127,21 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (!mounted) return;
     setState(() => _recording = false);
     if (path != null) {
-      await _adoptNewSound(path, kind: SoundKind.voice, fallbackMs: _recordSeconds * 1000);
+      await _adoptNewSound(
+        path,
+        kind: SoundKind.voice,
+        fallbackMs: _recordSeconds * 1000,
+      );
     }
   }
 
   /// Garde le son dans « Mes sons » puis l'attache au sticker.
-  Future<void> _adoptNewSound(String path, {required SoundKind kind, String? name, int fallbackMs = 0}) async {
+  Future<void> _adoptNewSound(
+    String path, {
+    required SoundKind kind,
+    String? name,
+    int fallbackMs = 0,
+  }) async {
     try {
       final info = await SoundEngine.analyze(path);
       if (SoundEngine.supported && (info == null || info.durationMs <= 0)) {
@@ -1077,7 +1160,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         kind: kind,
         savedId: s.id,
         keepAll: kind == SoundKind.voice,
-        origin: kind == SoundKind.voice ? _SoundOrigin.record : _SoundOrigin.file,
+        origin: kind == SoundKind.voice
+            ? _SoundOrigin.record
+            : _SoundOrigin.file,
       );
     } catch (e) {
       _snack(tr.soundKeepFailed('$e'), isError: true);
@@ -1088,13 +1173,21 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final file = await FilePicker.pickFile(type: FileType.audio);
     final path = file?.path;
     if (path == null) return;
-    await _adoptNewSound(path, kind: SoundKind.file, name: SoundLibrary.nameFromPath(path));
+    await _adoptNewSound(
+      path,
+      kind: SoundKind.file,
+      name: SoundLibrary.nameFromPath(path),
+    );
   }
 
   Future<void> _pickFromLibrary(int tab) async {
     await _stopPreview();
     if (!mounted) return;
-    final p = await showSoundPicker(context, library: widget.sounds, initialTab: tab);
+    final p = await showSoundPicker(
+      context,
+      library: widget.sounds,
+      initialTab: tab,
+    );
     if (p == null || !mounted) return;
     await _setAudioSource(
       p.path,
@@ -1109,8 +1202,15 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   /// Revient au son de la vidéo importée (tout le passage).
   Future<void> _useVideoSound() async {
     final path = _videoAudioPath;
-    if (path == null || (_audioSrc == path && _audioKind == SoundKind.video)) return;
-    await _setAudioSource(path, label: tr.videoSound, kind: SoundKind.video, keepAll: true);
+    if (path == null || (_audioSrc == path && _audioKind == SoundKind.video)) {
+      return;
+    }
+    await _setAudioSource(
+      path,
+      label: tr.videoSound,
+      kind: SoundKind.video,
+      keepAll: true,
+    );
   }
 
   Future<void> _keepSound() async {
@@ -1163,7 +1263,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _audioSrcLabel = label;
       _audioKind = kind;
       _audioSavedId = savedId;
-      _audioOrigin = origin ??
+      _audioOrigin =
+          origin ??
           switch (kind) {
             SoundKind.video => _SoundOrigin.video,
             _ when savedId != null => _SoundOrigin.library,
@@ -1174,7 +1275,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _audioPath = path;
       _audioInfo = null;
       _trimStartMs = 0;
-      _trimDurMs = keepAll ? SoundEngine.maxSoundMs : SoundEngine.recommendedSoundMs;
+      _trimDurMs = keepAll
+          ? SoundEngine.maxSoundMs
+          : SoundEngine.recommendedSoundMs;
       _voice = VoiceEffect.none;
       _audioDirty = SoundEngine.supported;
     });
@@ -1192,12 +1295,16 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     setState(() {
       _audioInfo = info;
       if (info != null && info.durationMs > 0) {
-        final cap = keepAll ? SoundEngine.maxSoundMs : SoundEngine.recommendedSoundMs;
+        final cap = keepAll
+            ? SoundEngine.maxSoundMs
+            : SoundEngine.recommendedSoundMs;
         _trimDurMs = math.min(info.durationMs, cap);
       }
     });
     final saved = widget.sounds.byId(savedId);
-    if (saved != null && info != null) unawaited(widget.sounds.setDuration(saved, info.durationMs));
+    if (saved != null && info != null) {
+      unawaited(widget.sounds.setDuration(saved, info.durationMs));
+    }
   }
 
   /// Son déjà enregistré avec le sticker modifié : rien à retraiter tant
@@ -1305,7 +1412,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _stamps.isNotEmpty ||
       _textLayers.any((t) => t.text.trim().isNotEmpty);
 
-  bool get _isAnimated => _videoFrames.length > 1 || _motion != StickerMotion.none;
+  bool get _isAnimated =>
+      _videoFrames.length > 1 || _motion != StickerMotion.none;
 
   /// Quitter sans enregistrer perdrait quelque chose.
   bool get _hasUnsavedWork => widget.editingSticker == null
@@ -1324,8 +1432,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final staticOthers = widget.pack.stickers
         .where((s) => s.id != widget.editingSticker?.id && !s.isTrulyAnimated)
         .length;
-    final othersAnimated =
-        widget.pack.stickers.any((s) => s.id != widget.editingSticker?.id && s.isTrulyAnimated);
+    final othersAnimated = widget.pack.stickers.any(
+      (s) => s.id != widget.editingSticker?.id && s.isTrulyAnimated,
+    );
     if (isAnimated && staticOthers > 0 && !othersAnimated) {
       if (!mounted) return;
       final go = await showDialog<bool>(
@@ -1337,8 +1446,15 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             style: StikioTypography.body(ctx),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
-            StickerButton(label: ctx.l.continueLabel, height: 44, onPressed: () => Navigator.pop(ctx, true)),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.l.cancel),
+            ),
+            StickerButton(
+              label: ctx.l.continueLabel,
+              height: 44,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
           ],
         ),
       );
@@ -1353,7 +1469,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     _stopVideoLoop();
     try {
       // Son final : découpé, avec effets, ≤ 10 s (repli sur le son brut).
-      final audioToSave = _audioSrc == null ? null : (await _renderAudio() ?? _audioSrc);
+      final audioToSave = _audioSrc == null
+          ? null
+          : (await _renderAudio() ?? _audioSrc);
 
       // Polices des textes chargées avant le rendu (sinon police de secours).
       await GoogleFonts.pendingFonts();
@@ -1374,13 +1492,23 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             ),
           );
         }
-        webp = await WebpAnimator.encodeAnimatedFromPngs(pngFrames, frameDurationMs: frameMs);
+        webp = await WebpAnimator.encodeAnimatedFromPngs(
+          pngFrames,
+          frameDurationMs: frameMs,
+        );
       } else {
-        webp = await StickerRenderer.renderWebp(_painter(forExport: true, motionT: 0));
+        webp = await StickerRenderer.renderWebp(
+          _painter(forExport: true, motionT: 0),
+        );
       }
 
-      final label = _textLayers.map((e) => e.text.trim()).where((e) => e.isNotEmpty).join(' ');
-      final emojisToSave = _emojis.isEmpty ? const ['✨'] : List<String>.from(_emojis);
+      final label = _textLayers
+          .map((e) => e.text.trim())
+          .where((e) => e.isNotEmpty)
+          .join(' ');
+      final emojisToSave = _emojis.isEmpty
+          ? const ['✨']
+          : List<String>.from(_emojis);
 
       final existing = widget.editingSticker;
       final String savedId;
@@ -1422,14 +1550,22 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          widget.editingSticker == null ? ctx.l.discardSticker : ctx.l.discardChanges,
+          widget.editingSticker == null
+              ? ctx.l.discardSticker
+              : ctx.l.discardChanges,
           style: StikioTypography.title(ctx),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.continueLabel)),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(ctx.l.continueLabel),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(ctx.l.discard, style: const TextStyle(color: StikioColors.erreur)),
+            child: Text(
+              ctx.l.discard,
+              style: const TextStyle(color: StikioColors.erreur),
+            ),
           ),
         ],
       ),
@@ -1441,14 +1577,20 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
 
   /// Calque sous le doigt (textes au-dessus des emojis), ou null.
   String? _layerAt(Offset p, double side) {
-    Offset centerOf(Offset o) => Offset(side / 2 + o.dx * side, side / 2 + o.dy * side);
+    Offset centerOf(Offset o) =>
+        Offset(side / 2 + o.dx * side, side / 2 + o.dy * side);
     for (final l in _textLayers.reversed) {
       final t = l.text.trim();
       if (t.isEmpty) continue;
       final fs = side * 0.12 * l.scale;
       final c = centerOf(l.offset);
-      final halfW = math.min(side * 0.46, math.max(fs * 0.8, t.length * fs * 0.32));
-      if ((p.dx - c.dx).abs() <= halfW && (p.dy - c.dy).abs() <= fs * 0.8) return l.id;
+      final halfW = math.min(
+        side * 0.46,
+        math.max(fs * 0.8, t.length * fs * 0.32),
+      );
+      if ((p.dx - c.dx).abs() <= halfW && (p.dy - c.dy).abs() <= fs * 0.8) {
+        return l.id;
+      }
     }
     for (final s in _stamps.reversed) {
       final fs = side * 0.18 * s.scale;
@@ -1522,7 +1664,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     switch (_drag) {
       case _Drag.stroke:
         final s = _activeStroke;
-        if (s != null) setState(() => s.points.add(_norm(d.localFocalPoint, side)));
+        if (s != null) {
+          setState(() => s.points.add(_norm(d.localFocalPoint, side)));
+        }
       case _Drag.text:
         final l = _activeTextLayer;
         if (l == null) return;
@@ -1690,7 +1834,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                     const SizedBox(height: 12),
                     Text(
                       _processingLabel ?? context.l.cutoutProgress,
-                      style: StikioTypography.bodyBold(context, color: StikioColors.white),
+                      style: StikioTypography.bodyBold(
+                        context,
+                        color: StikioColors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -1702,7 +1849,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 child: _CanvasBadge(
                   label: _audioInfo == null
                       ? context.l.toolSound
-                      : formatSoundMs(math.min(_trimDurMs, _audioInfo!.durationMs)),
+                      : formatSoundMs(
+                          math.min(_trimDurMs, _audioInfo!.durationMs),
+                        ),
                   onTap: () => _selectTool(EditorTool.sound),
                 ),
               ),
@@ -1726,7 +1875,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       width: double.infinity,
       decoration: BoxDecoration(
         color: StikioColors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(StikioRadius.xl)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(StikioRadius.xl),
+        ),
         boxShadow: [
           BoxShadow(
             color: StikioColors.violet.withValues(alpha: 0.07),
@@ -1762,7 +1913,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               ToolBarItem(
                 icon: t.icon,
                 label: t.label,
-                dot: (t == EditorTool.sound && _audioSrc != null) ||
+                dot:
+                    (t == EditorTool.sound && _audioSrc != null) ||
                     (t == EditorTool.effects && _motion != StickerMotion.none),
               ),
           ],
@@ -1780,7 +1932,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (_image == null) {
       return ToolRow(
         children: [
-          ToolTile(label: context.l.srcGallery, icon: Icons.photo_library_rounded, onTap: _pickMedia),
+          ToolTile(
+            label: context.l.srcGallery,
+            icon: Icons.photo_library_rounded,
+            onTap: _pickMedia,
+          ),
           ToolTile(
             label: context.l.srcVideo,
             icon: Icons.video_library_rounded,
@@ -1828,7 +1984,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 icon: Icons.healing_rounded,
                 active: _brush == _Brush.restore,
                 onTap: () => setState(() {
-                  _brush = _brush == _Brush.restore ? _Brush.none : _Brush.restore;
+                  _brush = _brush == _Brush.restore
+                      ? _Brush.none
+                      : _Brush.restore;
                 }),
               ),
               ToolTile(
@@ -1838,7 +1996,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 busy: _processingBg && _processingLabel == null,
                 onTap: _processingBg ? null : _toggleMagicBgRemoval,
               ),
-              ToolTile(label: context.l.toolCrop, icon: Icons.crop_rounded, onTap: _openCropCut),
+              ToolTile(
+                label: context.l.toolCrop,
+                icon: Icons.crop_rounded,
+                onTap: _openCropCut,
+              ),
             ],
             ToolTile(
               label: context.l.toolRotate,
@@ -1869,7 +2031,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 });
               },
             ),
-            ToolTile(label: context.l.toolReplace, icon: Icons.swap_horiz_rounded, onTap: _pickMedia),
+            ToolTile(
+              label: context.l.toolReplace,
+              icon: Icons.swap_horiz_rounded,
+              onTap: _pickMedia,
+            ),
           ],
         ),
         if (_eraserMode) ...[
@@ -1922,7 +2088,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                     hintText: context.l.yourText,
                     counterText: '',
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                   onChanged: (val) {
                     final l = _activeTextLayer;
@@ -1966,7 +2135,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           )
         else ...[
           SegmentTabs(
-            labels: [context.l.tabFont, context.l.tabStyle, context.l.tabColor, context.l.tabSize],
+            labels: [
+              context.l.tabFont,
+              context.l.tabStyle,
+              context.l.tabColor,
+              context.l.tabSize,
+            ],
             selected: _textTab,
             onSelect: (i) => setState(() => _textTab = i),
           ),
@@ -1976,27 +2150,27 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             1 => _buildTextStyleRow(active),
             2 => _buildTextColorRow(active),
             _ => Column(
-                children: [
-                  CompactSlider(
-                    icon: Icons.format_size_rounded,
-                    label: context.l.textSize,
-                    value: active.scale,
-                    min: 0.4,
-                    max: 3.5,
-                    onChangeStart: (_) => _pushHistory(),
-                    onChanged: (v) => setState(() => active.scale = v),
-                  ),
-                  CompactSlider(
-                    icon: Icons.rotate_right_rounded,
-                    label: context.l.textAngle,
-                    value: active.rotation,
-                    min: -math.pi / 2,
-                    max: math.pi / 2,
-                    onChangeStart: (_) => _pushHistory(),
-                    onChanged: (v) => setState(() => active.rotation = v),
-                  ),
-                ],
-              ),
+              children: [
+                CompactSlider(
+                  icon: Icons.format_size_rounded,
+                  label: context.l.textSize,
+                  value: active.scale,
+                  min: 0.4,
+                  max: 3.5,
+                  onChangeStart: (_) => _pushHistory(),
+                  onChanged: (v) => setState(() => active.scale = v),
+                ),
+                CompactSlider(
+                  icon: Icons.rotate_right_rounded,
+                  label: context.l.textAngle,
+                  value: active.rotation,
+                  min: -math.pi / 2,
+                  max: math.pi / 2,
+                  onChangeStart: (_) => _pushHistory(),
+                  onChanged: (v) => setState(() => active.rotation = v),
+                ),
+              ],
+            ),
           },
         ],
       ],
@@ -2013,11 +2187,16 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             preview: Text(
               'Aa',
               maxLines: 1,
-              style: StickerPainter.fontStyle(f, f == StickerFontOption.pressStart ? 13 : 21)
-                  .copyWith(
-                color: active.font == f ? StikioColors.white : StikioColors.encre,
-                height: 1.1,
-              ),
+              style:
+                  StickerPainter.fontStyle(
+                    f,
+                    f == StickerFontOption.pressStart ? 13 : 21,
+                  ).copyWith(
+                    color: active.font == f
+                        ? StikioColors.white
+                        : StikioColors.encre,
+                    height: 1.1,
+                  ),
             ),
             onTap: () {
               _pushHistory();
@@ -2035,7 +2214,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ToolTile(
             label: st.label,
             active: active.styleType == st,
-            preview: _TextStylePreview(style: st, selected: active.styleType == st),
+            preview: _TextStylePreview(
+              style: st,
+              selected: active.styleType == st,
+            ),
             onTap: () {
               _pushHistory();
               setState(() => active.styleType = st);
@@ -2104,7 +2286,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           children: [
             RecordHaloButton(recording: true, onTap: _stopRecording),
             const SizedBox(width: 28),
-            Text('$mm:$ss', style: StikioTypography.display(context, color: StikioColors.erreur)),
+            Text(
+              '$mm:$ss',
+              style: StikioTypography.display(
+                context,
+                color: StikioColors.erreur,
+              ),
+            ),
           ],
         ),
       );
@@ -2114,7 +2302,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       return ToolRow(
         children: [
           if (_videoAudioPath != null)
-            ToolTile(label: context.l.srcVideo, icon: Icons.movie_rounded, onTap: _useVideoSound),
+            ToolTile(
+              label: context.l.srcVideo,
+              icon: Icons.movie_rounded,
+              onTap: _useVideoSound,
+            ),
           ToolTile(
             label: context.l.record,
             icon: Icons.mic_rounded,
@@ -2131,7 +2323,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             icon: Icons.celebration_rounded,
             onTap: () => _pickFromLibrary(1),
           ),
-          ToolTile(label: context.l.import, icon: Icons.upload_file_rounded, onTap: _importAudio),
+          ToolTile(
+            label: context.l.import,
+            icon: Icons.upload_file_rounded,
+            onTap: _importAudio,
+          ),
         ],
       );
     }
@@ -2188,12 +2384,19 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                       height: 44,
                       child: Padding(
                         padding: EdgeInsets.all(11),
-                        child: CircularProgressIndicator(strokeWidth: 2.6, color: StikioColors.violet),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.6,
+                          color: StikioColors.violet,
+                        ),
                       ),
                     )
                   : StickerCircleButton(
-                      icon: _playingAudio ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                      tooltip: _playingAudio ? context.l.stop : context.l.listen,
+                      icon: _playingAudio
+                          ? Icons.stop_rounded
+                          : Icons.play_arrow_rounded,
+                      tooltip: _playingAudio
+                          ? context.l.stop
+                          : context.l.listen,
                       backgroundColor: StikioColors.violet,
                       iconColor: StikioColors.white,
                       onPressed: _togglePreviewAudio,
@@ -2211,7 +2414,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                             _audioSrcLabel,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: StikioTypography.bodyBold(context).copyWith(fontSize: 13.5),
+                            style: StikioTypography.bodyBold(context)
+                                .copyWith(fontSize: 13.5),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -2234,7 +2438,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                         durationMs: math.min(_trimDurMs, info.durationMs),
                         minMs: SoundEngine.minSoundMs,
                         maxMs: SoundEngine.maxSoundMs,
-                        progress: _playingAudio && _trimDurMs > 0 ? _playPosMs / _trimDurMs : null,
+                        progress: _playingAudio && _trimDurMs > 0
+                            ? _playPosMs / _trimDurMs
+                            : null,
                         onChanged: (s, d) => _changeAudio(() {
                           _trimStartMs = s;
                           _trimDurMs = d;
@@ -2249,13 +2455,19 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 IconButton(
                   tooltip: context.l.keepInMySounds,
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.bookmark_add_outlined, color: StikioColors.violet),
+                  icon: const Icon(
+                    Icons.bookmark_add_outlined,
+                    color: StikioColors.violet,
+                  ),
                   onPressed: _keepSound,
                 ),
               IconButton(
                 tooltip: context.l.removeSound,
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded, color: StikioColors.erreur),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: StikioColors.erreur,
+                ),
                 onPressed: _removeAudio,
               ),
             ],
@@ -2313,7 +2525,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                           color: StikioColors.lavande,
                           borderRadius: BorderRadius.circular(StikioRadius.lg),
                         ),
-                        child: Center(child: Text(e, style: const TextStyle(fontSize: 28))),
+                        child: Center(
+                          child: Text(e, style: const TextStyle(fontSize: 28)),
+                        ),
                       ),
                     ),
                   ),
@@ -2331,7 +2545,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                       borderRadius: BorderRadius.circular(StikioRadius.lg),
                       border: Border.all(color: StikioColors.violet, width: 2),
                     ),
-                    child: const Icon(Icons.add_rounded, color: StikioColors.violet),
+                    child: const Icon(
+                      Icons.add_rounded,
+                      color: StikioColors.violet,
+                    ),
                   ),
                 ),
               ),
@@ -2355,7 +2572,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               ),
               IconButton(
                 tooltip: context.l.deleteThisEmoji,
-                icon: const Icon(Icons.delete_outline_rounded, color: StikioColors.erreur),
+                icon: const Icon(
+                  Icons.delete_outline_rounded,
+                  color: StikioColors.erreur,
+                ),
                 onPressed: _deleteSelectedLayer,
               ),
               const SizedBox(width: 6),
@@ -2410,7 +2630,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 decoration: BoxDecoration(
                   color: _brushColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: StikioColors.encre.withValues(alpha: 0.2)),
+                  border: Border.all(
+                    color: StikioColors.encre.withValues(alpha: 0.2),
+                  ),
                 ),
               ),
             ),
@@ -2438,7 +2660,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentTabs(
-          labels: [context.l.fxAnim, context.l.fxOutline, context.l.fxBackground, context.l.fxShape, context.l.fxFilter, context.l.fxLight],
+          labels: [
+            context.l.fxAnim,
+            context.l.fxOutline,
+            context.l.fxBackground,
+            context.l.fxShape,
+            context.l.fxFilter,
+            context.l.fxLight,
+          ],
           selected: _fxTab,
           onSelect: (i) => setState(() => _fxTab = i),
         ),
@@ -2447,50 +2676,50 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           0 => _buildMotionTab(),
           1 => _buildOutlineTab(),
           2 => ColorDots(
-              allowNone: true,
-              selected: _backgroundColor,
-              onSelect: (c) {
-                _pushHistory();
-                setState(() => _backgroundColor = c);
-              },
-            ),
+            allowNone: true,
+            selected: _backgroundColor,
+            onSelect: (c) {
+              _pushHistory();
+              setState(() => _backgroundColor = c);
+            },
+          ),
           3 => ToolRow(
-              children: [
-                for (final s in StickerShape.values)
-                  ToolTile(
-                    label: s.label,
-                    icon: s.icon,
-                    active: _shape == s,
-                    onTap: () {
-                      _pushHistory();
-                      setState(() => _shape = s);
-                    },
-                  ),
-              ],
-            ),
+            children: [
+              for (final s in StickerShape.values)
+                ToolTile(
+                  label: s.label,
+                  icon: s.icon,
+                  active: _shape == s,
+                  onTap: () {
+                    _pushHistory();
+                    setState(() => _shape = s);
+                  },
+                ),
+            ],
+          ),
           4 => _buildFilterTab(),
           _ => Column(
-              children: [
-                CompactSlider(
-                  icon: Icons.light_mode_rounded,
-                  label: context.l.brightness,
-                  value: _brightness,
-                  min: -0.35,
-                  max: 0.35,
-                  onChangeStart: (_) => _pushHistory(),
-                  onChanged: (v) => setState(() => _brightness = v),
-                ),
-                CompactSlider(
-                  icon: Icons.tonality_rounded,
-                  label: context.l.contrast,
-                  value: _contrast,
-                  min: 0.6,
-                  max: 1.6,
-                  onChangeStart: (_) => _pushHistory(),
-                  onChanged: (v) => setState(() => _contrast = v),
-                ),
-              ],
-            ),
+            children: [
+              CompactSlider(
+                icon: Icons.light_mode_rounded,
+                label: context.l.brightness,
+                value: _brightness,
+                min: -0.35,
+                max: 0.35,
+                onChangeStart: (_) => _pushHistory(),
+                onChanged: (v) => setState(() => _brightness = v),
+              ),
+              CompactSlider(
+                icon: Icons.tonality_rounded,
+                label: context.l.contrast,
+                value: _contrast,
+                min: 0.6,
+                max: 1.6,
+                onChangeStart: (_) => _pushHistory(),
+                onChanged: (v) => setState(() => _contrast = v),
+              ),
+            ],
+          ),
         },
       ],
     );
@@ -2522,7 +2751,10 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             min: -1,
             max: 1,
             valueText: formatSpeed(_videoSpeed),
-            onChanged: (v) => setState(() => _videoSpeed = v.abs() < 0.08 ? 1 : math.pow(2, v).toDouble()),
+            onChanged: (v) => setState(
+              () =>
+                  _videoSpeed = v.abs() < 0.08 ? 1 : math.pow(2, v).toDouble(),
+            ),
             onChangeEnd: (_) {
               _startVideoLoop();
               _restartMotionPreview();
@@ -2536,7 +2768,8 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             min: 40,
             max: 120,
             valueText: formatSoundMs(_motionFrames * _motionFrameMs),
-            onChanged: (v) => setState(() => _motionFrameMs = (160 - v).round()),
+            onChanged: (v) =>
+                setState(() => _motionFrameMs = (160 - v).round()),
             onChangeEnd: (_) => _restartMotionPreview(),
           ),
       ],
@@ -2671,7 +2904,11 @@ class _TextStylePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = GoogleFonts.bricolageGrotesque(fontSize: 24, fontWeight: FontWeight.w800, height: 1);
+    final base = GoogleFonts.bricolageGrotesque(
+      fontSize: 24,
+      fontWeight: FontWeight.w800,
+      height: 1,
+    );
     final ink = selected ? StikioColors.white : StikioColors.encre;
     switch (style) {
       case StickerTextStyleType.outline:
@@ -2712,7 +2949,8 @@ class _TextStylePreview extends StatelessWidget {
             color: ink,
             shadows: [
               Shadow(
-                color: (selected ? StikioColors.encre : StikioColors.violet).withValues(alpha: 0.55),
+                color: (selected ? StikioColors.encre : StikioColors.violet)
+                    .withValues(alpha: 0.55),
                 offset: const Offset(2.5, 2.5),
               ),
             ],

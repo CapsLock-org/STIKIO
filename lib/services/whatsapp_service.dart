@@ -1,11 +1,16 @@
 import '../l10n/locale_controller.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AddPackResult {
-  const AddPackResult({required this.added, this.error, this.soundsServed = false});
+  const AddPackResult({
+    required this.added,
+    this.error,
+    this.soundsServed = false,
+  });
   final bool added;
   final String? error;
 
@@ -21,7 +26,8 @@ class AddPackResult {
   };
 
   /// WhatsApp a lu le pack puis l'a refusé (et non une simple annulation).
-  bool get rejectedByWhatsApp => !added && error != null && !_localErrors.contains(error);
+  bool get rejectedByWhatsApp =>
+      !added && error != null && !_localErrors.contains(error);
 
   /// Message lisible pour l'utilisateur à partir du code renvoyé par WhatsApp.
   String? get readableError {
@@ -137,7 +143,8 @@ class WhatsAppSoundInfo {
   /// Cette version a accepté un pack avec sons.
   final bool confirmed;
 
-  bool get versionSupportsSounds => WhatsAppService.versionSupportsSounds(version);
+  bool get versionSupportsSounds =>
+      WhatsAppService.versionSupportsSounds(version);
 
   /// Les stickers sonores des packs Stikio y gardent leur son.
   bool get playsPackSounds => versionSupportsSounds && !blocked;
@@ -154,14 +161,17 @@ class PackWhatsAppStatus {
 
   bool get anyInstalled => addedIn.isNotEmpty;
   bool get addedSomewhere => addedIn.values.any((v) => v);
-  bool get addedEverywhere => addedIn.isNotEmpty && addedIn.values.every((v) => v);
+  bool get addedEverywhere =>
+      addedIn.isNotEmpty && addedIn.values.every((v) => v);
   List<WhatsAppTarget> get missingIn =>
       addedIn.entries.where((e) => !e.value).map((e) => e.key).toList();
 }
 
 /// Pont Flutter <-> Android (voir MainActivity.kt).
 class WhatsAppService {
-  static const MethodChannel _channel = MethodChannel('com.sonsticker/whatsapp');
+  static const MethodChannel _channel = MethodChannel(
+    'com.sonsticker/whatsapp',
+  );
 
   static bool get supported => Platform.isAndroid;
 
@@ -179,8 +189,12 @@ class WhatsAppService {
 
   static Future<List<WhatsAppTarget>> installedApps() async {
     if (!supported) return const [];
-    final list = await _channel.invokeListMethod<String>('getWhatsAppApps') ?? const [];
-    return list.map(WhatsAppTarget.fromPackage).whereType<WhatsAppTarget>().toList();
+    final list =
+        await _channel.invokeListMethod<String>('getWhatsAppApps') ?? const [];
+    return list
+        .map(WhatsAppTarget.fromPackage)
+        .whereType<WhatsAppTarget>()
+        .toList();
   }
 
   static Future<bool> isInstalled() async => (await installedApps()).isNotEmpty;
@@ -279,7 +293,9 @@ class WhatsAppService {
   static Future<Map<WhatsAppTarget, WhatsAppSoundInfo>> soundInfo() async {
     if (!supported) return const {};
     try {
-      final res = await _channel.invokeMapMethod<String, dynamic>('whatsAppSoundInfo');
+      final res = await _channel.invokeMapMethod<String, dynamic>(
+        'whatsAppSoundInfo',
+      );
       final out = <WhatsAppTarget, WhatsAppSoundInfo>{};
       res?.forEach((k, v) {
         final t = WhatsAppTarget.fromPackage(k);
@@ -304,10 +320,10 @@ class WhatsAppService {
     required String outputBase,
   }) async {
     if (!supported) return null;
-    final res = await _channel.invokeMapMethod<String, dynamic>('prepareStickerSound', {
-      'input': input,
-      'outputBase': outputBase,
-    });
+    final res = await _channel.invokeMapMethod<String, dynamic>(
+      'prepareStickerSound',
+      {'input': input, 'outputBase': outputBase},
+    );
     if (res == null) return null;
     return PreparedSound(
       path: res['path'] as String,
@@ -321,7 +337,9 @@ class WhatsAppService {
   static Future<List<SoundCheck>> checkPackSounds(String identifier) async {
     if (!supported) return const [];
     try {
-      final res = await _channel.invokeListMethod<dynamic>('checkPackSounds', {'id': identifier});
+      final res = await _channel.invokeListMethod<dynamic>('checkPackSounds', {
+        'id': identifier,
+      });
       return [
         for (final e in res ?? const [])
           if (e is Map)
@@ -340,7 +358,10 @@ class WhatsAppService {
   }
 
   /// Coupe (ou rétablit) les sons pour la version installée de [target].
-  static Future<void> setSoundsBlocked(WhatsAppTarget target, bool blocked) async {
+  static Future<void> setSoundsBlocked(
+    WhatsAppTarget target,
+    bool blocked,
+  ) async {
     if (!supported) return;
     try {
       await _channel.invokeMethod<void>('setStickerSoundsBlocked', {
@@ -356,7 +377,10 @@ class WhatsAppService {
   static Future<bool> openStore(WhatsAppTarget target) async {
     if (!supported) return false;
     try {
-      return await _channel.invokeMethod<bool>('openStore', {'package': target.packageName}) ?? false;
+      return await _channel.invokeMethod<bool>('openStore', {
+            'package': target.packageName,
+          }) ??
+          false;
     } on PlatformException {
       return false;
     }
@@ -392,7 +416,9 @@ class WhatsAppService {
   static Future<bool> openApp(WhatsAppTarget target) async {
     if (!supported) return false;
     try {
-      return await _channel.invokeMethod<bool>('openApp', {'package': target.packageName}) ??
+      return await _channel.invokeMethod<bool>('openApp', {
+            'package': target.packageName,
+          }) ??
           false;
     } on PlatformException {
       return false;
@@ -404,7 +430,9 @@ class WhatsAppService {
   static Future<Uint8List?> segmentSubject(Uint8List png) async {
     if (!supported) return null;
     try {
-      return await _channel.invokeMethod<Uint8List>('segmentSubject', {'bytes': png});
+      return await _channel.invokeMethod<Uint8List>('segmentSubject', {
+        'bytes': png,
+      });
     } on PlatformException {
       return null;
     }

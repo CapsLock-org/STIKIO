@@ -1,4 +1,5 @@
 import '../l10n/locale_controller.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -36,11 +37,11 @@ class SharedMedia {
 
   /// Texte court à montrer quand [error] est renseigné.
   String get errorMessage => switch (error) {
-        'type' => tr.shareErrType,
-        'size' => tr.shareErrSize,
-        'space' => tr.shareErrSpace,
-        _ => tr.cannotOpenFile,
-      };
+    'type' => tr.shareErrType,
+    'size' => tr.shareErrSize,
+    'space' => tr.shareErrSpace,
+    _ => tr.cannotOpenFile,
+  };
 
   static SharedMedia? fromMap(Map<Object?, Object?>? map) {
     if (map == null) return null;
@@ -59,7 +60,9 @@ class SharedMedia {
 /// Boîte de réception des partages : Android garde le dernier fichier reçu,
 /// l'accueil le reprend à l'ouverture et à chaque nouveau partage.
 class ShareInbox {
-  static const MethodChannel _channel = MethodChannel('com.capslockdev.stikio/share');
+  static const MethodChannel _channel = MethodChannel(
+    'com.capslockdev.stikio/share',
+  );
 
   /// Tests : force la présence du canal Android.
   @visibleForTesting
@@ -70,11 +73,13 @@ class ShareInbox {
   /// [onArrived] est appelé quand un partage arrive, appli ouverte. Null : arrêter.
   static void listen(VoidCallback? onArrived) {
     if (!_supported) return;
-    _channel.setMethodCallHandler(onArrived == null
-        ? null
-        : (call) async {
-            if (call.method == 'onSharedMedia') onArrived();
-          });
+    _channel.setMethodCallHandler(
+      onArrived == null
+          ? null
+          : (call) async {
+              if (call.method == 'onSharedMedia') onArrived();
+            },
+    );
   }
 
   /// Un partage arrive (copie en cours) ou attend d'être repris.
@@ -105,7 +110,9 @@ class ShareInbox {
   static Future<SharedMedia?> take() async {
     if (!_supported) return null;
     try {
-      final map = await _channel.invokeMethod<Map<Object?, Object?>>('takeSharedMedia');
+      final map = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'takeSharedMedia',
+      );
       return SharedMedia.fromMap(map);
     } on PlatformException {
       return null;
