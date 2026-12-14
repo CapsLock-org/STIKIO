@@ -61,7 +61,7 @@ workflows:
     max_build_duration: 60
     integrations:
       # Nom de la clé App Store Connect enregistrée dans Codemagic.
-      app_store_connect: Stikio App Store Connect
+      app_store_connect: BUJITO_APP
     environment:
       flutter: 3.47.7
       xcode: latest
