@@ -112,3 +112,7 @@ key.properties
 # Montage de la pub (vidéos, polices, sources TikTok, voix) : fichiers lourds et
 # droits tiers, gardés en local seulement.
 /store/pub/
+
+# Notes de recherche et rapports internes : gardés en local seulement.
+/research_notes/
+/reports/
