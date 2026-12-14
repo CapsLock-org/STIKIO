@@ -39,6 +39,8 @@
 	<string>Stikio utilise l’appareil photo pour créer un sticker. / Stikio uses the camera to create a sticker.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Stikio utilise le micro pour enregistrer le son d’un sticker. / Stikio uses the microphone to record a sticker sound.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

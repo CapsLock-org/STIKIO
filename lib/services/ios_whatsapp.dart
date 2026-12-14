@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../models/sticker_models.dart';
+import 'app_log.dart';
 import 'pack_store.dart';
 
 /// Envoi d'un pack vers WhatsApp sur iPhone (pont Swift, voir AppDelegate.swift).
@@ -35,6 +36,7 @@ class IosWhatsApp {
         'emojis': s.emojis,
       });
     }
+    AppLog.write('iOS WhatsApp : envoi de « ${pack.name} » (${stickers.length} stickers)');
     try {
       final ok = await _channel.invokeMethod<bool>('addStickerPack', {
         'identifier': pack.identifier,
@@ -43,8 +45,10 @@ class IosWhatsApp {
         'tray': tray,
         'stickers': stickers,
       });
+      AppLog.write('iOS WhatsApp : ouverture ${ok == true ? 'réussie' : 'refusée'}');
       return ok == true ? null : 'open_failed';
     } on PlatformException catch (e) {
+      AppLog.write('iOS WhatsApp : erreur ${e.code} ${e.message}');
       return e.message ?? e.code;
     }
   }

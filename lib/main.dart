@@ -12,6 +12,7 @@ import 'l10n/app_localizations.dart';
 import 'l10n/locale_controller.dart';
 import 'onboarding/onboarding.dart';
 import 'screens/packs_screen.dart';
+import 'services/app_log.dart';
 import 'services/media_import.dart';
 import 'services/pack_store.dart';
 import 'services/sound_library.dart';
@@ -19,8 +20,9 @@ import 'theme/stikio_theme.dart';
 import 'widgets/brand_splash.dart';
 import 'widgets/stikio_widgets.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppLog.init();
   // Bord à bord, comme Android 15 l'impose déjà : l'appli dessine aussi sous
   // la barre de gestes (StikioSystemBars la rend transparente).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);

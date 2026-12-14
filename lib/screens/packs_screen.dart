@@ -7,6 +7,7 @@ import '../models/sticker_models.dart';
 import '../onboarding/showcase_plan.dart';
 import '../onboarding/onboarding.dart';
 import '../onboarding/stikio_showcase.dart';
+import '../services/app_log.dart';
 import '../services/pack_store.dart';
 import '../services/share_inbox.dart';
 import '../services/sound_library.dart';
@@ -401,7 +402,11 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                 padding: const EdgeInsets.fromLTRB(20, 14, 8, 10),
                 child: Row(
                   children: [
-                    const StikioLogo(markSize: 30, fontSize: 26),
+                    // Appui long sur le logo : envoyer le journal (aide au dépannage).
+                    GestureDetector(
+                      onLongPress: AppLog.share,
+                      child: const StikioLogo(markSize: 30, fontSize: 26),
+                    ),
                     const Spacer(),
                     IconButton(
                       tooltip: context.l.language,

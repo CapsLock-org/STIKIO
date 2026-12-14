@@ -1,0 +1,94 @@
+# Builds iOS de Stikio sur Codemagic (Mac dans le cloud).
+#
+# 1. ios-verification : compile l'appli pour iPhone sans signature. Aucun compte
+#    Apple payant n'est nécessaire : sert à vérifier que le code compile, que les
+#    tests passent, et à lire les journaux de build.
+# 2. ios-testflight : build signé, envoyé à TestFlight pour l'installer sur un
+#    iPhone. Demande un compte Apple Developer et une clé App Store Connect
+#    ajoutée dans Codemagic (Teams > Integrations > App Store Connect).
+#
+# Journaux : Codemagic garde le journal complet de chaque étape (onglet du build),
+# et les fichiers « build/*.log » ci-dessous sont téléchargeables dans « Artifacts ».
+
+workflows:
+  ios-verification:
+    name: iOS verification (sans signature)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: 3.47.7
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Informations
+        script: |
+          mkdir -p build/logs
+          flutter doctor -v 2>&1 | tee build/logs/doctor.log
+      - name: Dépendances
+        script: |
+          set -o pipefail
+          flutter pub get 2>&1 | tee build/logs/pub-get.log
+      - name: Textes (fr/en)
+        script: |
+          set -o pipefail
+          flutter gen-l10n 2>&1 | tee build/logs/gen-l10n.log
+      - name: Analyse
+        script: |
+          set -o pipefail
+          flutter analyze 2>&1 | tee build/logs/analyze.log
+      - name: Tests
+        script: |
+          set -o pipefail
+          flutter test 2>&1 | tee build/logs/test.log
+      - name: Build iOS (sans signature)
+        script: |
+          set -o pipefail
+          flutter build ios --release --no-codesign 2>&1 | tee build/logs/build-ios.log
+    artifacts:
+      - build/logs/*.log
+      - build/ios/iphoneos/*.app
+      - flutter_drive.log
+
+  ios-testflight:
+    name: iOS TestFlight (signé)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      # Nom de la clé App Store Connect enregistrée dans Codemagic.
+      app_store_connect: Stikio App Store Connect
+    environment:
+      flutter: 3.47.7
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.capslockdev.stikio
+    scripts:
+      - name: Dépendances
+        script: |
+          mkdir -p build/logs
+          set -o pipefail
+          flutter pub get 2>&1 | tee build/logs/pub-get.log
+      - name: Signature
+        script: xcode-project use-profiles
+      - name: Build de l'IPA
+        script: |
+          set -o pipefail
+          flutter build ipa --release \
+            --build-number=$PROJECT_BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist \
+            2>&1 | tee build/logs/build-ipa.log
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - build/logs/*.log
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
