@@ -66,6 +66,9 @@ workflows:
       flutter: 3.47.7
       xcode: latest
       cocoapods: default
+      # Groupe Codemagic contenant CERTIFICATE_PRIVATE_KEY (secret).
+      groups:
+        - ios_signing
       vars:
         BUNDLE_ID: com.capslockdev.stikio
     scripts:
@@ -86,6 +89,7 @@ workflows:
             2>&1 | tee build/logs/signing.log
           keychain add-certificates
           xcode-project use-profiles
+
       - name: Build de l'IPA
         script: |
           set -o pipefail
