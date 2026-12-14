@@ -1,0 +1,1040 @@
+{
+  "@@locale": "fr",
+  "language": "Langue",
+  "languageSystem": "Langue du téléphone",
+  "languageFrench": "Français",
+  "languageEnglish": "English",
+  "startupError": "Erreur au démarrage :",
+  "newPack": "Nouveau pack",
+  "packName": "Nom du pack",
+  "author": "Auteur",
+  "cancel": "Annuler",
+  "create": "Créer",
+  "stickersAdded": "{count} sticker(s) ajouté(s) à « {pack} »",
+  "@stickersAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pack": {
+        "type": "String"
+      }
+    }
+  },
+  "createMySticker": "Créer mon sticker",
+  "noSticker": "Aucun sticker",
+  "createSticker": "Créer un sticker",
+  "open": "Ouvrir",
+  "add": "Ajouter",
+  "stickerCount": "{count, plural, =1{1 sticker} other{{count} stickers}}",
+  "@stickerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerCountAnimated": "{count, plural, =1{1 sticker · animé} other{{count} stickers · animés}}",
+  "@stickerCountAnimated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "navStickers": "Stickers",
+  "navSounds": "Sons",
+  "srcGallery": "Galerie",
+  "srcVideo": "Vidéo",
+  "srcCamera": "Caméra",
+  "srcText": "Texte",
+  "srcMany": "Plusieurs",
+  "next": "Suivant",
+  "yourTurn": "À toi",
+  "videoAndroidOnly": "La vidéo est disponible sur Android.",
+  "cannotOpenFileWith": "Impossible d’ouvrir ce fichier : {error}",
+  "@cannotOpenFileWith": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "cannotOpenFile": "Impossible d’ouvrir ce fichier.",
+  "scCreateTitle": "Ton premier sticker",
+  "scCreateBody": "Tout commence ici. Touche + pour le créer maintenant.",
+  "scStickersTitle": "Tes packs",
+  "scStickersBody": "Tes stickers sont rangés ici, prêts pour WhatsApp.",
+  "scSoundsTitle": "Sons",
+  "scSoundsBody": "Ta voix ou un bruitage : tes stickers parlent dans WhatsApp.",
+  "scGalleryTitle": "Galerie",
+  "scGalleryBody": "Une photo de ton téléphone. Le fond s’enlève tout seul.",
+  "scVideoTitle": "Vidéo",
+  "scVideoBody": "Choisis un passage : il devient un sticker animé, avec le son.",
+  "scTextTitle": "Texte",
+  "scTextBody": "Quelques mots suffisent pour un sticker.",
+  "scCameraTitle": "Caméra",
+  "scCameraBody": "Prends une photo et transforme-la tout de suite.",
+  "scEditorImageTitle": "Image",
+  "scEditorImageBody": "Détoure, gomme, recadre ou change le fond.",
+  "scEditorTextTitle": "Texte",
+  "scEditorTextBody": "Ajoute une phrase, puis choisis la police et la couleur.",
+  "scEditorSoundTitle": "Son",
+  "scEditorSoundBody": "Ajoute ta voix ou un bruitage : le sticker se joue dans WhatsApp.",
+  "scEditorSaveTitle": "Ajouter",
+  "scEditorSaveBody": "Quand ça te plaît, ajoute le sticker à ton pack.",
+  "scPackAddTitle": "Encore des stickers",
+  "scPackAddBody": "WhatsApp demande au moins 3 stickers par pack.",
+  "scPackWhatsAppTitle": "Ajouter à WhatsApp",
+  "scPackWhatsAppBody": "Envoie ton pack dans WhatsApp. Les sons suivent.",
+  "scSoundsSegmentsTitle": "Mes sons et bruitages",
+  "scSoundsSegmentsBody": "Tes enregistrements, et des bruitages prêts à l’emploi.",
+  "scSoundsRecorderTitle": "Enregistrer",
+  "scSoundsRecorderBody": "Enregistre ta voix ou importe un son, puis crée un sticker avec.",
+  "linkVideoGeneric": "Vidéo d’un lien",
+  "linkVideoFrom": "Vidéo {source}",
+  "@linkVideoFrom": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSaveFirst": "Enregistre d’abord la vidéo sur ton téléphone.",
+  "linkAppGeneric": "l’appli",
+  "linkSaveTikTok": "Partager, puis Enregistrer la vidéo",
+  "linkSaveOther": "enregistre la vidéo",
+  "linkStep1": "Dans {app} : {save}",
+  "@linkStep1": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      },
+      "save": {
+        "type": "String"
+      }
+    }
+  },
+  "linkStep2": "Reviens ici : la galerie s’ouvre",
+  "back": "Retour",
+  "backTo": "Retour à {source}",
+  "@backTo": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadySaved": "Déjà enregistrée",
+  "emojiCatEmotions": "Émotions",
+  "emojiCatLove": "Amour",
+  "emojiCatGestures": "Gestes",
+  "emojiCatParty": "Fête",
+  "emojiCatAnimals": "Animaux",
+  "emojiCatFood": "Food",
+  "emojiCatMisc": "Divers",
+  "stickerEmojis": "Emojis du sticker",
+  "emojiHint": "WhatsApp propose ton sticker quand tu tapes ces emojis.",
+  "confirm": "Valider",
+  "videoUnreadable": "Impossible de lire cette vidéo.",
+  "cutFailed": "Découpe impossible : {error}",
+  "@cutFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "close": "Fermer",
+  "cut": "Couper",
+  "done": "Terminé",
+  "pause": "Pause",
+  "play": "Lire",
+  "trimStart": "Début",
+  "trimEnd": "Fin",
+  "trimHint": "Appui long sur un bord : réglage fin",
+  "noColor": "Aucune couleur",
+  "color": "Couleur",
+  "sounds": "Sons",
+  "skipAll": "Passer tout",
+  "use": "Utiliser",
+  "allowMic": "Autorise le micro pour enregistrer.",
+  "recordFailed": "Enregistrement impossible : {error}",
+  "@recordFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "soundUnreadable": "Ce son est illisible sur cet appareil.",
+  "soundKeepFailed": "Impossible de garder ce son : {error}",
+  "@soundKeepFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "rename": "Renommer",
+  "ok": "OK",
+  "deleteNamed": "Supprimer « {name} » ?",
+  "@deleteNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteSoundNote": "Les stickers qui l’utilisent gardent leur son.",
+  "delete": "Supprimer",
+  "tabMySounds": "Mes sons",
+  "tabEffects": "Bruitages",
+  "gotIt": "Compris",
+  "record": "Enregistrer",
+  "import": "Importer",
+  "noSound": "Aucun son",
+  "more": "Plus",
+  "stop": "Arrêter",
+  "listen": "Écouter",
+  "ssYourStickerHasSound": "Ton sticker a du son",
+  "ssWhatsappMutes": "Ton WhatsApp coupe le son des packs. La version sonore le garde.",
+  "ssCreateSoundVersion": "Créer la version sonore",
+  "later": "Plus tard",
+  "ssAndroidOnly": "Les stickers sonores sont disponibles sur Android.",
+  "ssAddSoundFirst": "Ajoute d’abord un son : Modifier › Son.",
+  "ssNoWhatsapp": "WhatsApp n’est pas installé sur cet appareil.",
+  "ssSendWith": "Envoyer avec…",
+  "ssCreateIn": "Créer le sticker dans…",
+  "ssPreparing": "Préparation du sticker sonore…",
+  "ssVideoFailed": "Impossible de préparer la vidéo : {error}",
+  "@ssVideoFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "ssCantOpen": "Impossible d’ouvrir {app}.",
+  "@ssCantOpen": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "ssAllowFiles": "Autorise l’accès aux fichiers, puis touche à nouveau « Créer dans WhatsApp ».",
+  "ssSaveFailed": "Impossible d’enregistrer la vidéo dans la galerie.",
+  "ssVideoReady": "Vidéo sonore prête ({secs} s)",
+  "@ssVideoReady": {
+    "placeholders": {
+      "secs": {
+        "type": "String"
+      }
+    }
+  },
+  "ssInGallery": "Dans ta galerie (Films › Stikio). Dans {app} :",
+  "@ssInGallery": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "ssStep1Title": "Créer un sticker",
+  "ssStep1Body": "Discussion › Emoji › Stickers › Créer.",
+  "ssStep2Title": "Choisis la vidéo Stikio",
+  "ssStep2Long": "La 1re des « Récents ». Garde le bon passage (5 s), puis « Terminé ».",
+  "ssStep2Short": "La 1re des « Récents », puis « Terminé ».",
+  "ssStep3Title": "Active le son",
+  "ssStep3Body": "Touche l’onde sonore (elle devient verte), puis ajoute.",
+  "ssNoWave": "Pas d’onde sonore ? WhatsApp l’active compte par compte. Envoie-le alors en vidéo.",
+  "ssOpenApp": "Ouvrir {app}",
+  "@ssOpenApp": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "ssSendAsVideoInstead": "Envoyer plutôt en vidéo",
+  "ssSoundVersion": "Version sonore",
+  "ssBackground": "FOND",
+  "ssCreateInWhatsApp": "Créer dans WhatsApp",
+  "ssSendAsVideo": "Envoyer en vidéo",
+  "cropNeed3": "Pose au moins 3 coins sur l’image.",
+  "cropCircleHint": "Déplace le cercle et tire un coin pour l’agrandir.",
+  "cropPolyStart": "Touche l’image pour poser les coins ({count}/3 min).",
+  "@cropPolyStart": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cropPolyAdjust": "{count} coins · glisse un point pour l’ajuster.",
+  "@cropPolyAdjust": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "undo": "Annuler",
+  "clear": "Effacer",
+  "cropFree": "Libre",
+  "cropSquare": "1:1 Carré",
+  "cropLassoHint": "Entoure au doigt la zone à découper aux ciseaux.",
+  "restart": "Recommencer",
+  "cropTitle": "Rogner & Découper",
+  "cropCrop": "Rogner",
+  "cropCircle": "Cercle",
+  "cropPolygon": "Polygone",
+  "cropScissors": "Ciseaux",
+  "cropCutting": "Découpage…",
+  "cropApply": "Appliquer la découpe",
+  "waAndroidOnlyAdd": "L’ajout direct à WhatsApp n’est disponible que sur Android.",
+  "waAlreadyIn": "Pack déjà dans WhatsApp. Tes modifications y sont synchronisées automatiquement.",
+  "waRefusedWord": "refusé",
+  "waCancelledWord": "annulé",
+  "waTargetOutcome": "{message} {app} : {outcome}.",
+  "@waTargetOutcome": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      },
+      "outcome": {
+        "type": "String"
+      }
+    }
+  },
+  "waRefusedPack": "WhatsApp a refusé le pack : {error}",
+  "@waRefusedPack": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "waCancelledOrRefused": "Ajout annulé ou refusé. Si tu n’as rien annulé, WhatsApp veut sans doute {min} stickers ({count} ici).",
+  "@waCancelledOrRefused": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "waAddCancelled": "Ajout annulé.",
+  "and": " et ",
+  "waWhere": "« {pack} » est dans {apps}",
+  "@waWhere": {
+    "placeholders": {
+      "pack": {
+        "type": "String"
+      },
+      "apps": {
+        "type": "String"
+      }
+    }
+  },
+  "waWhereTip": "{where} ! Discussion → Emoji → Stickers.",
+  "@waWhereTip": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "waNoSound": "{where}, sans le son.",
+  "@waNoSound": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "waWithSound": "{where}, avec le son.",
+  "@waWithSound": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "waSoundRefusedVersion": "cette version le refuse encore",
+  "waUpdateApp": "mets {app} à jour",
+  "@waUpdateApp": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waNoSoundWhy": "{where}, sans le son : {why}.",
+  "@waNoSoundWhy": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "waUpdateThem": "mets-les à jour",
+  "waNotAcceptedYet": "pas encore accepté",
+  "waSoundMixed": "{where}. Son : {loud} oui, {quiet} non ({why}).",
+  "@waSoundMixed": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      },
+      "loud": {
+        "type": "String"
+      },
+      "quiet": {
+        "type": "String"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "waSavedAlready": "Enregistré. Déjà dans {where}.",
+  "@waSavedAlready": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "saved": "Enregistré",
+  "openEllipsis": "Ouvrir…",
+  "waSendAndroidOnly": "L’envoi vers WhatsApp est disponible sur Android.",
+  "waReadyIn": "Prêt dans {app}",
+  "@waReadyIn": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waReadyPath": "Discussion → Emoji → Stickers → « {pack} ».",
+  "@waReadyPath": {
+    "placeholders": {
+      "pack": {
+        "type": "String"
+      }
+    }
+  },
+  "icon": "icône",
+  "waAddPackTo": "Ajouter le pack à…",
+  "waBoth": "Les deux : tu confirmes dans chaque WhatsApp.",
+  "both": "Les deux",
+  "waPackCompliant": "Pack conforme à WhatsApp",
+  "waPointsToFix": "{count} point(s) à corriger",
+  "@waPointsToFix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "waAllRulesOk": "Toutes les règles WhatsApp sont respectées (taille, format, icône, emojis, sons).",
+  "waWouldRefuse": "WhatsApp refuserait le pack en l’état. Corrige ces points puis réessaie.",
+  "packFullMax": "Pack plein : {max} stickers maximum.",
+  "@packFullMax": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "packFull": "Pack plein.",
+  "batchAdded": "{count, plural, =1{1 sticker ajouté} other{{count} stickers ajoutés}}",
+  "@batchAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchNoCutout": "{count} sans détourage",
+  "@batchNoCutout": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchExtra": "{count} en trop",
+  "@batchExtra": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchFailed": "{count, plural, =1{1 échec} other{{count} échecs}}",
+  "@batchFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "whichSticker": "Quel sticker ?",
+  "renamePack": "Renommer le pack",
+  "name": "Nom",
+  "save": "Enregistrer",
+  "deletePackNamed": "Supprimer « {name} » ?",
+  "@deletePackNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deletePackDetail": "{count, plural, =1{1 sticker} other{{count} stickers}}",
+  "@deletePackDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deletePackDetailWa": "{count, plural, =1{1 sticker} other{{count} stickers}}, ici et dans WhatsApp.",
+  "@deletePackDetailWa": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stickerAnimated": "Sticker animé",
+  "sticker": "Sticker",
+  "trayUpdated": "Icône du pack mise à jour",
+  "duplicated": "Dupliqué",
+  "deleteThisSticker": "Supprimer ce sticker ?",
+  "stickerDeleted": "Sticker supprimé",
+  "moveTo": "Déplacer vers…",
+  "copyTo": "Copier vers…",
+  "movedTo": "Déplacé vers « {name} »",
+  "@movedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copiedTo": "Copié vers « {name} »",
+  "@copiedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "packIsFull": "« {name} » est plein.",
+  "@packIsFull": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "full": "Plein",
+  "reorderHint": "Maintiens un sticker, puis glisse-le.",
+  "soundRefusedBy": "Son refusé par {app}",
+  "@soundRefusedBy": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "soundVersion": "Version sonore",
+  "soundMutedOld": "Son coupé : {app} trop ancien",
+  "@soundMutedOld": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "update": "Mettre à jour",
+  "headerAnimated": "{count, plural, =1{1 sticker · animé} other{{count} stickers · animés}}",
+  "@headerAnimated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "headerFullSuffix": " · plein",
+  "backTip": "Retour",
+  "finishReorder": "Terminer le tri",
+  "reorder": "Réorganiser",
+  "addToApp": "Ajouter à {app}",
+  "@addToApp": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "shareImages": "Partager les images",
+  "checkForWhatsApp": "Vérifier pour WhatsApp",
+  "deletePack": "Supprimer le pack",
+  "emptyPack": "Pack vide",
+  "openPackHint": "Ouvre le pack dans WhatsApp, ou ajoute-le à l’autre WhatsApp.",
+  "openApp": "Ouvrir {app}",
+  "@openApp": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "addToWhatsApp": "Ajouter à WhatsApp",
+  "emojisLabel": "Emojis {emojis}",
+  "@emojisLabel": {
+    "placeholders": {
+      "emojis": {
+        "type": "String"
+      }
+    }
+  },
+  "edit": "Modifier",
+  "send": "Envoyer",
+  "soundShort": "Sonore",
+  "soundWord": "Son",
+  "share": "Partager",
+  "editSound": "Modifier le son",
+  "packIcon": "Icône du pack",
+  "duplicate": "Dupliquer",
+  "stopSound": "Arrêter le son",
+  "severalPhotos": "Plusieurs photos",
+  "maxRemaining": "{count} max",
+  "@maxRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "autoCutout": "Détourage automatique",
+  "whiteOutline": "Contour blanc",
+  "shadow": "Ombre",
+  "choosePhotos": "Choisir les photos",
+  "creatingStickers": "Création des stickers…",
+  "toolImage": "Image",
+  "toolText": "Texte",
+  "toolSound": "Son",
+  "toolEmoji": "Emoji",
+  "toolDraw": "Dessin",
+  "toolEffects": "Effets",
+  "videoSound": "Son de la vidéo",
+  "videoNotFound": "Vidéo introuvable : choisis-la à nouveau.",
+  "cannotOpenVideo": "Impossible d’ouvrir la vidéo : {error}",
+  "@cannotOpenVideo": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "cutoutProgress": "Détourage…",
+  "cutoutProgressN": "Détourage {i}/{n}",
+  "@cutoutProgressN": {
+    "placeholders": {
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cutoutUnavailable": "Détourage indisponible sur cet appareil pour l’instant. Essaie « Fond uni » ou la gomme.",
+  "cutoutFailed": "Détourage impossible : {error}",
+  "@cutoutFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "textDefault": "TEXTE",
+  "allowMicShort": "Autorise le micro pour enregistrer un son.",
+  "addedToMySounds": "« {name} » ajouté à Mes sons",
+  "@addedToMySounds": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "stickerSound": "Son du sticker",
+  "soundProcessFailed": "Traitement du son impossible : {error}",
+  "@soundProcessFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "animatedPack": "Pack animé",
+  "animatedPackBody": "WhatsApp ne mélange pas fixes et animés : les {count} sticker(s) fixe(s) de « {pack} » passeront au format animé, sans bouger.",
+  "@animatedPackBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pack": {
+        "type": "String"
+      }
+    }
+  },
+  "createError": "Erreur lors de la création : {error}",
+  "@createError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "discardSticker": "Abandonner ce sticker ?",
+  "discardChanges": "Abandonner les modifications ?",
+  "discard": "Abandonner",
+  "redo": "Rétablir",
+  "add2": "Ajouter",
+  "toolCut": "Couper",
+  "toolCutout": "Détourer",
+  "toolEraser": "Gomme",
+  "toolRestore": "Restaurer",
+  "toolSolid": "Fond uni",
+  "toolCrop": "Recadrer",
+  "toolRotate": "Pivoter",
+  "toolMirror": "Miroir",
+  "toolCenter": "Centrer",
+  "toolReplace": "Remplacer",
+  "brushSize": "Taille du pinceau",
+  "bgTolerance": "Tolérance du fond",
+  "yourText": "Ton texte",
+  "newText": "Nouveau texte",
+  "deleteThisText": "Supprimer ce texte",
+  "tabFont": "Police",
+  "tabStyle": "Style",
+  "tabColor": "Couleur",
+  "tabSize": "Taille",
+  "textSize": "Taille du texte",
+  "textAngle": "Angle du texte",
+  "accentBackground": "Fond",
+  "accentShadow": "Ombre",
+  "accentOutline": "Contour",
+  "keepInMySounds": "Garder dans Mes sons",
+  "removeSound": "Retirer le son",
+  "boost": "Boost",
+  "fade": "Fondu",
+  "addEmoji": "Ajouter {emoji}",
+  "@addEmoji": {
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "allEmojis": "Tous les emojis",
+  "emojiSize": "Taille de l’emoji",
+  "deleteThisEmoji": "Supprimer cet emoji",
+  "emojiAngle": "Angle de l’emoji",
+  "strokeThickness": "Épaisseur du trait",
+  "clearDrawings": "Effacer les dessins",
+  "fxAnim": "Anim",
+  "fxOutline": "Contour",
+  "fxBackground": "Fond",
+  "fxShape": "Forme",
+  "fxFilter": "Filtre",
+  "fxLight": "Lumière",
+  "brightness": "Luminosité",
+  "contrast": "Contraste",
+  "speed": "Vitesse",
+  "outlineThickness": "Épaisseur du contour",
+  "stickerSoundLabel": "Son du sticker, {label}",
+  "@stickerSoundLabel": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "stopShort": "Arrêter",
+  "continueLabel": "Continuer",
+  "shapeNone": "Libre",
+  "shapeCircle": "Cercle",
+  "shapeRoundedRect": "Arrondi",
+  "shapeStikioFold": "Stikio",
+  "shapeHeart": "Cœur",
+  "shapeStar": "Étoile",
+  "shapeBubble": "Bulle",
+  "shapeHexagon": "Hexagone",
+  "filterNone": "Original",
+  "filterVivid": "Éclatant",
+  "filterBw": "N&B",
+  "filterSepia": "Sépia",
+  "filterWarm": "Chaud",
+  "filterCool": "Froid",
+  "filterVintage": "Rétro",
+  "textStyleOutline": "Contour",
+  "textStylePill": "Pastille",
+  "textStyleShadow": "Ombre",
+  "textStylePlain": "Simple",
+  "fontBricolage": "Bricolage",
+  "fontDmSans": "DM Sans",
+  "fontBebas": "Impact",
+  "fontAnton": "Affiche",
+  "fontBangers": "BD",
+  "fontLuckiest": "Cartoon",
+  "fontMarker": "Marqueur",
+  "fontPacifico": "Script",
+  "fontLobster": "Rétro",
+  "fontPressStart": "Pixel",
+  "fontMono": "Mono",
+  "motionNone": "Aucune",
+  "motionBounce": "Rebond",
+  "motionPulse": "Pulsation",
+  "motionJelly": "Gelée",
+  "motionShake": "Secousse",
+  "motionSwing": "Balancier",
+  "motionSpin": "Rotation",
+  "motionFloat": "Flotte",
+  "motionZoom": "Zoom",
+  "motionRainbow": "Arc-en-ciel",
+  "motionTypewriter": "Machine à écrire",
+  "motionBlink": "Clignote",
+  "fxBoing": "Boing",
+  "fxPop": "Pop",
+  "fxDing": "Ding",
+  "fxCoin": "Pièce",
+  "fxTada": "Tadaa",
+  "fxBuzzer": "Raté",
+  "fxSadTrombone": "Wah wah",
+  "fxLaser": "Laser",
+  "fxWhoosh": "Whoosh",
+  "fxDrumroll": "Roulement",
+  "fxSlide": "Sifflet",
+  "fxAlarm": "Alarme",
+  "fxCrickets": "Grillons",
+  "fxHeartbeat": "Cœur",
+  "fxApplause": "Bravo",
+  "pvEmpty": "Le pack est vide.",
+  "pvDocMin": "La doc WhatsApp demande {min} stickers ({n} ici) : si WhatsApp refuse, ajoute-en un ou deux.",
+  "@pvDocMin": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pvMax": "Maximum {max} stickers par pack (actuellement {n}).",
+  "@pvMax": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pvNeedName": "Le pack doit avoir un nom.",
+  "pvNameLong": "Le nom du pack dépasse 128 caractères.",
+  "pvNeedAuthor": "Indique un nom d’auteur.",
+  "pvAuthorLong": "Le nom d’auteur dépasse 128 caractères.",
+  "pvBadId": "Identifiant de pack invalide.",
+  "pvTrayMissing": "L’icône du pack est manquante.",
+  "pvTrayHeavy": "L’icône du pack pèse {size} (la doc WhatsApp indique 50 Ko).",
+  "@pvTrayHeavy": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pvTraySquare": "L’icône du pack doit être carrée (entre 24 et 512 px).",
+  "pvSticker": "Sticker {n}",
+  "@pvSticker": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pvFileMissing": "{label} : fichier introuvable.",
+  "@pvFileMissing": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pvNotWebp": "{label} : ce n’est pas un WebP valide.",
+  "@pvNotWebp": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pvWrongSize": "{label} : {w}x{h} px au lieu de 512x512.",
+  "@pvWrongSize": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "w": {
+        "type": "int"
+      },
+      "h": {
+        "type": "int"
+      }
+    }
+  },
+  "pvAnimHeavy": "{label} : {size}, WhatsApp refuse un animé de plus de 500 Ko.",
+  "@pvAnimHeavy": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pvFrameShort": "{label} : une image dure moins de 8 ms.",
+  "@pvFrameShort": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pvAnimLong": "{label} : animation de {secs} s (max 10 s).",
+  "@pvAnimLong": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "secs": {
+        "type": "String"
+      }
+    }
+  },
+  "pvStaticHeavy": "{label} : {size}, WhatsApp refuse un sticker fixe de plus de 100 Ko.",
+  "@pvStaticHeavy": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "pvEmojiCount": "{label} : il faut 1 à 3 emojis.",
+  "@pvEmojiCount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pvEmojiPick": "{label} : choisis des emojis pour le retrouver dans la recherche WhatsApp.",
+  "@pvEmojiPick": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pvSoundNotConverted": "{label} : son non converti, il sera muet dans WhatsApp.",
+  "@pvSoundNotConverted": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "pvSoundBad": "{label} : son non conforme ({error}), muet dans WhatsApp.",
+  "@pvSoundBad": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pvUnreadable": "illisible",
+  "pvMixed": "Le pack mélange stickers animés et statiques : enregistre-le à nouveau pour le corriger.",
+  "pvTip": "Astuce : un pack plus fourni (6 à 30 stickers) est plus agréable à utiliser.",
+  "kbUnit": "{n} Ko",
+  "@kbUnit": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "veNormal": "Normal",
+  "veChipmunk": "Écureuil",
+  "veGiant": "Géant",
+  "veRobot": "Robot",
+  "veEcho": "Écho",
+  "veMegaphone": "Mégaphone",
+  "veReverse": "À l’envers",
+  "kindVoice": "Voix",
+  "kindSound": "Son",
+  "kindVideo": "Vidéo",
+  "kindFx": "Bruitage",
+  "shareErrType": "Partage une image ou une vidéo.",
+  "shareErrSize": "Vidéo trop lourde (plus de 500 Mo).",
+  "shareErrSpace": "Pas assez de place sur le téléphone.",
+  "waErrNotInstalled": "WhatsApp n’est pas installé.",
+  "waErrInProgress": "Un ajout est déjà en cours.",
+  "waErrAlreadyAdded": "Ce pack est déjà dans WhatsApp.",
+  "waErrPreview": "il signale un problème dans le pack (souvent un sticker trop lourd). Modifie ou supprime le dernier sticker ajouté puis réessaie.",
+  "packAlreadyFull": "Le pack contient déjà {max} stickers.",
+  "@packAlreadyFull": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "trayCreateFailed": "Impossible de créer l’icône du pack.",
+  "videoAndroidOnlyShort": "Vidéo disponible sur Android",
+  "stickerUnreadable": "Sticker illisible",
+  "videoEncoderUnavailable": "Encodeur vidéo indisponible",
+  "noFrameToAnimate": "Aucune image à animer.",
+  "waIosSent": "Pack envoyé à WhatsApp. Confirme l’ajout dans WhatsApp.",
+  "waIosFailed": "Impossible d’envoyer le pack à WhatsApp : {error}",
+  "@waIosFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
+}

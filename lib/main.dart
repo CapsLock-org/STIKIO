@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker_android/image_picker_android.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 
+import 'l10n/app_localizations.dart';
+import 'l10n/locale_controller.dart';
 import 'onboarding/onboarding.dart';
 import 'screens/packs_screen.dart';
 import 'services/media_import.dart';
@@ -41,7 +44,7 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final PackStore _store = PackStore();
   final SoundLibrary _sounds = SoundLibrary();
-  late final Future<void> _init = Future.wait([_store.init(), _sounds.init()]);
+  late final Future<void> _init = Future.wait([_store.init(), _sounds.init(), LocaleController.instance.load()]);
 
   /// Splash animé du démarrage à froid, qui prend la suite de l'écran natif
   /// (le web n'a pas d'écran natif).
@@ -83,8 +86,23 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: LocaleController.instance,
+      builder: (context, _) => _buildApp(context),
+    );
+  }
+
+  Widget _buildApp(BuildContext context) {
     return MaterialApp(
       title: 'Stikio by CAPSLOCK',
+      locale: LocaleController.instance.effective,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       debugShowCheckedModeBanner: false,
       theme: buildStikioTheme(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -115,7 +133,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                       const StikioMark(size: 56),
                       const SizedBox(height: 16),
                       Text(
-                        'Erreur au démarrage :\n${snap.error}',
+                        '${tr.startupError}\n${snap.error}',
                         textAlign: TextAlign.center,
                         style: StikioTypography.body(context),
                       ),

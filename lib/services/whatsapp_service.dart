@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -27,14 +28,13 @@ class AddPackResult {
     final e = error;
     if (e == null) return null;
     if (e == 'cancelled_or_failed') return null; // simple annulation
-    if (e == 'whatsapp_not_installed') return "WhatsApp n'est pas installé.";
-    if (e == 'already_in_progress') return 'Un ajout est déjà en cours.';
-    if (e == 'already_added') return 'Ce pack est déjà dans WhatsApp.';
+    if (e == 'whatsapp_not_installed') return tr.waErrNotInstalled;
+    if (e == 'already_in_progress') return tr.waErrInProgress;
+    if (e == 'already_added') return tr.waErrAlreadyAdded;
     // Refus à la validation (constaté : sticker trop lourd → «
     // handleStickerPackPreviewResult/failed »).
     if (e.contains('PreviewResult') || e.endsWith('failed')) {
-      return 'il signale un problème dans le pack (souvent un sticker trop lourd). '
-          'Modifie ou supprime le dernier sticker ajouté puis réessaie.';
+      return tr.waErrPreview;
     }
     return e;
   }

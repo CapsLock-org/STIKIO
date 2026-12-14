@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 
 import '../services/sound_library.dart';
@@ -21,13 +22,13 @@ class SoundsTab extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-          child: Text('Sons', style: StikioTypography.title(context)),
+          child: Text(context.l.sounds, style: StikioTypography.title(context)),
         ),
         Expanded(
           child: SoundBrowser(
             library: library,
             manage: true,
-            actionLabel: 'Créer un sticker',
+            actionLabel: context.l.createSticker,
             actionIcon: Icons.add_rounded,
             onUse: onCreate,
           ),

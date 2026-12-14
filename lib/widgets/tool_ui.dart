@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -326,7 +327,7 @@ class ColorDots extends StatelessWidget {
       return Semantics(
         button: true,
         selected: isSel,
-        label: c == null ? 'Aucune couleur' : 'Couleur',
+        label: c == null ? context.l.noColor : context.l.color,
         child: GestureDetector(
           onTap: () {
             HapticFeedback.selectionClick();

@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:showcaseview/showcaseview.dart';
 
@@ -18,7 +19,7 @@ class StikioShowcase extends StatelessWidget {
     required this.title,
     required this.description,
     required this.child,
-    this.nextLabel = 'Suivant',
+    this.nextLabel,
     this.onTargetTap,
     this.targetPadding = const EdgeInsets.all(4),
     this.targetRadius = StikioRadius.lg,
@@ -28,7 +29,7 @@ class StikioShowcase extends StatelessWidget {
   final String title;
   final String description;
   final Widget child;
-  final String nextLabel;
+  final String? nextLabel;
   final VoidCallback? onTargetTap;
   final EdgeInsets targetPadding;
   final double targetRadius;
@@ -70,7 +71,7 @@ class StikioShowcase extends StatelessWidget {
         // primaire du thème (violet), et le texte violet y disparaissait.
         TooltipActionButton(
           type: TooltipDefaultActionType.skip,
-          name: 'Passer tout',
+          name: context.l.skipAll,
           backgroundColor: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
           textStyle: StikioTypography.bodyBold(context, color: StikioColors.encreDouce).copyWith(fontSize: 14),
@@ -78,7 +79,7 @@ class StikioShowcase extends StatelessWidget {
         ),
         TooltipActionButton(
           type: TooltipDefaultActionType.next,
-          name: nextLabel,
+          name: nextLabel ?? context.l.next,
           backgroundColor: StikioColors.violet,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           borderRadius: BorderRadius.circular(StikioRadius.pill),

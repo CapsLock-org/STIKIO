@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -100,7 +101,7 @@ class MediaImport {
     bool discardOnCancel = true,
   }) async {
     if (!WhatsAppService.supported) {
-      throw UnsupportedError('Vidéo disponible sur Android');
+      throw UnsupportedError(tr.videoAndroidOnlyShort);
     }
     final res = await Navigator.of(context).push<VideoTrimResult>(
       MaterialPageRoute(

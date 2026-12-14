@@ -1,61 +1,104 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/stikio_theme.dart';
 
 enum StickerShape {
-  none('Libre', Icons.crop_free_rounded),
-  circle('Cercle', Icons.circle_outlined),
-  roundedRect('Arrondi', Icons.rounded_corner_rounded),
-  stikioFold('Stikio', Icons.sticky_note_2_outlined),
-  heart('Cœur', Icons.favorite_border_rounded),
-  star('Étoile', Icons.star_border_rounded),
-  bubble('Bulle', Icons.chat_bubble_outline_rounded),
-  hexagon('Hexagone', Icons.hexagon_outlined);
+  none(Icons.crop_free_rounded),
+  circle(Icons.circle_outlined),
+  roundedRect(Icons.rounded_corner_rounded),
+  stikioFold(Icons.sticky_note_2_outlined),
+  heart(Icons.favorite_border_rounded),
+  star(Icons.star_border_rounded),
+  bubble(Icons.chat_bubble_outline_rounded),
+  hexagon(Icons.hexagon_outlined);
 
-  const StickerShape(this.label, this.icon);
-  final String label;
+  const StickerShape(this.icon);
   final IconData icon;
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    none => tr.shapeNone,
+    circle => tr.shapeCircle,
+    roundedRect => tr.shapeRoundedRect,
+    stikioFold => tr.shapeStikioFold,
+    heart => tr.shapeHeart,
+    star => tr.shapeStar,
+    bubble => tr.shapeBubble,
+    hexagon => tr.shapeHexagon,
+  };
 }
 
 enum StickerFilter {
-  none('Original'),
-  vivid('Éclatant'),
-  bw('N&B'),
-  sepia('Sépia'),
-  warm('Chaud'),
-  cool('Froid'),
-  vintage('Rétro');
+  none(),
+  vivid(),
+  bw(),
+  sepia(),
+  warm(),
+  cool(),
+  vintage();
 
-  const StickerFilter(this.label);
-  final String label;
+  const StickerFilter();
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    none => tr.filterNone,
+    vivid => tr.filterVivid,
+    bw => tr.filterBw,
+    sepia => tr.filterSepia,
+    warm => tr.filterWarm,
+    cool => tr.filterCool,
+    vintage => tr.filterVintage,
+  };
 }
 
 enum StickerTextStyleType {
-  outline('Contour'),
-  pill('Pastille'),
-  shadow('Ombre'),
-  plain('Simple');
+  outline(),
+  pill(),
+  shadow(),
+  plain();
 
-  const StickerTextStyleType(this.label);
-  final String label;
+  const StickerTextStyleType();
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    outline => tr.textStyleOutline,
+    pill => tr.textStylePill,
+    shadow => tr.textStyleShadow,
+    plain => tr.textStylePlain,
+  };
 }
 
 enum StickerFontOption {
-  bricolage('Bricolage', 'Bricolage Grotesque'),
-  dmSans('DM Sans', 'DM Sans'),
-  bebas('Impact', 'Bebas Neue'),
-  anton('Affiche', 'Anton'),
-  bangers('BD', 'Bangers'),
-  luckiest('Cartoon', 'Luckiest Guy'),
-  marker('Marqueur', 'Permanent Marker'),
-  pacifico('Script', 'Pacifico'),
-  lobster('Rétro', 'Lobster'),
-  pressStart('Pixel', 'Press Start 2P'),
-  mono('Mono', 'JetBrains Mono');
+  bricolage('Bricolage Grotesque'),
+  dmSans('DM Sans'),
+  bebas('Bebas Neue'),
+  anton('Anton'),
+  bangers('Bangers'),
+  luckiest('Luckiest Guy'),
+  marker('Permanent Marker'),
+  pacifico('Pacifico'),
+  lobster('Lobster'),
+  pressStart('Press Start 2P'),
+  mono('JetBrains Mono');
 
-  const StickerFontOption(this.label, this.googleFontFamily);
-  final String label;
+  const StickerFontOption(this.googleFontFamily);
   final String googleFontFamily;
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    bricolage => tr.fontBricolage,
+    dmSans => tr.fontDmSans,
+    bebas => tr.fontBebas,
+    anton => tr.fontAnton,
+    bangers => tr.fontBangers,
+    luckiest => tr.fontLuckiest,
+    marker => tr.fontMarker,
+    pacifico => tr.fontPacifico,
+    lobster => tr.fontLobster,
+    pressStart => tr.fontPressStart,
+    mono => tr.fontMono,
+  };
 }
 
 class StickerTextLayer {
@@ -97,21 +140,20 @@ class StickerTextLayer {
 /// Animation appliquée au sticker entier (ou au texte) pour générer
 /// un WebP animé, même à partir d'une simple photo.
 enum StickerMotion {
-  none('Aucune', Icons.block_rounded),
-  bounce('Rebond', Icons.sports_basketball_outlined),
-  pulse('Pulsation', Icons.favorite_outline_rounded),
-  jelly('Gelée', Icons.bubble_chart_outlined),
-  shake('Secousse', Icons.vibration_rounded),
-  swing('Balancier', Icons.toys_outlined),
-  spin('Rotation', Icons.rotate_right_rounded),
-  float('Flotte', Icons.cloud_outlined),
-  zoom('Zoom', Icons.zoom_in_rounded),
-  rainbow('Arc-en-ciel', Icons.palette_outlined),
-  typewriter('Machine à écrire', Icons.keyboard_outlined),
-  blink('Clignote', Icons.flash_on_rounded);
+  none(Icons.block_rounded),
+  bounce(Icons.sports_basketball_outlined),
+  pulse(Icons.favorite_outline_rounded),
+  jelly(Icons.bubble_chart_outlined),
+  shake(Icons.vibration_rounded),
+  swing(Icons.toys_outlined),
+  spin(Icons.rotate_right_rounded),
+  float(Icons.cloud_outlined),
+  zoom(Icons.zoom_in_rounded),
+  rainbow(Icons.palette_outlined),
+  typewriter(Icons.keyboard_outlined),
+  blink(Icons.flash_on_rounded);
 
-  const StickerMotion(this.label, this.icon);
-  final String label;
+  const StickerMotion(this.icon);
   final IconData icon;
 
   /// Effets qui ne touchent que les calques texte.
@@ -119,6 +161,22 @@ enum StickerMotion {
       this == StickerMotion.rainbow ||
       this == StickerMotion.typewriter ||
       this == StickerMotion.blink;
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    none => tr.motionNone,
+    bounce => tr.motionBounce,
+    pulse => tr.motionPulse,
+    jelly => tr.motionJelly,
+    shake => tr.motionShake,
+    swing => tr.motionSwing,
+    spin => tr.motionSpin,
+    float => tr.motionFloat,
+    zoom => tr.motionZoom,
+    rainbow => tr.motionRainbow,
+    typewriter => tr.motionTypewriter,
+    blink => tr.motionBlink,
+  };
 }
 
 enum StrokeKind { paint, erase, restore }

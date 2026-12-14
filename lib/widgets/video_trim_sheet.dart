@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -131,7 +132,7 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
     if (dur <= 0) {
       setState(() {
         _loading = false;
-        _error = 'Impossible de lire cette vidéo.';
+        _error = tr.videoUnreadable;
       });
       return;
     }
@@ -316,7 +317,7 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
           backgroundColor: StikioColors.erreur,
-          content: Text('Découpe impossible : $e'),
+          content: Text(tr.cutFailed('$e')),
         ));
     }
   }
@@ -326,11 +327,11 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Fermer',
+          tooltip: context.l.close,
           icon: const Icon(Icons.close_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('Couper'),
+        title: Text(context.l.cut),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator(color: StikioColors.violet))
@@ -376,7 +377,7 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
                         child: StickerButton(
-                          label: 'Terminé',
+                          label: context.l.done,
                           icon: Icons.check_rounded,
                           expanded: true,
                           loading: _busy,
@@ -416,7 +417,7 @@ class _VideoTrimDialogState extends State<VideoTrimDialog> {
               if (ready)
                 Semantics(
                   button: true,
-                  label: _wantPlay ? 'Pause' : 'Lire',
+                  label: _wantPlay ? context.l.pause : context.l.play,
                   child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: _togglePlay),
                 ),
               if (ready && !_wantPlay)

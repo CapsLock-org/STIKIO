@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -163,7 +164,7 @@ class _CropCutDialogState extends State<CropCutDialog> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('Pose au moins 3 coins sur l’image.')),
+          SnackBar(content: Text(context.l.cropNeed3)),
         );
       return;
     }
@@ -191,7 +192,7 @@ class _CropCutDialogState extends State<CropCutDialog> {
       return Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
         child: Text(
-          'Déplace le cercle et tire un coin pour l’agrandir.',
+          context.l.cropCircleHint,
           style: StikioTypography.caption(context),
         ),
       );
@@ -204,14 +205,14 @@ class _CropCutDialogState extends State<CropCutDialog> {
             Expanded(
               child: Text(
                 _polyPoints.length < 3
-                    ? 'Touche l’image pour poser les coins (${_polyPoints.length}/3 min).'
-                    : '${_polyPoints.length} coins · glisse un point pour l’ajuster.',
+                    ? context.l.cropPolyStart(_polyPoints.length)
+                    : context.l.cropPolyAdjust(_polyPoints.length),
                 style: StikioTypography.caption(context),
               ),
             ),
             if (_polyPoints.isNotEmpty) ...[
               StickerChip(
-                label: 'Annuler',
+                label: context.l.undo,
                 selected: false,
                 leading: const Icon(Icons.undo_rounded, size: 18),
                 onTap: () => setState(
@@ -220,7 +221,7 @@ class _CropCutDialogState extends State<CropCutDialog> {
               ),
               const SizedBox(width: 8),
               StickerChip(
-                label: 'Effacer',
+                label: context.l.clear,
                 selected: false,
                 onTap: () => setState(() => _polyPoints = []),
               ),
@@ -238,13 +239,13 @@ class _CropCutDialogState extends State<CropCutDialog> {
           child: Row(
             children: [
               StickerChip(
-                label: 'Libre',
+                label: context.l.cropFree,
                 selected: _aspectRatio == null,
                 onTap: () => _setAspect(null),
               ),
               const SizedBox(width: 8),
               StickerChip(
-                label: '1:1 Carré',
+                label: context.l.cropSquare,
                 selected: _aspectRatio == 1.0,
                 onTap: () => _setAspect(1.0),
               ),
@@ -271,13 +272,13 @@ class _CropCutDialogState extends State<CropCutDialog> {
         children: [
           Expanded(
             child: Text(
-              'Entoure au doigt la zone à découper aux ciseaux.',
+              context.l.cropLassoHint,
               style: StikioTypography.caption(context),
             ),
           ),
           if (_lassoPoints.isNotEmpty)
             StickerChip(
-              label: 'Recommencer',
+              label: context.l.restart,
               selected: false,
               onTap: () => setState(() => _lassoPoints = []),
             ),
@@ -303,7 +304,7 @@ class _CropCutDialogState extends State<CropCutDialog> {
             ),
           ),
         ),
-        title: const Text('Rogner & Découper'),
+        title: Text(context.l.cropTitle),
       ),
       body: Column(
         children: [
@@ -314,28 +315,28 @@ class _CropCutDialogState extends State<CropCutDialog> {
               child: Row(
                 children: [
                   StickerChip(
-                    label: 'Rogner',
+                    label: context.l.cropCrop,
                     selected: _mode == _CropMode.rect,
                     leading: const Icon(Icons.crop_rounded, size: 18),
                     onTap: () => _setMode(_CropMode.rect),
                   ),
                   const SizedBox(width: 8),
                   StickerChip(
-                    label: 'Cercle',
+                    label: context.l.cropCircle,
                     selected: _mode == _CropMode.circle,
                     leading: const Icon(Icons.circle_outlined, size: 18),
                     onTap: () => _setMode(_CropMode.circle),
                   ),
                   const SizedBox(width: 8),
                   StickerChip(
-                    label: 'Polygone',
+                    label: context.l.cropPolygon,
                     selected: _mode == _CropMode.polygon,
                     leading: const Icon(Icons.pentagon_outlined, size: 18),
                     onTap: () => _setMode(_CropMode.polygon),
                   ),
                   const SizedBox(width: 8),
                   StickerChip(
-                    label: 'Ciseaux',
+                    label: context.l.cropScissors,
                     selected: _mode == _CropMode.lasso,
                     leading: const Icon(Icons.content_cut_rounded, size: 18),
                     onTap: () => _setMode(_CropMode.lasso),
@@ -448,7 +449,7 @@ class _CropCutDialogState extends State<CropCutDialog> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
               child: StickerButton(
-                label: _processing ? 'Découpage…' : 'Appliquer la découpe',
+                label: _processing ? context.l.cropCutting : context.l.cropApply,
                 icon: Icons.check_rounded,
                 loading: _processing,
                 expanded: true,

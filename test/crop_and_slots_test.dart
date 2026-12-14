@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -129,7 +130,10 @@ void main() {
       addTearDown(tester.view.reset);
       final src = (await tester.runAsync(() => _solid(200, 200)))!;
       await tester.pumpWidget(
-        MaterialApp(theme: buildStikioTheme(), home: CropCutDialog(image: src)),
+        MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,theme: buildStikioTheme(), home: CropCutDialog(image: src)),
       );
       await tester.tap(find.text(mode));
       await tester.pumpAndSettle();

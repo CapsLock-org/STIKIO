@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,9 @@ final _b = GlobalKey(debugLabel: 'b');
 
 /// Deux cibles : [_a] (toucher = action) puis [_b] (dernière bulle).
 Widget _app({VoidCallback? onTapA}) => MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: Scaffold(
         body: Column(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,

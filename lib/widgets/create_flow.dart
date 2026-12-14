@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../l10n/locale_controller.dart';
 import '../models/sticker_models.dart';
 import '../onboarding/onboarding.dart';
 import '../onboarding/showcase_plan.dart';
@@ -17,15 +18,23 @@ import 'stikio_widgets.dart';
 
 /// D'où part un nouveau sticker.
 enum CreateSource {
-  gallery('Galerie', Icons.photo_library_rounded),
-  video('Vidéo', Icons.video_library_rounded),
-  camera('Caméra', Icons.photo_camera_rounded),
-  text('Texte', Icons.text_fields_rounded),
-  express('Plusieurs', Icons.burst_mode_rounded);
+  gallery(Icons.photo_library_rounded),
+  video(Icons.video_library_rounded),
+  camera(Icons.photo_camera_rounded),
+  text(Icons.text_fields_rounded),
+  express(Icons.burst_mode_rounded);
 
-  const CreateSource(this.label, this.icon);
-  final String label;
+  const CreateSource(this.icon);
   final IconData icon;
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    gallery => tr.srcGallery,
+    video => tr.srcVideo,
+    camera => tr.srcCamera,
+    text => tr.srcText,
+    express => tr.srcMany,
+  };
 }
 
 /// Feuille « Créer » : la galerie d'abord (comme WhatsApp) et la galerie
@@ -142,22 +151,22 @@ Widget _guided(CreateSource source, Widget tile, VoidCallback onTap) {
     CreateSource.gallery => (
       ShowcasePlan.createGallery,
       ShowcaseCopy.gallery,
-      'Suivant',
+      tr.next,
     ),
     CreateSource.video => (
       ShowcasePlan.createVideo,
       ShowcaseCopy.video,
-      'Suivant',
+      tr.next,
     ),
     CreateSource.text => (
       ShowcasePlan.createText,
       ShowcaseCopy.text,
-      'Suivant',
+      tr.next,
     ),
     CreateSource.camera => (
       ShowcasePlan.createCamera,
       ShowcaseCopy.camera,
-      'À toi',
+      tr.yourTurn,
     ),
     CreateSource.express => (null, null, ''),
   };
@@ -296,10 +305,10 @@ Future<String?> createSticker(
         return null;
     }
   } on UnsupportedError {
-    if (context.mounted) _message(context, 'La vidéo est disponible sur Android.');
+    if (context.mounted) _message(context, context.l.videoAndroidOnly);
     return null;
   } catch (e) {
-    if (context.mounted) _message(context, 'Impossible d’ouvrir ce fichier : $e', error: true);
+    if (context.mounted) _message(context, context.l.cannotOpenFileWith('$e'), error: true);
     return null;
   }
   if (!context.mounted) return null;
@@ -336,7 +345,7 @@ Future<String?> createStickerFromShared(
     }
   } catch (_) {
     await MediaImport.discardPicked(path);
-    if (context.mounted) _message(context, 'Impossible d’ouvrir ce fichier.', error: true);
+    if (context.mounted) _message(context, context.l.cannotOpenFile, error: true);
     return null;
   }
   if (media == null || !context.mounted) return null;

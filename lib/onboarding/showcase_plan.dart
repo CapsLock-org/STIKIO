@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/locale_controller.dart';
+
 /// Cibles des guides (une [GlobalKey] par élément montré).
 ///
 /// Premier lancement, création du premier sticker :
@@ -42,72 +44,27 @@ abstract final class ShowcasePlan {
 /// Textes des bulles : un titre court, une phrase. Pas d'emoji.
 abstract final class ShowcaseCopy {
   // Accueil.
-  static const create = (
-    title: 'Ton premier sticker',
-    body: 'Tout commence ici. Touche + pour le créer maintenant.',
-  );
-  static const stickers = (
-    title: 'Tes packs',
-    body: 'Tes stickers sont rangés ici, prêts pour WhatsApp.',
-  );
-  static const sounds = (
-    title: 'Sons',
-    body: 'Ta voix ou un bruitage : tes stickers parlent dans WhatsApp.',
-  );
+  static ({String title, String body}) get create => (title: tr.scCreateTitle, body: tr.scCreateBody);
+  static ({String title, String body}) get stickers => (title: tr.scStickersTitle, body: tr.scStickersBody);
+  static ({String title, String body}) get sounds => (title: tr.scSoundsTitle, body: tr.scSoundsBody);
 
   // Feuille « Créer ».
-  static const gallery = (
-    title: 'Galerie',
-    body: 'Une photo de ton téléphone. Le fond s’enlève tout seul.',
-  );
-  static const video = (
-    title: 'Vidéo',
-    body: 'Choisis un passage : il devient un sticker animé, avec le son.',
-  );
-  static const text = (
-    title: 'Texte',
-    body: 'Quelques mots suffisent pour un sticker.',
-  );
-  static const camera = (
-    title: 'Caméra',
-    body: 'Prends une photo et transforme-la tout de suite.',
-  );
+  static ({String title, String body}) get gallery => (title: tr.scGalleryTitle, body: tr.scGalleryBody);
+  static ({String title, String body}) get video => (title: tr.scVideoTitle, body: tr.scVideoBody);
+  static ({String title, String body}) get text => (title: tr.scTextTitle, body: tr.scTextBody);
+  static ({String title, String body}) get camera => (title: tr.scCameraTitle, body: tr.scCameraBody);
 
   // Studio.
-  static const editorImage = (
-    title: 'Image',
-    body: 'Détoure, gomme, recadre ou change le fond.',
-  );
-  static const editorText = (
-    title: 'Texte',
-    body: 'Ajoute une phrase, puis choisis la police et la couleur.',
-  );
-  static const editorSound = (
-    title: 'Son',
-    body: 'Ajoute ta voix ou un bruitage : le sticker se joue dans WhatsApp.',
-  );
-  static const editorSave = (
-    title: 'Ajouter',
-    body: 'Quand ça te plaît, ajoute le sticker à ton pack.',
-  );
+  static ({String title, String body}) get editorImage => (title: tr.scEditorImageTitle, body: tr.scEditorImageBody);
+  static ({String title, String body}) get editorText => (title: tr.scEditorTextTitle, body: tr.scEditorTextBody);
+  static ({String title, String body}) get editorSound => (title: tr.scEditorSoundTitle, body: tr.scEditorSoundBody);
+  static ({String title, String body}) get editorSave => (title: tr.scEditorSaveTitle, body: tr.scEditorSaveBody);
 
   // Pack.
-  static const packAdd = (
-    title: 'Encore des stickers',
-    body: 'WhatsApp demande au moins 3 stickers par pack.',
-  );
-  static const packWhatsApp = (
-    title: 'Ajouter à WhatsApp',
-    body: 'Envoie ton pack dans WhatsApp. Les sons suivent.',
-  );
+  static ({String title, String body}) get packAdd => (title: tr.scPackAddTitle, body: tr.scPackAddBody);
+  static ({String title, String body}) get packWhatsApp => (title: tr.scPackWhatsAppTitle, body: tr.scPackWhatsAppBody);
 
   // Onglet Sons.
-  static const soundsSegments = (
-    title: 'Mes sons et bruitages',
-    body: 'Tes enregistrements, et des bruitages prêts à l’emploi.',
-  );
-  static const soundsRecorder = (
-    title: 'Enregistrer',
-    body: 'Enregistre ta voix ou importe un son, puis crée un sticker avec.',
-  );
+  static ({String title, String body}) get soundsSegments => (title: tr.scSoundsSegmentsTitle, body: tr.scSoundsSegmentsBody);
+  static ({String title, String body}) get soundsRecorder => (title: tr.scSoundsRecorderTitle, body: tr.scSoundsRecorderBody);
 }

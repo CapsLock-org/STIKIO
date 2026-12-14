@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -45,7 +46,7 @@ class SoundStickerExporter {
       maxSide: side,
     );
     if (decoded.frames.isEmpty) {
-      throw StateError('Sticker illisible');
+      throw StateError(tr.stickerUnreadable);
     }
     final frameMs = decoded.frames.length == 1 ? 1000 : decoded.frameDurationMs;
     final session = await SoundEngine.beginVideo(width: side, height: side);

@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stikio/services/whatsapp_service.dart';
@@ -43,6 +44,9 @@ void main() {
       var closed = false;
       await tester.pumpWidget(
         MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: buildStikioTheme(),
           home: Builder(
             builder: (context) => Scaffold(
@@ -91,6 +95,9 @@ void main() {
     Future<void> open(WidgetTester tester, Future<void> Function(BuildContext) show) async {
       await tester.pumpWidget(
         MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
           theme: buildStikioTheme(),
           home: Builder(
             builder: (context) => Scaffold(

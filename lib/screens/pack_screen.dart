@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -165,7 +166,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
   /// Case « Créer » de la grille : même feuille que sur l'accueil.
   Future<void> _create() async {
     if (pack.isFull) {
-      _snack('Pack plein : ${StickerPack.maxStickers} stickers maximum.');
+      _snack(tr.packFullMax(StickerPack.maxStickers));
       return;
     }
     await _stopSound();
@@ -227,7 +228,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
   Future<void> _batchCreate() async {
     final remaining = StickerPack.maxStickers - pack.stickers.length;
     if (remaining <= 0) {
-      _snack('Pack plein.');
+      _snack(tr.packFull);
       return;
     }
     final opts = await showBatchOptionsSheet(context, remaining: remaining);
@@ -247,10 +248,10 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     );
     if (result == null) return;
     final n = result.created;
-    final parts = <String>['$n sticker${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''}'];
-    if (opts.aiCutout && result.aiCut < n) parts.add('${n - result.aiCut} sans détourage');
-    if (result.skippedFull > 0) parts.add('${result.skippedFull} en trop');
-    if (result.failed > 0) parts.add('${result.failed} échec${result.failed > 1 ? 's' : ''}');
+    final parts = <String>[tr.batchAdded(n)];
+    if (opts.aiCutout && result.aiCut < n) parts.add(tr.batchNoCutout(n - result.aiCut));
+    if (result.skippedFull > 0) parts.add(tr.batchExtra(result.skippedFull));
+    if (result.failed > 0) parts.add(tr.batchFailed(result.failed));
     _snack(parts.join(' · '), isSuccess: n > 0);
     if (n > 0 && mounted) await _afterSave(null, quiet: true);
   }
@@ -287,7 +288,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text('Quel sticker ?', style: StikioTypography.subtitle(ctx)),
+                child: Text(ctx.l.whichSticker, style: StikioTypography.subtitle(ctx)),
               ),
               const SizedBox(height: 14),
               Flexible(
@@ -339,7 +340,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Renommer le pack', style: StikioTypography.title(ctx)),
+        title: Text(ctx.l.renamePack, style: StikioTypography.title(ctx)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -348,19 +349,19 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
               autofocus: true,
               maxLength: 50,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Nom'),
+              decoration: InputDecoration(labelText: ctx.l.name),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: publisher,
               maxLength: 50,
-              decoration: const InputDecoration(labelText: 'Auteur'),
+              decoration: InputDecoration(labelText: ctx.l.author),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          StickerButton(label: 'Enregistrer', height: 44, onPressed: () => Navigator.pop(ctx, true)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
+          StickerButton(label: ctx.l.save, height: 44, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -372,10 +373,10 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
   Future<void> _deletePack() async {
     final n = pack.stickers.length;
     final ok = await _confirm(
-      title: 'Supprimer « ${pack.name} » ?',
+      title: tr.deletePackNamed(pack.name),
       text: n == 0
           ? null
-          : '$n sticker${n > 1 ? 's' : ''}${_status.addedSomewhere ? ', ici et dans WhatsApp' : ''}.',
+          : (_status.addedSomewhere ? tr.deletePackDetailWa(n) : '${tr.deletePackDetail(n)}.'),
     );
     if (!ok) return;
     await _player.stop();
@@ -392,17 +393,17 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     await SharePlus.instance.share(ShareParams(files: files, text: pack.name));
   }
 
-  Future<bool> _confirm({required String title, String? text, String action = 'Supprimer'}) async {
+  Future<bool> _confirm({required String title, String? text, String? action}) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title, style: StikioTypography.subtitle(ctx)),
         content: text == null ? null : Text(text, style: StikioTypography.body(ctx)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(action, style: const TextStyle(color: StikioColors.erreur)),
+            child: Text(action ?? ctx.l.delete, style: const TextStyle(color: StikioColors.erreur)),
           ),
         ],
       ),
@@ -437,7 +438,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
       isScrollControlled: true,
       builder: (_) => _StickerSheet(
         file: store.fileOf(pack, s),
-        label: s.label.isNotEmpty ? s.label : (s.isTrulyAnimated ? 'Sticker animé' : 'Sticker'),
+        label: s.label.isNotEmpty ? s.label : (s.isTrulyAnimated ? tr.stickerAnimated : tr.sticker),
         emojis: s.emojis,
         hasAudio: hasAudio,
         isTray: pack.traySticker?.id == s.id,
@@ -470,29 +471,29 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
         if (next != null) await store.setEmojis(pack, s, next);
       case _StickerAction.tray:
         await store.setTraySticker(pack, s);
-        _snack('Icône du pack mise à jour', isSuccess: true);
+        _snack(tr.trayUpdated, isSuccess: true);
       case _StickerAction.duplicate:
         await store.duplicateSticker(pack, s);
-        _snack('Dupliqué', isSuccess: true);
+        _snack(tr.duplicated, isSuccess: true);
       case _StickerAction.move:
         await _transfer(s, move: true);
       case _StickerAction.copy:
         await _transfer(s, move: false);
       case _StickerAction.delete:
-        if (!await _confirm(title: 'Supprimer ce sticker ?')) return;
+        if (!await _confirm(title: tr.deleteThisSticker)) return;
         await store.removeSticker(pack, s);
-        _snack('Sticker supprimé');
+        _snack(tr.stickerDeleted);
     }
   }
 
   Future<void> _transfer(StickerItem s, {required bool move}) async {
-    final target = await _pickOtherPack(title: move ? 'Déplacer vers…' : 'Copier vers…');
+    final target = await _pickOtherPack(title: move ? tr.moveTo : tr.copyTo);
     if (target == null) return;
     final ok = move
         ? await store.moveSticker(s, from: pack, to: target)
         : await store.copySticker(s, from: pack, to: target);
     _snack(
-      ok ? '${move ? 'Déplacé' : 'Copié'} vers « ${target.name} »' : '« ${target.name} » est plein.',
+      ok ? (move ? tr.movedTo(target.name) : tr.copiedTo(target.name)) : tr.packIsFull(target.name),
       isSuccess: ok,
       isError: !ok,
     );
@@ -520,7 +521,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.create_new_folder_outlined, color: StikioColors.violet),
-                      title: const Text('Nouveau pack'),
+                      title: Text(context.l.newPack),
                       onTap: () async {
                         final p = await store.createPack();
                         if (ctx.mounted) Navigator.pop(ctx, p);
@@ -531,7 +532,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
                         enabled: !p.isFull,
                         leading: SizedBox(width: 40, height: 40, child: PackTrayThumb(store: store, pack: p)),
                         title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(p.isFull ? 'Plein' : '${p.stickers.length}/${StickerPack.maxStickers}'),
+                        subtitle: Text(p.isFull ? tr.full : '${p.stickers.length}/${StickerPack.maxStickers}'),
                         onTap: () => Navigator.pop(ctx, p),
                       ),
                   ],
@@ -567,20 +568,20 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
                 _buildHeader(),
                 if (_reorderMode)
                   _Banner(
-                    text: 'Maintiens un sticker, puis glisse-le.',
+                    text: context.l.reorderHint,
                     action: 'OK',
                     onAction: () => setState(() => _reorderMode = false),
                   )
                 else if (muting != null && muting.blocked)
                   _Banner(
-                    text: 'Son refusé par ${muting.target.label}',
-                    action: 'Version sonore',
+                    text: context.l.soundRefusedBy(muting.target.label),
+                    action: context.l.soundVersion,
                     onAction: _pickSoundSticker,
                   )
                 else if (muting != null)
                   _Banner(
-                    text: 'Son coupé : ${muting.target.label} trop ancien',
-                    action: 'Mettre à jour',
+                    text: context.l.soundMutedOld(muting.target.label),
+                    action: context.l.update,
                     onAction: () => WhatsAppService.openStore(muting.target),
                   ),
                 Expanded(child: all.isEmpty ? _buildEmptyState() : _buildGrid(all)),
@@ -595,11 +596,8 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
 
   Widget _buildHeader() {
     final n = pack.stickers.length;
-    final details = [
-      '$n sticker${n > 1 ? 's' : ''}',
-      if (pack.animated) n > 1 ? 'animés' : 'animé',
-      if (pack.isFull) 'plein',
-    ].join(' · ');
+    final details = (pack.animated ? tr.headerAnimated(n) : tr.stickerCount(n)) +
+        (pack.isFull ? tr.headerFullSuffix : '');
     final canAddOther = _status.addedSomewhere && !_status.addedEverywhere && pack.isPublishable;
 
     PopupMenuItem<_PackMenu> item(_PackMenu value, IconData icon, String label, {Color? color}) =>
@@ -620,14 +618,14 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
         children: [
           StickerCircleButton(
             icon: Icons.arrow_back_rounded,
-            tooltip: 'Retour',
+            tooltip: context.l.backTip,
             onPressed: () => Navigator.maybePop(context),
           ),
           const SizedBox(width: 6),
           Expanded(
             child: Semantics(
               button: true,
-              hint: 'Renommer',
+              hint: context.l.rename,
               child: InkWell(
                 borderRadius: BorderRadius.circular(StikioRadius.md),
                 onTap: _editInfo,
@@ -667,7 +665,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
             ),
           ),
           PopupMenuButton<_PackMenu>(
-            tooltip: 'Plus',
+            tooltip: context.l.more,
             icon: const Icon(Icons.more_vert_rounded, color: StikioColors.encre),
             onSelected: (v) {
               switch (v) {
@@ -686,19 +684,19 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
               }
             },
             itemBuilder: (_) => [
-              item(_PackMenu.rename, Icons.edit_outlined, 'Renommer'),
+              item(_PackMenu.rename, Icons.edit_outlined, tr.rename),
               if (n > 1)
                 item(
                   _PackMenu.reorder,
                   _reorderMode ? Icons.check_rounded : Icons.swap_vert_rounded,
-                  _reorderMode ? 'Terminer le tri' : 'Réorganiser',
+                  _reorderMode ? tr.finishReorder : tr.reorder,
                 ),
               if (canAddOther)
                 item(_PackMenu.addOther, Icons.add_circle_outline_rounded,
-                    'Ajouter à ${_status.missingIn.first.label}'),
-              if (n > 0) item(_PackMenu.share, Icons.ios_share_rounded, 'Partager les images'),
-              if (n > 0) item(_PackMenu.check, Icons.fact_check_outlined, 'Vérifier pour WhatsApp'),
-              item(_PackMenu.delete, Icons.delete_outline_rounded, 'Supprimer le pack',
+                    tr.addToApp(_status.missingIn.first.label)),
+              if (n > 0) item(_PackMenu.share, Icons.ios_share_rounded, tr.shareImages),
+              if (n > 0) item(_PackMenu.check, Icons.fact_check_outlined, tr.checkForWhatsApp),
+              item(_PackMenu.delete, Icons.delete_outline_rounded, tr.deletePack,
                   color: StikioColors.erreur),
             ],
           ),
@@ -716,9 +714,9 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
           children: [
             const StikioMark(size: 72),
             const SizedBox(height: 16),
-            Text('Pack vide', style: StikioTypography.subtitle(context)),
+            Text(context.l.emptyPack, style: StikioTypography.subtitle(context)),
             const SizedBox(height: 20),
-            StickerButton(label: 'Créer un sticker', icon: Icons.add_rounded, onPressed: _create),
+            StickerButton(label: context.l.createSticker, icon: Icons.add_rounded, onPressed: _create),
           ],
         ),
       ),
@@ -797,9 +795,9 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
       showcaseKey: ShowcasePlan.packWhatsApp,
       title: inWhatsApp ? 'WhatsApp' : ShowcaseCopy.packWhatsApp.title,
       description: inWhatsApp
-          ? 'Ouvre le pack dans WhatsApp, ou ajoute-le à l’autre WhatsApp.'
+          ? context.l.openPackHint
           : ShowcaseCopy.packWhatsApp.body,
-      nextLabel: 'Compris',
+      nextLabel: context.l.gotIt,
       targetPadding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
       child: _buildBottomBar(),
     );
@@ -822,7 +820,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
               height: 54,
               variant: StickerButtonVariant.secondary,
               icon: Icons.open_in_new_rounded,
-              label: 'Ouvrir',
+              label: context.l.open,
               onPressed: _publishing ? null : _openInWhatsApp,
             ),
             const SizedBox(width: 10),
@@ -832,7 +830,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
                 height: 54,
                 loading: _publishing,
                 icon: Icons.add_circle_outline_rounded,
-                label: 'Ajouter à ${missing.first.shortLabel}',
+                label: context.l.addToApp(missing.first.shortLabel),
                 onPressed: _publishing ? null : _publish,
               ),
             ),
@@ -850,7 +848,7 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
         loading: _publishing,
         variant: inWhatsApp ? StickerButtonVariant.secondary : StickerButtonVariant.primary,
         icon: inWhatsApp ? Icons.open_in_new_rounded : Icons.add_circle_outline_rounded,
-        label: inWhatsApp ? 'Ouvrir $openLabel' : 'Ajouter à WhatsApp',
+        label: inWhatsApp ? context.l.openApp(openLabel) : context.l.addToWhatsApp,
         onPressed: _publishing ? null : (inWhatsApp ? _openInWhatsApp : _publish),
       ),
     );
@@ -936,8 +934,8 @@ class _StickerSheet extends StatelessWidget {
                         const SizedBox(height: 2),
                         Semantics(
                           button: true,
-                          label: 'Emojis ${emojis.join(' ')}',
-                          hint: 'Modifier',
+                          label: context.l.emojisLabel(emojis.join(' ')),
+                          hint: context.l.edit,
                           onTap: () => pick(_StickerAction.emojis),
                           excludeSemantics: true,
                           child: InkWell(
@@ -973,30 +971,30 @@ class _StickerSheet extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   ToolTile(
-                    label: 'Envoyer',
+                    label: context.l.send,
                     icon: Icons.send_rounded,
                     tone: ToolTone.accent,
                     onTap: () => pick(_StickerAction.send),
                   ),
                   if (hasAudio)
                     ToolTile(
-                      label: 'Sonore',
+                      label: context.l.soundShort,
                       icon: Icons.volume_up_rounded,
                       onTap: () => pick(_StickerAction.soundVersion),
                     )
                   else
                     ToolTile(
-                      label: 'Son',
+                      label: context.l.soundWord,
                       icon: Icons.graphic_eq_rounded,
                       onTap: () => pick(_StickerAction.addSound),
                     ),
                   ToolTile(
-                    label: 'Modifier',
+                    label: context.l.edit,
                     icon: Icons.edit_outlined,
                     onTap: () => pick(_StickerAction.edit),
                   ),
                   ToolTile(
-                    label: 'Partager',
+                    label: context.l.share,
                     icon: Icons.ios_share_rounded,
                     onTap: () => pick(_StickerAction.share),
                   ),
@@ -1005,12 +1003,12 @@ class _StickerSheet extends StatelessWidget {
               const SizedBox(height: 12),
               const Divider(height: 1, color: StikioColors.lavande),
               const SizedBox(height: 6),
-              if (hasAudio) row(Icons.tune_rounded, 'Modifier le son', _StickerAction.editSound),
-              if (!isTray) row(Icons.workspace_premium_outlined, 'Icône du pack', _StickerAction.tray),
-              if (canDuplicate) row(Icons.copy_outlined, 'Dupliquer', _StickerAction.duplicate),
-              row(Icons.drive_file_move_outline, 'Déplacer vers…', _StickerAction.move),
-              row(Icons.library_add_outlined, 'Copier vers…', _StickerAction.copy),
-              row(Icons.delete_outline_rounded, 'Supprimer', _StickerAction.delete,
+              if (hasAudio) row(Icons.tune_rounded, context.l.editSound, _StickerAction.editSound),
+              if (!isTray) row(Icons.workspace_premium_outlined, context.l.packIcon, _StickerAction.tray),
+              if (canDuplicate) row(Icons.copy_outlined, context.l.duplicate, _StickerAction.duplicate),
+              row(Icons.drive_file_move_outline, context.l.moveTo, _StickerAction.move),
+              row(Icons.library_add_outlined, context.l.copyTo, _StickerAction.copy),
+              row(Icons.delete_outline_rounded, context.l.delete, _StickerAction.delete,
                   color: StikioColors.erreur),
             ],
           ),
@@ -1034,7 +1032,7 @@ class _CreateTile extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: 'Créer un sticker',
+      label: context.l.createSticker,
       onTap: tap,
       excludeSemantics: true,
       child: Material(
@@ -1051,7 +1049,7 @@ class _CreateTile extends StatelessWidget {
             children: [
               const Icon(Icons.add_rounded, size: 34, color: StikioColors.violet),
               Text(
-                'Créer',
+                context.l.create,
                 style: StikioTypography.caption(context, color: StikioColors.violet)
                     .copyWith(fontWeight: FontWeight.w800),
               ),
@@ -1174,7 +1172,7 @@ class StickerTile extends StatelessWidget {
                   bottom: 0,
                   child: Semantics(
                     button: true,
-                    label: isPlaying ? 'Arrêter le son' : 'Écouter',
+                    label: isPlaying ? context.l.stopSound : context.l.listen,
                     onTap: onSoundTap,
                     excludeSemantics: true,
                     child: GestureDetector(
@@ -1262,17 +1260,17 @@ Future<BatchOptions?> showBatchOptionsSheet(BuildContext context, {required int 
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text('Plusieurs photos', style: StikioTypography.subtitle(ctx))),
-                    Text('$remaining max', style: StikioTypography.caption(ctx)),
+                    Expanded(child: Text(ctx.l.severalPhotos, style: StikioTypography.subtitle(ctx))),
+                    Text(ctx.l.maxRemaining(remaining), style: StikioTypography.caption(ctx)),
                   ],
                 ),
                 const SizedBox(height: 4),
-                toggle('Détourage automatique', ai, (v) => ai = v),
-                toggle('Contour blanc', outline, (v) => outline = v),
-                toggle('Ombre', shadow, (v) => shadow = v),
+                toggle(ctx.l.autoCutout, ai, (v) => ai = v),
+                toggle(ctx.l.whiteOutline, outline, (v) => outline = v),
+                toggle(ctx.l.shadow, shadow, (v) => shadow = v),
                 const SizedBox(height: 12),
                 StickerButton(
-                  label: 'Choisir les photos',
+                  label: ctx.l.choosePhotos,
                   icon: Icons.photo_library_rounded,
                   expanded: true,
                   onPressed: () => Navigator.pop(
@@ -1311,7 +1309,7 @@ Future<BatchResult?> runBatchWithProgress(
             children: [
               const StikioMark(size: 48),
               const SizedBox(height: 16),
-              Text('Création des stickers…', style: StikioTypography.bodyBold(ctx)),
+              Text(ctx.l.creatingStickers, style: StikioTypography.bodyBold(ctx)),
               const SizedBox(height: 12),
               LinearProgressIndicator(
                 value: files.isEmpty ? null : done / files.length,

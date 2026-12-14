@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -16,7 +17,8 @@ String formatTrimMs(int ms) {
   final m = v ~/ 60000;
   final s = (v % 60000) ~/ 1000;
   final frac = (v % 1000).toString().padLeft(3, '0');
-  return m > 0 ? '$m:${s.toString().padLeft(2, '0')},$frac' : '$s,$frac s';
+  final sep = tr.localeName == 'fr' ? ',' : '.';
+  return m > 0 ? '$m:${s.toString().padLeft(2, "0")}$sep$frac' : '$s$sep$frac\u00A0s';
 }
 
 /// Frise de découpe : vignettes, passage gardé entre deux poignées, tête de
@@ -301,14 +303,14 @@ class _TrimTimelineState extends State<TrimTimeline> {
                       width: _h + 12,
                       top: 0,
                       bottom: 0,
-                      child: _handleSemantics(TrimEdge.start, 'Début', widget.startMs),
+                      child: _handleSemantics(TrimEdge.start, tr.trimStart, widget.startMs),
                     ),
                     Positioned(
                       left: xe - 6,
                       width: _h + 12,
                       top: 0,
                       bottom: 0,
-                      child: _handleSemantics(TrimEdge.end, 'Fin', widget.endMs),
+                      child: _handleSemantics(TrimEdge.end, tr.trimEnd, widget.endMs),
                     ),
                   ],
                 ),
@@ -364,7 +366,7 @@ class _TrimTimelineState extends State<TrimTimeline> {
         children: [
           const Icon(Icons.touch_app_rounded, size: 16, color: StikioColors.encreDouce),
           const SizedBox(width: 6),
-          Text('Appui long sur un bord : réglage fin', style: StikioTypography.caption(context)),
+          Text(context.l.trimHint, style: StikioTypography.caption(context)),
         ],
       );
     }

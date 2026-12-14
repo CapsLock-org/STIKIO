@@ -12,5 +12,98 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StikioWhatsApp") {
+      StikioWhatsApp.register(messenger: registrar.messenger())
+    }
+  }
+}
+
+/// Envoi d'un pack de stickers à WhatsApp sur iPhone.
+///
+/// Méthode « Sticker pack interoperability » de WhatsApp : le pack (JSON) est
+/// posé dans le presse-papiers sous le type `net.whatsapp.third-party.sticker-pack`,
+/// puis WhatsApp est ouvert sur `whatsapp://stickerPack`.
+enum StikioWhatsApp {
+  private static let pasteboardType = "net.whatsapp.third-party.sticker-pack"
+  private static let whatsAppURL = "whatsapp://stickerPack"
+  private static let playStoreLink = "https://play.google.com/store/apps/details?id=com.capslockdev.stikio"
+
+  static func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "com.capslockdev.stikio/ios_whatsapp",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "isInstalled":
+        guard let url = URL(string: whatsAppURL) else {
+          result(false)
+          return
+        }
+        result(UIApplication.shared.canOpenURL(url))
+      case "addStickerPack":
+        guard let args = call.arguments as? [String: Any] else {
+          result(FlutterError(code: "bad_args", message: "Arguments invalides", details: nil))
+          return
+        }
+        send(args, result: result)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private static func send(_ args: [String: Any], result: @escaping FlutterResult) {
+    guard
+      let identifier = args["identifier"] as? String,
+      let name = args["name"] as? String,
+      let publisher = args["publisher"] as? String,
+      let tray = args["tray"] as? FlutterStandardTypedData,
+      let items = args["stickers"] as? [[String: Any]]
+    else {
+      result(FlutterError(code: "bad_args", message: "Pack incomplet", details: nil))
+      return
+    }
+
+    var stickers: [[String: Any]] = []
+    for item in items {
+      guard let data = item["data"] as? FlutterStandardTypedData else { continue }
+      let emojis = item["emojis"] as? [String] ?? []
+      stickers.append([
+        "image_data": data.data.base64EncodedString(),
+        "emojis": emojis,
+        "accessibility_text": "",
+      ])
+    }
+
+    let json: [String: Any] = [
+      "identifier": identifier,
+      "name": name,
+      "publisher": publisher,
+      "tray_image": tray.data.base64EncodedString(),
+      "android_play_store_link": playStoreLink,
+      "stickers": stickers,
+    ]
+
+    guard let payload = try? JSONSerialization.data(withJSONObject: json, options: []) else {
+      result(FlutterError(code: "encode_failed", message: "Pack illisible", details: nil))
+      return
+    }
+
+    UIPasteboard.general.setItems(
+      [[pasteboardType: payload]],
+      options: [
+        UIPasteboard.OptionsKey.localOnly: true,
+        UIPasteboard.OptionsKey.expirationDate: Date(timeIntervalSinceNow: 60),
+      ]
+    )
+
+    guard let url = URL(string: whatsAppURL), UIApplication.shared.canOpenURL(url) else {
+      result(FlutterError(code: "not_installed", message: "WhatsApp n'est pas installé", details: nil))
+      return
+    }
+    UIApplication.shared.open(url, options: [:]) { opened in
+      result(opened)
+    }
   }
 }

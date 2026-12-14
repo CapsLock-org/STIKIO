@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,13 +7,18 @@ import 'package:path_provider/path_provider.dart';
 
 /// Origine d'un son gardé (donne son nom par défaut : « Voix 2 », « Son 1 »…).
 enum SoundKind {
-  voice('Voix'),
-  file('Son'),
-  video('Vidéo'),
-  fx('Bruitage');
+  voice,
+  file,
+  video,
+  fx;
 
-  const SoundKind(this.defaultName);
-  final String defaultName;
+  /// Nom par défaut, dans la langue courante.
+  String get defaultName => switch (this) {
+    voice => tr.kindVoice,
+    file => tr.kindSound,
+    video => tr.kindVideo,
+    fx => tr.kindFx,
+  };
 
   static SoundKind parse(String? value) =>
       SoundKind.values.firstWhere((k) => k.name == value, orElse: () => SoundKind.file);

@@ -11,6 +11,9 @@ dependencies:
   flutter:
     sdk: flutter
 
+  flutter_localizations:
+    sdk: flutter
+  intl: any
   cupertino_icons: ^1.0.8
   image_picker: ^1.2.4
   # Réglage Android : galerie photo du système plutôt que l'explorateur de fichiers.
@@ -35,6 +38,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  generate: true
 
   # Polices incluses (interface + stickers) : google_fonts les prend ici avant
   # tout téléchargement, donc l'aperçu et le sticker sont justes hors ligne.

@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -1042,7 +1043,7 @@ class StickerRenderer {
     } finally {
       first.dispose();
     }
-    if (last == null) throw Exception("Impossible de créer l'icône du pack.");
+    if (last == null) throw Exception(tr.trayCreateFailed);
     return last;
   }
 }

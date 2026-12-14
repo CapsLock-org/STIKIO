@@ -14,6 +14,8 @@ import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/create_flow.dart';
 import '../widgets/home_nav_bar.dart';
+import '../widgets/language_sheet.dart';
+import '../l10n/locale_controller.dart';
 import '../widgets/link_guide_sheet.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/whatsapp_flow.dart';
@@ -220,7 +222,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Nouveau pack', style: StikioTypography.title(ctx)),
+        title: Text(ctx.l.newPack, style: StikioTypography.title(ctx)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -229,19 +231,19 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
               autofocus: true,
               maxLength: 50,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Nom du pack'),
+              decoration: InputDecoration(labelText: ctx.l.packName),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: publisher,
               maxLength: 50,
-              decoration: const InputDecoration(labelText: 'Auteur'),
+              decoration: InputDecoration(labelText: ctx.l.author),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          StickerButton(label: 'Créer', height: 44, onPressed: () => Navigator.pop(ctx, true)),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
+          StickerButton(label: ctx.l.create, height: 44, onPressed: () => Navigator.pop(ctx, true)),
         ],
       ),
     );
@@ -319,7 +321,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
     );
     if (r == null || !mounted) return;
     if (r.created == 0) await _dropIfUnused(pack, created);
-    _snack('${r.created} sticker(s) ajouté(s) à « ${pack.name} »', isSuccess: r.created > 0);
+    _snack(tr.stickersAdded(r.created, pack.name), isSuccess: r.created > 0);
     if (r.created > 0) {
       setState(() => _tab = 0);
       _openPack(pack, syncOnOpen: true);
@@ -378,7 +380,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
           title: ShowcaseCopy.sounds.title,
           description: ShowcaseCopy.sounds.body,
           // Dernière bulle : on enchaîne sur la création du premier sticker.
-          nextLabel: 'Créer mon sticker',
+          nextLabel: context.l.createMySticker,
           child: child,
         ),
       ),
@@ -402,7 +404,12 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                     const StikioLogo(markSize: 30, fontSize: 26),
                     const Spacer(),
                     IconButton(
-                      tooltip: 'Nouveau pack',
+                      tooltip: context.l.language,
+                      icon: const Icon(Icons.translate_rounded, color: StikioColors.encre),
+                      onPressed: () => showLanguageSheet(context),
+                    ),
+                    IconButton(
+                      tooltip: context.l.newPack,
                       icon: const Icon(Icons.create_new_folder_outlined, color: StikioColors.encre),
                       onPressed: _newPack,
                     ),
@@ -434,10 +441,10 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
         children: [
           const StikioMark(size: 72),
           const SizedBox(height: 16),
-          Text('Aucun sticker', style: StikioTypography.subtitle(context)),
+          Text(context.l.noSticker, style: StikioTypography.subtitle(context)),
           const SizedBox(height: 20),
           StickerButton(
-            label: 'Créer un sticker',
+            label: context.l.createSticker,
             icon: Icons.add_rounded,
             onPressed: () => _create(),
           ),
@@ -454,7 +461,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
     Widget? trailing;
     if (status.addedSomewhere) {
       trailing = _PackPill(
-        label: 'Ouvrir',
+        label: context.l.open,
         icon: Icons.check_circle_rounded,
         background: StikioColors.succesBg,
         foreground: StikioColors.succes,
@@ -462,7 +469,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
       );
     } else if (p.isPublishable) {
       trailing = _PackPill(
-        label: 'Ajouter',
+        label: context.l.add,
         icon: Icons.add_rounded,
         background: StikioColors.whatsapp,
         foreground: StikioColors.white,
@@ -504,7 +511,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
-                            '$n sticker${n > 1 ? 's' : ''}${p.animated ? (n > 1 ? ' · animés' : ' · animé') : ''}',
+                            p.animated ? context.l.stickerCountAnimated(n) : context.l.stickerCount(n),
                             style: StikioTypography.caption(context),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

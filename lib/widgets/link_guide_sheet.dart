@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/stikio_theme.dart';
@@ -18,10 +19,8 @@ Future<LinkGuideChoice?> showLinkGuideSheet(
   BuildContext context, {
   String? source,
 }) {
-  final app = source ?? 'l’appli';
-  final save = source == 'TikTok'
-      ? 'Partager, puis Enregistrer la vidéo'
-      : 'enregistre la vidéo';
+  final app = source ?? context.l.linkAppGeneric;
+  final save = source == 'TikTok' ? context.l.linkSaveTikTok : context.l.linkSaveOther;
   return showModalBottomSheet<LinkGuideChoice>(
     context: context,
     isScrollControlled: true,
@@ -46,30 +45,30 @@ Future<LinkGuideChoice?> showLinkGuideSheet(
               ),
               const SizedBox(height: 16),
               Text(
-                source == null ? 'Vidéo d’un lien' : 'Vidéo $source',
+                source == null ? ctx.l.linkVideoGeneric : ctx.l.linkVideoFrom(source),
                 style: StikioTypography.title(ctx),
               ),
               const SizedBox(height: 6),
               Text(
-                'Enregistre d’abord la vidéo sur ton téléphone.',
+                ctx.l.linkSaveFirst,
                 style: StikioTypography.body(
                   ctx,
                   color: StikioColors.encreDouce,
                 ),
               ),
               const SizedBox(height: 16),
-              _Step(number: 1, text: 'Dans $app : $save'),
+              _Step(number: 1, text: ctx.l.linkStep1(app, save)),
               const SizedBox(height: 10),
-              const _Step(number: 2, text: 'Reviens ici : la galerie s’ouvre'),
+              _Step(number: 2, text: ctx.l.linkStep2),
               const SizedBox(height: 20),
               StickerButton(
-                label: source == null ? 'Retour' : 'Retour à $source',
+                label: source == null ? ctx.l.back : ctx.l.backTo(source),
                 expanded: true,
                 onPressed: () => Navigator.pop(ctx, LinkGuideChoice.back),
               ),
               const SizedBox(height: 10),
               StickerButton(
-                label: 'Déjà enregistrée',
+                label: ctx.l.alreadySaved,
                 variant: StickerButtonVariant.secondary,
                 expanded: true,
                 onPressed: () => Navigator.pop(ctx, LinkGuideChoice.pick),

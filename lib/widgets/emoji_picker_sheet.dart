@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -38,6 +39,17 @@ const Map<String, List<String>> kEmojiCategories = {
     '👀', '💤', '💩', '💬', '❓', '❗', '✅', '❌', '⏰', '📱', '💻', '🎮',
     '⚽', '🏀', '🚗', '✈️', '🌍', '☀️', '🌧️', '❄️', '💸', '💰', '📸', '🎤',
   ],
+};
+
+/// Nom affiché d'une catégorie (la clé de [kEmojiCategories] sert d'identifiant).
+String emojiCategoryLabel(String id) => switch (id) {
+  'Émotions' => tr.emojiCatEmotions,
+  'Amour' => tr.emojiCatLove,
+  'Gestes' => tr.emojiCatGestures,
+  'Fête' => tr.emojiCatParty,
+  'Animaux' => tr.emojiCatAnimals,
+  'Food' => tr.emojiCatFood,
+  _ => tr.emojiCatMisc,
 };
 
 /// Ouvre le sélecteur ; renvoie la nouvelle liste (1 à 3) ou null si annulé.
@@ -91,7 +103,7 @@ class _SingleEmojiSheetState extends State<_SingleEmojiSheet> {
             ),
             const SizedBox(height: 12),
             SegmentTabs(
-              labels: names,
+              labels: [for (final n in names) emojiCategoryLabel(n)],
               selected: _category,
               onSelect: (i) => setState(() => _category = i),
             ),
@@ -171,12 +183,12 @@ class _EmojiPickerSheetState extends State<_EmojiPickerSheet> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-              child: Text('Emojis du sticker', style: StikioTypography.subtitle(context)),
+              child: Text(context.l.stickerEmojis, style: StikioTypography.subtitle(context)),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Text(
-                'WhatsApp propose ton sticker quand tu tapes ces emojis.',
+                context.l.emojiHint,
                 style: StikioTypography.caption(context),
               ),
             ),
@@ -228,7 +240,7 @@ class _EmojiPickerSheetState extends State<_EmojiPickerSheet> {
                 children: [
                   for (final c in kEmojiCategories.keys) ...[
                     StickerChip(
-                      label: c,
+                      label: emojiCategoryLabel(c),
                       selected: c == _category,
                       onTap: () => setState(() => _category = c),
                     ),
@@ -272,7 +284,7 @@ class _EmojiPickerSheetState extends State<_EmojiPickerSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
               child: StickerButton(
-                label: 'Valider',
+                label: context.l.confirm,
                 icon: Icons.check_rounded,
                 expanded: true,
                 onPressed: _selected.isEmpty ? null : () => Navigator.pop(context, _selected),

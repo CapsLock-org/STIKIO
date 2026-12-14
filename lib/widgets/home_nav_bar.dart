@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../l10n/locale_controller.dart';
 import '../theme/stikio_theme.dart';
 
 /// Barre du bas de l'accueil, façon Pinterest : trois tuiles qui flottent
@@ -63,7 +64,7 @@ class HomeNavBar extends StatelessWidget {
             _wrap(
               stickersShowcase,
               _NavTile(
-                label: 'Stickers',
+                label: context.l.navStickers,
                 icon: Icons.collections_bookmark_outlined,
                 selectedIcon: Icons.collections_bookmark_rounded,
                 selected: selected == 0,
@@ -74,7 +75,7 @@ class HomeNavBar extends StatelessWidget {
             _wrap(
               createShowcase,
               _NavTile(
-                label: 'Créer un sticker',
+                label: context.l.createSticker,
                 icon: Icons.add_rounded,
                 color: StikioColors.soleil,
                 relief: StikioColors.soleilDark,
@@ -90,7 +91,7 @@ class HomeNavBar extends StatelessWidget {
             _wrap(
               soundsShowcase,
               _NavTile(
-                label: 'Sons',
+                label: context.l.navSounds,
                 icon: Icons.library_music_outlined,
                 selectedIcon: Icons.library_music_rounded,
                 selected: selected == 1,

@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -238,7 +239,7 @@ class PackStore extends ChangeNotifier {
     bool persist = true,
   }) async {
     if (pack.isFull) {
-      throw StateError('Le pack contient déjà ${StickerPack.maxStickers} stickers.');
+      throw StateError(tr.packAlreadyFull(StickerPack.maxStickers));
     }
     final id = _newId();
     final fileName = 's_$id.webp';

@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,17 +6,27 @@ import 'package:path_provider/path_provider.dart';
 
 /// Effets de voix appliqués au son d'un sticker (rendu natif, voir SoundEngine.kt).
 enum VoiceEffect {
-  none('Normal', ''),
-  chipmunk('Écureuil', 'chipmunk'),
-  giant('Géant', 'giant'),
-  robot('Robot', 'robot'),
-  echo('Écho', 'echo'),
-  megaphone('Mégaphone', 'megaphone'),
-  reverse('À l’envers', 'reverse');
+  none(''),
+  chipmunk('chipmunk'),
+  giant('giant'),
+  robot('robot'),
+  echo('echo'),
+  megaphone('megaphone'),
+  reverse('reverse');
 
-  const VoiceEffect(this.label, this.code);
-  final String label;
+  const VoiceEffect(this.code);
   final String code;
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    none => tr.veNormal,
+    chipmunk => tr.veChipmunk,
+    giant => tr.veGiant,
+    robot => tr.veRobot,
+    echo => tr.veEcho,
+    megaphone => tr.veMegaphone,
+    reverse => tr.veReverse,
+  };
 }
 
 class AudioAnalysis {
@@ -94,7 +105,7 @@ class SoundEngine {
       'width': width,
       'height': height,
     });
-    if (id == null) throw StateError('Encodeur vidéo indisponible');
+    if (id == null) throw StateError(tr.videoEncoderUnavailable);
     return id;
   }
 

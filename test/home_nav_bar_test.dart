@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stikio/theme/stikio_theme.dart';
@@ -31,6 +32,9 @@ void main() {
     var bodyBottom = double.nan;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Scaffold(
           extendBody: true,
           body: Builder(

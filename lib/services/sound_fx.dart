@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -7,25 +8,43 @@ import 'package:path_provider/path_provider.dart';
 /// Bruitages intégrés, synthétisés par l'appli : aucun fichier à télécharger
 /// et aucun droit d'auteur à gérer.
 enum SoundFx {
-  boing('Boing', '🌀'),
-  pop('Pop', '🫧'),
-  ding('Ding', '🔔'),
-  coin('Pièce', '🪙'),
-  tada('Tadaa', '🎉'),
-  buzzer('Raté', '❌'),
-  sadTrombone('Wah wah', '😢'),
-  laser('Laser', '⚡'),
-  whoosh('Whoosh', '💨'),
-  drumroll('Roulement', '🥁'),
-  slide('Sifflet', '📈'),
-  alarm('Alarme', '🚨'),
-  crickets('Grillons', '🦗'),
-  heartbeat('Cœur', '💓'),
-  applause('Bravo', '👏');
+  boing('🌀'),
+  pop('🫧'),
+  ding('🔔'),
+  coin('🪙'),
+  tada('🎉'),
+  buzzer('❌'),
+  sadTrombone('😢'),
+  laser('⚡'),
+  whoosh('💨'),
+  drumroll('🥁'),
+  slide('📈'),
+  alarm('🚨'),
+  crickets('🦗'),
+  heartbeat('💓'),
+  applause('👏');
 
-  const SoundFx(this.label, this.emoji);
-  final String label;
+  const SoundFx(this.emoji);
   final String emoji;
+
+  /// Nom affiché, dans la langue courante.
+  String get label => switch (this) {
+    boing => tr.fxBoing,
+    pop => tr.fxPop,
+    ding => tr.fxDing,
+    coin => tr.fxCoin,
+    tada => tr.fxTada,
+    buzzer => tr.fxBuzzer,
+    sadTrombone => tr.fxSadTrombone,
+    laser => tr.fxLaser,
+    whoosh => tr.fxWhoosh,
+    drumroll => tr.fxDrumroll,
+    slide => tr.fxSlide,
+    alarm => tr.fxAlarm,
+    crickets => tr.fxCrickets,
+    heartbeat => tr.fxHeartbeat,
+    applause => tr.fxApplause,
+  };
 }
 
 class SoundFxLibrary {

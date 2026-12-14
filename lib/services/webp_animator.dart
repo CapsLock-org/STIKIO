@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -105,7 +106,7 @@ class WebpAnimator {
     int maxBytes = maxAnimatedBytes,
   }) async {
     if (framePngs.isEmpty) {
-      throw Exception('Aucune image à animer.');
+      throw Exception(tr.noFrameToAnimate);
     }
 
     Uint8List? lightest;

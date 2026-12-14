@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
@@ -113,6 +114,9 @@ void main() {
       addTearDown(tester.view.reset);
       LinkGuideChoice? choice;
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Builder(
           builder: (context) => Scaffold(
             body: Center(
@@ -128,8 +132,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Vidéo TikTok'), findsOneWidget);
-      expect(find.text('Dans TikTok : Partager, puis Enregistrer la vidéo'), findsOneWidget);
-      expect(find.text('Reviens ici : la galerie s’ouvre'), findsOneWidget);
+      expect(find.text('Dans TikTok\u00A0: Partager, puis Enregistrer la vidéo'), findsOneWidget);
+      expect(find.text('Reviens ici\u00A0: la galerie s’ouvre'), findsOneWidget);
       final emoji = RegExp(r'[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]', unicode: true);
       for (final t in tester.widgetList<Text>(find.byType(Text))) {
         expect(emoji.hasMatch(t.data ?? ''), isFalse, reason: t.data);
@@ -148,6 +152,9 @@ void main() {
 
     testWidgets('lien d’une appli inconnue : texte neutre', (tester) async {
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -160,7 +167,7 @@ void main() {
       await tester.tap(find.text('ouvrir'));
       await tester.pumpAndSettle();
       expect(find.text('Vidéo d’un lien'), findsOneWidget);
-      expect(find.text('Dans l’appli : enregistre la vidéo'), findsOneWidget);
+      expect(find.text('Dans l’appli\u00A0: enregistre la vidéo'), findsOneWidget);
       expect(find.text('Retour'), findsOneWidget);
     });
   });

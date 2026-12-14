@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -35,10 +36,10 @@ class SharedMedia {
 
   /// Texte court à montrer quand [error] est renseigné.
   String get errorMessage => switch (error) {
-        'type' => 'Partage une image ou une vidéo.',
-        'size' => 'Vidéo trop lourde (plus de 500 Mo).',
-        'space' => 'Pas assez de place sur le téléphone.',
-        _ => 'Impossible d’ouvrir ce fichier.',
+        'type' => tr.shareErrType,
+        'size' => tr.shareErrSize,
+        'space' => tr.shareErrSpace,
+        _ => tr.cannotOpenFile,
       };
 
   static SharedMedia? fromMap(Map<Object?, Object?>? map) {

@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:typed_data';
 
 import '../models/sticker_models.dart';
@@ -51,45 +52,44 @@ class PackValidator {
     // Pack
     final n = pack.stickers.length;
     if (n < StickerPack.minStickers) {
-      issues.add(const PackIssue(IssueLevel.error, 'Le pack est vide.'));
+      issues.add(PackIssue(IssueLevel.error, tr.pvEmpty));
     } else if (n < StickerPack.whatsappDocMinStickers) {
       issues.add(PackIssue(
         IssueLevel.warning,
-        'La doc WhatsApp demande ${StickerPack.whatsappDocMinStickers} stickers ($n ici) : '
-        'si WhatsApp refuse, ajoute-en un ou deux.',
+        tr.pvDocMin(StickerPack.whatsappDocMinStickers, n),
       ));
     }
     if (n > StickerPack.maxStickers) {
       issues.add(PackIssue(
         IssueLevel.error,
-        'Maximum ${StickerPack.maxStickers} stickers par pack (actuellement $n).',
+        tr.pvMax(StickerPack.maxStickers, n),
       ));
     }
     if (pack.name.trim().isEmpty) {
-      issues.add(const PackIssue(IssueLevel.error, 'Le pack doit avoir un nom.'));
+      issues.add(PackIssue(IssueLevel.error, tr.pvNeedName));
     } else if (pack.name.length > StickerPack.maxNameLength) {
-      issues.add(const PackIssue(IssueLevel.error, 'Le nom du pack dépasse 128 caractères.'));
+      issues.add(PackIssue(IssueLevel.error, tr.pvNameLong));
     }
     if (pack.publisher.trim().isEmpty) {
-      issues.add(const PackIssue(IssueLevel.error, "Indique un nom d'auteur."));
+      issues.add(PackIssue(IssueLevel.error, tr.pvNeedAuthor));
     } else if (pack.publisher.length > StickerPack.maxNameLength) {
-      issues.add(const PackIssue(IssueLevel.error, "Le nom d'auteur dépasse 128 caractères."));
+      issues.add(PackIssue(IssueLevel.error, tr.pvAuthorLong));
     }
     if (!_identifierChars.hasMatch(pack.identifier) || pack.identifier.length > 128) {
-      issues.add(const PackIssue(IssueLevel.error, 'Identifiant de pack invalide.'));
+      issues.add(PackIssue(IssueLevel.error, tr.pvBadId));
     }
 
     // Icône
     final tray = store.trayFileOf(pack);
     if (n > 0) {
       if (!await tray.exists()) {
-        issues.add(const PackIssue(IssueLevel.error, "L'icône du pack est manquante."));
+        issues.add(PackIssue(IssueLevel.error, tr.pvTrayMissing));
       } else {
         final len = await tray.length();
         if (len > trayMaxBytes) {
           issues.add(PackIssue(
             IssueLevel.warning,
-            "L'icône du pack pèse ${_kb(len)} (la doc WhatsApp indique 50 Ko).",
+            tr.pvTrayHeavy(_kb(len)),
           ));
         }
         final dims = _pngSize(await tray.openRead(0, 32).fold<List<int>>(
@@ -98,9 +98,9 @@ class PackValidator {
             ));
         if (dims != null &&
             (dims.$1 != dims.$2 || dims.$1 < trayMinSide || dims.$1 > trayMaxSide)) {
-          issues.add(const PackIssue(
+          issues.add(PackIssue(
             IssueLevel.error,
-            "L'icône du pack doit être carrée (entre 24 et 512 px).",
+            tr.pvTraySquare,
           ));
         }
       }
@@ -110,22 +110,22 @@ class PackValidator {
     var animatedCount = 0;
     for (var i = 0; i < n; i++) {
       final s = pack.stickers[i];
-      final label = 'Sticker ${i + 1}';
+      final label = tr.pvSticker(i + 1);
       final f = store.fileOf(pack, s);
       if (!await f.exists()) {
-        issues.add(PackIssue(IssueLevel.error, '$label : fichier introuvable.', stickerId: s.id));
+        issues.add(PackIssue(IssueLevel.error, tr.pvFileMissing(label), stickerId: s.id));
         continue;
       }
       final Uint8List bytes = await f.readAsBytes();
       final info = WebpInfo.parse(bytes);
       if (!info.valid) {
-        issues.add(PackIssue(IssueLevel.error, "$label : ce n'est pas un WebP valide.", stickerId: s.id));
+        issues.add(PackIssue(IssueLevel.error, tr.pvNotWebp(label), stickerId: s.id));
         continue;
       }
       if (info.width != 512 || info.height != 512) {
         issues.add(PackIssue(
           IssueLevel.error,
-          '$label : ${info.width}x${info.height} px au lieu de 512x512.',
+          tr.pvWrongSize(label, info.width, info.height),
           stickerId: s.id,
         ));
       }
@@ -134,41 +134,41 @@ class PackValidator {
         if (bytes.length > animatedMaxBytes) {
           issues.add(PackIssue(
             IssueLevel.error,
-            '$label : ${_kb(bytes.length)}, WhatsApp refuse un animé de plus de 500 Ko.',
+            tr.pvAnimHeavy(label, _kb(bytes.length)),
             stickerId: s.id,
           ));
         }
         if (info.frameDurationsMs.isNotEmpty && info.minFrameDurationMs < minFrameMs) {
           issues.add(PackIssue(
             IssueLevel.error,
-            '$label : une image dure moins de 8 ms.',
+            tr.pvFrameShort(label),
             stickerId: s.id,
           ));
         }
         if (info.totalDurationMs > maxAnimationMs) {
           issues.add(PackIssue(
             IssueLevel.error,
-            '$label : animation de ${(info.totalDurationMs / 1000).toStringAsFixed(1)} s (max 10 s).',
+            tr.pvAnimLong(label, (info.totalDurationMs / 1000).toStringAsFixed(1)),
             stickerId: s.id,
           ));
         }
       } else if (bytes.length > staticMaxBytes) {
         issues.add(PackIssue(
           IssueLevel.error,
-          '$label : ${_kb(bytes.length)}, WhatsApp refuse un sticker fixe de plus de 100 Ko.',
+          tr.pvStaticHeavy(label, _kb(bytes.length)),
           stickerId: s.id,
         ));
       }
       if (s.emojis.isEmpty || s.emojis.length > StickerItem.maxEmojis) {
         issues.add(PackIssue(
           IssueLevel.error,
-          '$label : il faut 1 à 3 emojis.',
+          tr.pvEmojiCount(label),
           stickerId: s.id,
         ));
       } else if (s.emojis.length == 1 && s.emojis.first == StickerItem.defaultEmojis.first) {
         issues.add(PackIssue(
           IssueLevel.warning,
-          '$label : choisis des emojis pour le retrouver dans la recherche WhatsApp.',
+          tr.pvEmojiPick(label),
           stickerId: s.id,
         ));
       }
@@ -180,7 +180,7 @@ class PackValidator {
       for (var i = 0; i < n; i++)
         if (store.audioOf(pack, pack.stickers[i]) != null) i,
     ];
-    if (withAudio.isNotEmpty) {
+    if (withAudio.isNotEmpty && WhatsAppService.supported) {
       final checks = await WhatsAppService.checkPackSounds(pack.identifier);
       final byFile = {
         for (final c in checks)
@@ -188,11 +188,11 @@ class PackValidator {
       };
       for (final i in withAudio) {
         final s = pack.stickers[i];
-        final label = 'Sticker ${i + 1}';
+        final label = tr.pvSticker(i + 1);
         if (store.waSoundOf(pack, s) == null) {
           issues.add(PackIssue(
             IssueLevel.warning,
-            '$label : son non converti, il sera muet dans WhatsApp.',
+            tr.pvSoundNotConverted(label),
             stickerId: s.id,
           ));
           continue;
@@ -202,7 +202,7 @@ class PackValidator {
         if (c == null || !c.ok) {
           issues.add(PackIssue(
             IssueLevel.warning,
-            '$label : son non conforme (${c?.error ?? 'illisible'}), muet dans WhatsApp.',
+            tr.pvSoundBad(label, c?.error ?? tr.pvUnreadable),
             stickerId: s.id,
           ));
         }
@@ -210,22 +210,22 @@ class PackValidator {
     }
 
     if (animatedCount > 0 && animatedCount < n) {
-      issues.add(const PackIssue(
+      issues.add(PackIssue(
         IssueLevel.error,
-        'Le pack mélange stickers animés et statiques : enregistre-le à nouveau pour le corriger.',
+        tr.pvMixed,
       ));
     }
     if (n >= StickerPack.whatsappDocMinStickers && n < 6) {
-      issues.add(const PackIssue(
+      issues.add(PackIssue(
         IssueLevel.warning,
-        'Astuce : un pack plus fourni (6 à 30 stickers) est plus agréable à utiliser.',
+        tr.pvTip,
       ));
     }
 
     return PackReport(issues);
   }
 
-  static String _kb(int bytes) => '${(bytes / 1024).toStringAsFixed(0)} Ko';
+  static String _kb(int bytes) => tr.kbUnit((bytes / 1024).round());
 
   /// Largeur/hauteur depuis l'en-tête IHDR d'un PNG.
   static (int, int)? _pngSize(List<int> b) {

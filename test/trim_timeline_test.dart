@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,9 @@ Future<_State> _pump(
   final st = _State(start, end);
   await tester.pumpWidget(
     MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: buildStikioTheme(),
       home: Scaffold(
         body: Center(

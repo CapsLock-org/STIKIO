@@ -24,6 +24,21 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>whatsapp</string>
+	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+		<string>en</string>
+	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Stikio utilise tes photos et vidéos pour créer des stickers. / Stikio uses your photos and videos to create stickers.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Stikio utilise l’appareil photo pour créer un sticker. / Stikio uses the camera to create a sticker.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Stikio utilise le micro pour enregistrer le son d’un sticker. / Stikio uses the microphone to record a sticker sound.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

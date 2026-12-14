@@ -1,3 +1,5 @@
+import '../services/ios_whatsapp.dart';
+import '../l10n/locale_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,6 +32,36 @@ List<WhatsAppTarget> addTargetsFor(
 ///
 /// Renvoie les applis visées où le pack se trouve désormais (ajouté maintenant
 /// ou déjà présent) ; vide si rien n'a été ajouté.
+/// iPhone : sauvegarde, validation, puis envoi du pack à WhatsApp.
+/// Pas de choix entre WhatsApp et Business, ni de sons de sticker.
+Future<List<WhatsAppTarget>> _publishOnIos(
+  BuildContext context, {
+  required PackStore store,
+  required StickerPack pack,
+  required SnackFn snack,
+  VoidCallback? onDone,
+}) async {
+  if (!await IosWhatsApp.isInstalled()) {
+    snack(tr.ssNoWhatsapp, isError: true);
+    return const [];
+  }
+  await store.save(pack);
+  final report = await PackValidator.validate(store, pack);
+  if (!context.mounted) return const [];
+  if (!report.ok) {
+    await showPackReport(context, pack: pack, report: report);
+    return const [];
+  }
+  final error = await IosWhatsApp.send(store, pack);
+  if (error != null) {
+    snack(tr.waIosFailed(error), isError: true);
+  } else {
+    snack(tr.waIosSent, isSuccess: true);
+  }
+  onDone?.call();
+  return const [];
+}
+
 Future<List<WhatsAppTarget>> publishPackFlow(
   BuildContext context, {
   required PackStore store,
@@ -39,13 +71,14 @@ Future<List<WhatsAppTarget>> publishPackFlow(
   bool quietIfAlreadyAdded = false,
   List<WhatsAppTarget>? only,
 }) async {
+  if (IosWhatsApp.supported) return _publishOnIos(context, store: store, pack: pack, snack: snack, onDone: onDone);
   if (!WhatsAppService.supported) {
-    snack("L'ajout direct à WhatsApp n'est disponible que sur Android.");
+    snack(tr.waAndroidOnlyAdd);
     return const [];
   }
   final apps = await WhatsAppService.installedApps();
   if (apps.isEmpty) {
-    snack("WhatsApp n'est pas installé sur cet appareil.", isError: true);
+    snack(tr.ssNoWhatsapp, isError: true);
     return const [];
   }
 
@@ -63,7 +96,7 @@ Future<List<WhatsAppTarget>> publishPackFlow(
   if (missing.isEmpty) {
     if (!quietIfAlreadyAdded) {
       snack(
-        'Pack déjà dans WhatsApp. Tes modifications y sont synchronisées automatiquement.',
+        tr.waAlreadyIn,
         isSuccess: true,
       );
     }
@@ -109,8 +142,8 @@ Future<List<WhatsAppTarget>> publishPackFlow(
     HapticFeedback.heavyImpact();
     var message = await _addedMessage(store, pack, done, soundsRefused);
     if (failure != null) {
-      final what = failure.result.readableError != null ? 'refusé' : 'annulé';
-      message = '$message ${failure.target.label} : $what.';
+      final what = failure.result.readableError != null ? tr.waRefusedWord : tr.waCancelledWord;
+      message = tr.waTargetOutcome(message, failure.target.label, what);
     }
     snack(message, isSuccess: true);
   } else if (failure != null) {
@@ -157,16 +190,15 @@ Future<_AddOutcome> _addTo(StickerPack pack, WhatsAppTarget target) async {
 
 void _snackFailure(SnackFn snack, StickerPack pack, AddPackResult r) {
   if (r.readableError != null) {
-    snack('WhatsApp a refusé le pack : ${r.readableError}', isError: true);
+    snack(tr.waRefusedPack('${r.readableError}'), isError: true);
   } else if (pack.stickers.length < StickerPack.whatsappDocMinStickers) {
     // WhatsApp ne dit pas toujours pourquoi : on donne la piste la plus probable.
     snack(
-      'Ajout annulé ou refusé. Si tu n’as rien annulé, WhatsApp veut sans doute '
-      '${StickerPack.whatsappDocMinStickers} stickers (${pack.stickers.length} ici).',
+      tr.waCancelledOrRefused(StickerPack.whatsappDocMinStickers, pack.stickers.length),
       isError: true,
     );
   } else {
-    snack('Ajout annulé.');
+    snack(tr.waAddCancelled);
   }
 }
 
@@ -177,29 +209,29 @@ Future<String> _addedMessage(
   List<WhatsAppTarget> targets,
   Set<WhatsAppTarget> soundsRefused,
 ) async {
-  final where = '« ${pack.name} » est dans ${targets.map((t) => t.label).join(' et ')}';
+  final where = tr.waWhere(pack.name, targets.map((t) => t.label).join(tr.and));
   final hasAudio = pack.stickers.any((s) => store.audioOf(pack, s) != null);
-  if (!hasAudio) return '$where ! Discussion → Emoji → Stickers.';
-  if (!pack.stickers.any((s) => store.waSoundOf(pack, s) != null)) return '$where, sans le son.';
+  if (!hasAudio) return tr.waWhereTip(where);
+  if (!pack.stickers.any((s) => store.waSoundOf(pack, s) != null)) return tr.waNoSound(where);
   final infos = await WhatsAppService.soundInfo();
   // Pourquoi une appli coupe le son (null : elle le garde).
   String? why(WhatsAppTarget t) {
-    if (soundsRefused.contains(t)) return 'cette version le refuse encore';
+    if (soundsRefused.contains(t)) return tr.waSoundRefusedVersion;
     final info = infos[t];
-    if (info != null && !info.versionSupportsSounds) return 'mets ${t.label} à jour';
+    if (info != null && !info.versionSupportsSounds) return tr.waUpdateApp(t.label);
     return null;
   }
 
   final muted = targets.where((t) => why(t) != null).toList();
-  if (muted.isEmpty) return '$where, avec le son.';
-  if (targets.length == 1) return '$where, sans le son : ${why(muted.single)}.';
+  if (muted.isEmpty) return tr.waWithSound(where);
+  if (targets.length == 1) return tr.waNoSoundWhy(where, why(muted.single)!);
   if (muted.length == targets.length) {
     final old = muted.every((t) => !soundsRefused.contains(t));
-    return '$where, sans le son : ${old ? 'mets-les à jour' : 'pas encore accepté'}.';
+    return tr.waNoSoundWhy(where, old ? tr.waUpdateThem : tr.waNotAcceptedYet);
   }
   final loud = targets.firstWhere((t) => why(t) == null);
   final quiet = muted.single;
-  return '$where. Son : ${loud.label} oui, ${quiet.label} non (${why(quiet)}).';
+  return tr.waSoundMixed(where, loud.label, quiet.label, why(quiet)!);
 }
 
 /// Packs dont l'utilisateur a annulé l'ajout automatique : on ne relance plus
@@ -229,15 +261,15 @@ Future<void> syncPackAfterSave(
   if (!context.mounted) return;
   if (status.addedSomewhere) {
     if (!quietIfSynced) {
-      final where = status.addedIn.entries.where((e) => e.value).map((e) => e.key.label).join(' et ');
-      snack('Enregistré. Déjà dans $where.', isSuccess: true);
+      final where = status.addedIn.entries.where((e) => e.value).map((e) => e.key.label).join(tr.and);
+      snack(tr.waSavedAlready(where), isSuccess: true);
     }
     onDone?.call();
     return;
   }
 
   if (_autoAddDeclined.contains(pack.identifier)) {
-    if (!quietIfSynced) snack('Enregistré');
+    if (!quietIfSynced) snack(tr.saved);
     return;
   }
 
@@ -264,12 +296,12 @@ Future<void> openPackInWhatsApp(
   var target = present.first;
   if (present.length > 1) {
     final preferred = store.preferredWhatsApp;
-    final t = await pickWhatsAppTarget(context, present, title: 'Ouvrir…', preferred: preferred);
+    final t = await pickWhatsAppTarget(context, present, title: tr.openEllipsis, preferred: preferred);
     if (t == null) return;
     target = t;
   }
   final ok = await WhatsAppService.openApp(target);
-  if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
+  if (!ok) snack(tr.ssCantOpen(target.label), isError: true);
 }
 
 /// « Envoyer dans WhatsApp » pour UN sticker, comme Sticker Maker / Stickify.
@@ -287,12 +319,12 @@ Future<void> useStickerInWhatsApp(
   VoidCallback? onDone,
 }) async {
   if (!WhatsAppService.supported) {
-    snack("L'envoi vers WhatsApp est disponible sur Android.");
+    snack(tr.waSendAndroidOnly);
     return;
   }
   final apps = await WhatsAppService.installedApps();
   if (apps.isEmpty) {
-    snack("WhatsApp n'est pas installé sur cet appareil.", isError: true);
+    snack(tr.ssNoWhatsapp, isError: true);
     return;
   }
 
@@ -308,7 +340,7 @@ Future<void> useStickerInWhatsApp(
     final t = await pickWhatsAppTarget(
       context,
       apps,
-      title: 'Envoyer avec…',
+      title: tr.ssSendWith,
       preferred: present.length == 1 ? present.first : store.preferredWhatsApp,
     );
     if (t == null || !context.mounted) return;
@@ -373,10 +405,10 @@ Future<void> showOpenWhatsAppTip(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Prêt dans ${target.label}', style: StikioTypography.subtitle(ctx)),
+                      Text(ctx.l.waReadyIn(target.label), style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'Discussion → Emoji → Stickers → « ${pack.name} ».',
+                        ctx.l.waReadyPath(pack.name),
                         style: StikioTypography.caption(ctx),
                       ),
                     ],
@@ -388,7 +420,7 @@ Future<void> showOpenWhatsAppTip(
                     children: [
                       Image.file(tray, width: 36, height: 36),
                       const SizedBox(height: 2),
-                      Text('icône', style: StikioTypography.caption(ctx).copyWith(fontSize: 10)),
+                      Text(ctx.l.icon, style: StikioTypography.caption(ctx).copyWith(fontSize: 10)),
                     ],
                   ),
                 ],
@@ -396,13 +428,13 @@ Future<void> showOpenWhatsAppTip(
             ),
             const SizedBox(height: 16),
             StickerButton(
-              label: 'Ouvrir ${target.label}',
+              label: ctx.l.ssOpenApp(target.label),
               icon: Icons.open_in_new_rounded,
               expanded: true,
               onPressed: () async {
                 Navigator.pop(ctx);
                 final ok = await WhatsAppService.openApp(target);
-                if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
+                if (!ok) snack(tr.ssCantOpen(target.label), isError: true);
               },
             ),
           ],
@@ -446,15 +478,15 @@ Future<List<WhatsAppTarget>?> pickAddTargets(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Ajouter le pack à…', style: StikioTypography.subtitle(ctx)),
+            Text(ctx.l.waAddPackTo, style: StikioTypography.subtitle(ctx)),
             const SizedBox(height: 4),
             Text(
-              'Les deux : tu confirmes dans chaque WhatsApp.',
+              ctx.l.waBoth,
               style: StikioTypography.caption(ctx),
             ),
             const SizedBox(height: 12),
             StickerButton(
-              label: 'Les deux',
+              label: ctx.l.both,
               icon: Icons.done_all_rounded,
               expanded: true,
               onPressed: () => Navigator.pop(ctx, all),
@@ -650,8 +682,8 @@ Future<void> showPackReport(
                   Expanded(
                     child: Text(
                       report.ok
-                          ? 'Pack conforme à WhatsApp'
-                          : '${report.errors.length} point(s) à corriger',
+                          ? ctx.l.waPackCompliant
+                          : ctx.l.waPointsToFix(report.errors.length),
                       style: StikioTypography.subtitle(ctx),
                     ),
                   ),
@@ -660,8 +692,8 @@ Future<void> showPackReport(
               const SizedBox(height: 6),
               Text(
                 report.ok
-                    ? 'Toutes les règles WhatsApp sont respectées (taille, format, icône, emojis, sons).'
-                    : 'WhatsApp refuserait le pack en l’état. Corrige ces points puis réessaie.',
+                    ? ctx.l.waAllRulesOk
+                    : ctx.l.waWouldRefuse,
                 style: StikioTypography.caption(ctx),
               ),
               const SizedBox(height: 12),
@@ -699,7 +731,7 @@ Future<void> showPackReport(
               ),
               const SizedBox(height: 8),
               StickerButton(
-                label: 'Compris',
+                label: ctx.l.gotIt,
                 expanded: true,
                 onPressed: () => Navigator.pop(ctx),
               ),

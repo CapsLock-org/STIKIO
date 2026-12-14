@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
@@ -34,16 +35,24 @@ import '../onboarding/stikio_showcase.dart';
 /// Outils du studio, du plus utile au moins utile (comme l'éditeur de
 /// stickers de WhatsApp : découpe, texte, son, emoji, dessin).
 enum EditorTool {
-  image('Image', Icons.image_outlined),
-  text('Texte', Icons.text_fields_rounded),
-  sound('Son', Icons.graphic_eq_rounded),
-  emoji('Emoji', Icons.emoji_emotions_outlined),
-  draw('Dessin', Icons.brush_outlined),
-  effects('Effets', Icons.auto_awesome_outlined);
+  image(Icons.image_outlined),
+  text(Icons.text_fields_rounded),
+  sound(Icons.graphic_eq_rounded),
+  emoji(Icons.emoji_emotions_outlined),
+  draw(Icons.brush_outlined),
+  effects(Icons.auto_awesome_outlined);
 
-  const EditorTool(this.label, this.icon);
-  final String label;
+  const EditorTool(this.icon);
   final IconData icon;
+
+  String get label => switch (this) {
+    image => tr.toolImage,
+    text => tr.toolText,
+    sound => tr.toolSound,
+    emoji => tr.toolEmoji,
+    draw => tr.toolDraw,
+    effects => tr.toolEffects,
+  };
 }
 
 /// Pinceau actif sur la toile.
@@ -56,7 +65,7 @@ enum _SoundOrigin { video, record, library, fx, file }
 String formatSpeed(double speed) {
   final rounded = (speed * 10).round() / 10;
   if (rounded == rounded.roundToDouble()) return '×${rounded.round()}';
-  return '×${rounded.toStringAsFixed(1).replaceAll('.', ',')}';
+  return '×${rounded.toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.')}';
 }
 
 /// Ce que déplace le geste en cours.
@@ -602,7 +611,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       _videoAudioPath = videoAudio;
       // Le son de la vidéo ne remplace qu'un autre son de vidéo.
       if (_audioSrc == null || _audioKind == SoundKind.video) {
-        await _setAudioSource(videoAudio, label: 'Son de la vidéo', kind: SoundKind.video, keepAll: true);
+        await _setAudioSource(videoAudio, label: tr.videoSound, kind: SoundKind.video, keepAll: true);
       }
     }
   }
@@ -618,9 +627,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       await _applySource(src);
       if (src.isPhoto) await _toggleAiCutout(auto: true);
     } on UnsupportedError {
-      _snack('La vidéo est disponible sur Android.');
+      _snack(tr.videoAndroidOnly);
     } catch (e) {
-      _snack('Impossible d’ouvrir ce fichier : $e', isError: true);
+      _snack(tr.cannotOpenFileWith('$e'), isError: true);
     }
   }
 
@@ -631,7 +640,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (clip == null || _processingBg || _saving) return;
     if (!File(clip.path).existsSync()) {
       setState(() => _video = null);
-      _snack('Vidéo introuvable : choisis-la à nouveau.', isError: true);
+      _snack(tr.videoNotFound, isError: true);
       return;
     }
     final wasCut = _aiCut;
@@ -643,7 +652,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     try {
       result = await MediaImport.retrim(context, clip);
     } catch (e) {
-      _snack('Impossible d’ouvrir la vidéo : $e', isError: true);
+      _snack(tr.cannotOpenVideo('$e'), isError: true);
     }
     if (!mounted) return;
     final src = result;
@@ -672,7 +681,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       if (audio == null) {
         _removeAudio();
       } else {
-        await _setAudioSource(audio, label: 'Son de la vidéo', kind: SoundKind.video, keepAll: true);
+        await _setAudioSource(audio, label: tr.videoSound, kind: SoundKind.video, keepAll: true);
         if (mounted && voice != VoiceEffect.none) _changeAudio(() => _voice = voice);
       }
     }
@@ -770,7 +779,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (!auto) _pushHistory();
     setState(() {
       _processingBg = true;
-      _processingLabel = 'Détourage…';
+      _processingLabel = tr.cutoutProgress;
       if (_eraserMode) _brush = _Brush.none;
     });
     try {
@@ -778,7 +787,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         final out = <ui.Image>[];
         for (var i = 0; i < _videoFramesOriginal.length; i++) {
           if (mounted) {
-            setState(() => _processingLabel = 'Détourage ${i + 1}/${_videoFramesOriginal.length}');
+            setState(() => _processingLabel = tr.cutoutProgressN(i + 1, _videoFramesOriginal.length));
           }
           final c = await StickerRenderer.removeBackgroundAI(_videoFramesOriginal[i], crop: false);
           if (c == null) throw const _AiUnavailable();
@@ -809,12 +818,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     } on _AiUnavailable {
       if (!auto) {
         _snack(
-          'Détourage indisponible sur cet appareil pour l’instant. Essaie « Fond uni » ou la gomme.',
+          tr.cutoutUnavailable,
           isError: true,
         );
       }
     } catch (e) {
-      if (!auto) _snack('Détourage impossible : $e', isError: true);
+      if (!auto) _snack(tr.cutoutFailed('$e'), isError: true);
     } finally {
       if (mounted) {
         setState(() {
@@ -850,7 +859,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         });
       }
     } catch (e) {
-      _snack('Détourage impossible : $e', isError: true);
+      _snack(tr.cutoutFailed('$e'), isError: true);
     } finally {
       if (mounted) setState(() => _processingBg = false);
     }
@@ -919,7 +928,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final id = 'txt_${DateTime.now().millisecondsSinceEpoch}';
     final layer = StickerTextLayer(
       id: id,
-      text: initial.isEmpty ? 'TEXTE' : initial,
+      text: initial.isEmpty ? tr.textDefault : initial,
       // 1er texte sous le sujet, façon mème ; les suivants au centre.
       offset: _textLayers.isEmpty && _image != null ? const Offset(0, 0.3) : Offset.zero,
     );
@@ -1017,7 +1026,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   Future<void> _startRecording() async {
     try {
       if (!await _recorder.hasPermission()) {
-        _snack('Autorise le micro pour enregistrer un son.', isError: true);
+        _snack(tr.allowMicShort, isError: true);
         return;
       }
       await _stopPreview();
@@ -1033,7 +1042,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       });
       setState(() => _recording = true);
     } catch (e) {
-      _snack('Enregistrement impossible : $e', isError: true);
+      _snack(tr.recordFailed('$e'), isError: true);
     }
   }
 
@@ -1053,7 +1062,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     try {
       final info = await SoundEngine.analyze(path);
       if (SoundEngine.supported && (info == null || info.durationMs <= 0)) {
-        _snack('Ce son est illisible sur cet appareil.', isError: true);
+        _snack(tr.soundUnreadable, isError: true);
         return;
       }
       final s = await widget.sounds.add(
@@ -1071,7 +1080,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         origin: kind == SoundKind.voice ? _SoundOrigin.record : _SoundOrigin.file,
       );
     } catch (e) {
-      _snack('Impossible de garder ce son : $e', isError: true);
+      _snack(tr.soundKeepFailed('$e'), isError: true);
     }
   }
 
@@ -1101,7 +1110,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   Future<void> _useVideoSound() async {
     final path = _videoAudioPath;
     if (path == null || (_audioSrc == path && _audioKind == SoundKind.video)) return;
-    await _setAudioSource(path, label: 'Son de la vidéo', kind: SoundKind.video, keepAll: true);
+    await _setAudioSource(path, label: tr.videoSound, kind: SoundKind.video, keepAll: true);
   }
 
   Future<void> _keepSound() async {
@@ -1120,9 +1129,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         _audioSrcLabel = s.name;
       });
       HapticFeedback.mediumImpact();
-      _snack('« ${s.name} » ajouté à Mes sons');
+      _snack(tr.addedToMySounds(s.name));
     } catch (e) {
-      _snack('Impossible de garder ce son : $e', isError: true);
+      _snack(tr.soundKeepFailed('$e'), isError: true);
     }
   }
 
@@ -1177,7 +1186,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         _audioPath = null;
         _audioDirty = false;
       });
-      _snack('Ce son est illisible sur cet appareil.', isError: true);
+      _snack(tr.soundUnreadable, isError: true);
       return;
     }
     setState(() {
@@ -1196,7 +1205,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
   Future<void> _loadExistingAudio(String path) async {
     _audioSrc = path;
     _audioPath = path;
-    _audioSrcLabel = 'Son du sticker';
+    _audioSrcLabel = tr.stickerSound;
     _audioKind = SoundKind.file;
     _audioOrigin = null;
     final info = await SoundEngine.analyze(path);
@@ -1258,7 +1267,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       }
       return r.path;
     } on PlatformException catch (e) {
-      _snack('Traitement du son impossible : ${e.message ?? e.code}', isError: true);
+      _snack(tr.soundProcessFailed(e.message ?? e.code), isError: true);
       return null;
     } finally {
       if (mounted) setState(() => _processingAudio = false);
@@ -1322,15 +1331,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Pack animé', style: StikioTypography.title(ctx)),
+          title: Text(ctx.l.animatedPack, style: StikioTypography.title(ctx)),
           content: Text(
-            'WhatsApp ne mélange pas fixes et animés : les $staticOthers sticker(s) '
-            'fixe(s) de « ${widget.pack.name} » passeront au format animé, sans bouger.',
+            ctx.l.animatedPackBody(staticOthers, widget.pack.name),
             style: StikioTypography.body(ctx),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            StickerButton(label: 'Continuer', height: 44, onPressed: () => Navigator.pop(ctx, true)),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
+            StickerButton(label: ctx.l.continueLabel, height: 44, onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
       );
@@ -1402,7 +1410,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       // Renvoie l'id du sticker enregistré (null = annulé).
       if (mounted) Navigator.pop(context, savedId);
     } catch (e) {
-      _snack('Erreur lors de la création : $e', isError: true);
+      _snack(tr.createError('$e'), isError: true);
       if (_videoFrames.length > 1) _startVideoLoop();
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -1414,14 +1422,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          widget.editingSticker == null ? 'Abandonner ce sticker ?' : 'Abandonner les modifications ?',
+          widget.editingSticker == null ? ctx.l.discardSticker : ctx.l.discardChanges,
           style: StikioTypography.title(ctx),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Continuer')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.continueLabel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Abandonner', style: TextStyle(color: StikioColors.erreur)),
+            child: Text(ctx.l.discard, style: const TextStyle(color: StikioColors.erreur)),
           ),
         ],
       ),
@@ -1585,17 +1593,17 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Fermer',
+            tooltip: context.l.close,
             icon: const Icon(Icons.close_rounded),
             onPressed: () => Navigator.maybePop(context),
           ),
           IconButton(
-            tooltip: 'Annuler',
+            tooltip: context.l.undo,
             icon: const Icon(Icons.undo_rounded),
             onPressed: _undoStack.isEmpty ? null : _undo,
           ),
           IconButton(
-            tooltip: 'Rétablir',
+            tooltip: context.l.redo,
             icon: const Icon(Icons.redo_rounded),
             onPressed: _redoStack.isEmpty ? null : _redo,
           ),
@@ -1604,13 +1612,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             showcaseKey: ShowcasePlan.editorSave,
             title: ShowcaseCopy.editorSave.title,
             description: ShowcaseCopy.editorSave.body,
-            nextLabel: 'Compris',
+            nextLabel: context.l.gotIt,
             // Toucher « Ajouter » pendant le guide enregistre vraiment.
             onTargetTap: () {
               if (!_saving && _hasVisualContent) _save();
             },
             child: StickerButton(
-              label: isEditing ? 'Enregistrer' : 'Ajouter',
+              label: isEditing ? context.l.save : context.l.add,
               icon: Icons.check_rounded,
               height: 44,
               loading: _saving,
@@ -1665,7 +1673,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             if (!_hasVisualContent && !_processingBg)
               Center(
                 child: ToolTile(
-                  label: 'Galerie',
+                  label: context.l.srcGallery,
                   icon: Icons.add_photo_alternate_rounded,
                   tone: ToolTone.accent,
                   onTap: _pickMedia,
@@ -1681,7 +1689,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                     const CircularProgressIndicator(color: StikioColors.soleil),
                     const SizedBox(height: 12),
                     Text(
-                      _processingLabel ?? 'Détourage…',
+                      _processingLabel ?? context.l.cutoutProgress,
                       style: StikioTypography.bodyBold(context, color: StikioColors.white),
                     ),
                   ],
@@ -1693,7 +1701,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 top: 8,
                 child: _CanvasBadge(
                   label: _audioInfo == null
-                      ? 'Son'
+                      ? context.l.toolSound
                       : formatSoundMs(math.min(_trimDurMs, _audioInfo!.durationMs)),
                   onTap: () => _selectTool(EditorTool.sound),
                 ),
@@ -1772,14 +1780,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     if (_image == null) {
       return ToolRow(
         children: [
-          ToolTile(label: 'Galerie', icon: Icons.photo_library_rounded, onTap: _pickMedia),
+          ToolTile(label: context.l.srcGallery, icon: Icons.photo_library_rounded, onTap: _pickMedia),
           ToolTile(
-            label: 'Vidéo',
+            label: context.l.srcVideo,
             icon: Icons.video_library_rounded,
             onTap: () => _pickMedia(videoOnly: true),
           ),
           ToolTile(
-            label: 'Caméra',
+            label: context.l.srcCamera,
             icon: Icons.photo_camera_rounded,
             onTap: () => _pickMedia(camera: true),
           ),
@@ -1794,13 +1802,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           children: [
             if (_video != null)
               ToolTile(
-                label: 'Couper',
+                label: context.l.cut,
                 icon: Icons.content_cut_rounded,
                 tone: ToolTone.accent,
                 onTap: _processingBg ? null : _retrimVideo,
               ),
             ToolTile(
-              label: 'Détourer',
+              label: context.l.toolCutout,
               icon: Icons.auto_awesome_rounded,
               active: _aiCut,
               busy: aiBusy,
@@ -1808,7 +1816,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             ),
             if (still) ...[
               ToolTile(
-                label: 'Gomme',
+                label: context.l.toolEraser,
                 icon: Icons.cleaning_services_rounded,
                 active: _brush == _Brush.erase,
                 onTap: () => setState(() {
@@ -1816,7 +1824,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 }),
               ),
               ToolTile(
-                label: 'Restaurer',
+                label: context.l.toolRestore,
                 icon: Icons.healing_rounded,
                 active: _brush == _Brush.restore,
                 onTap: () => setState(() {
@@ -1824,16 +1832,16 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 }),
               ),
               ToolTile(
-                label: 'Fond uni',
+                label: context.l.toolSolid,
                 icon: Icons.format_color_reset_rounded,
                 active: _bgRemoved,
                 busy: _processingBg && _processingLabel == null,
                 onTap: _processingBg ? null : _toggleMagicBgRemoval,
               ),
-              ToolTile(label: 'Recadrer', icon: Icons.crop_rounded, onTap: _openCropCut),
+              ToolTile(label: context.l.toolCrop, icon: Icons.crop_rounded, onTap: _openCropCut),
             ],
             ToolTile(
-              label: 'Pivoter',
+              label: context.l.toolRotate,
               icon: Icons.rotate_90_degrees_cw_rounded,
               onTap: () {
                 _pushHistory();
@@ -1841,7 +1849,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               },
             ),
             ToolTile(
-              label: 'Miroir',
+              label: context.l.toolMirror,
               icon: Icons.flip_rounded,
               active: _flipH,
               onTap: () {
@@ -1850,7 +1858,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               },
             ),
             ToolTile(
-              label: 'Centrer',
+              label: context.l.toolCenter,
               icon: Icons.center_focus_strong_rounded,
               onTap: () {
                 _pushHistory();
@@ -1861,14 +1869,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 });
               },
             ),
-            ToolTile(label: 'Remplacer', icon: Icons.swap_horiz_rounded, onTap: _pickMedia),
+            ToolTile(label: context.l.toolReplace, icon: Icons.swap_horiz_rounded, onTap: _pickMedia),
           ],
         ),
         if (_eraserMode) ...[
           const SizedBox(height: 8),
           CompactSlider(
             icon: Icons.line_weight_rounded,
-            label: 'Taille du pinceau',
+            label: context.l.brushSize,
             value: _eraserWidth,
             min: 8,
             max: 72,
@@ -1878,7 +1886,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           const SizedBox(height: 8),
           CompactSlider(
             icon: Icons.tune_rounded,
-            label: 'Tolérance du fond',
+            label: context.l.bgTolerance,
             value: _bgTolerance,
             min: 0.06,
             max: 0.42,
@@ -1910,11 +1918,11 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                   focusNode: _textFocus,
                   maxLength: 50,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    hintText: 'Ton texte',
+                  decoration: InputDecoration(
+                    hintText: context.l.yourText,
                     counterText: '',
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   ),
                   onChanged: (val) {
                     final l = _activeTextLayer;
@@ -1929,14 +1937,14 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               const SizedBox(width: 8),
               StickerCircleButton(
                 icon: Icons.add_rounded,
-                tooltip: 'Nouveau texte',
+                tooltip: context.l.newText,
                 onPressed: () => _addTextLayer(),
               ),
               if (active != null) ...[
                 const SizedBox(width: 6),
                 StickerCircleButton(
                   icon: Icons.delete_outline_rounded,
-                  tooltip: 'Supprimer ce texte',
+                  tooltip: context.l.deleteThisText,
                   iconColor: StikioColors.erreur,
                   onPressed: _deleteSelectedLayer,
                 ),
@@ -1958,7 +1966,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           )
         else ...[
           SegmentTabs(
-            labels: const ['Police', 'Style', 'Couleur', 'Taille'],
+            labels: [context.l.tabFont, context.l.tabStyle, context.l.tabColor, context.l.tabSize],
             selected: _textTab,
             onSelect: (i) => setState(() => _textTab = i),
           ),
@@ -1971,7 +1979,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 children: [
                   CompactSlider(
                     icon: Icons.format_size_rounded,
-                    label: 'Taille du texte',
+                    label: context.l.textSize,
                     value: active.scale,
                     min: 0.4,
                     max: 3.5,
@@ -1980,7 +1988,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                   ),
                   CompactSlider(
                     icon: Icons.rotate_right_rounded,
-                    label: 'Angle du texte',
+                    label: context.l.textAngle,
                     value: active.rotation,
                     min: -math.pi / 2,
                     max: math.pi / 2,
@@ -2041,9 +2049,9 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
     final hasAccent = active.styleType != StickerTextStyleType.plain;
     final accent = hasAccent && _textAccentColor;
     final accentLabel = switch (active.styleType) {
-      StickerTextStyleType.pill => 'Fond',
-      StickerTextStyleType.shadow => 'Ombre',
-      _ => 'Contour',
+      StickerTextStyleType.pill => context.l.accentBackground,
+      StickerTextStyleType.shadow => context.l.shadow,
+      _ => context.l.accentOutline,
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2052,7 +2060,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ToolRow(
             children: [
               OptionChip(
-                label: 'Texte',
+                label: context.l.toolText,
                 selected: !accent,
                 onTap: () => setState(() => _textAccentColor = false),
               ),
@@ -2106,24 +2114,24 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       return ToolRow(
         children: [
           if (_videoAudioPath != null)
-            ToolTile(label: 'Vidéo', icon: Icons.movie_rounded, onTap: _useVideoSound),
+            ToolTile(label: context.l.srcVideo, icon: Icons.movie_rounded, onTap: _useVideoSound),
           ToolTile(
-            label: 'Enregistrer',
+            label: context.l.record,
             icon: Icons.mic_rounded,
             tone: ToolTone.record,
             onTap: _startRecording,
           ),
           ToolTile(
-            label: 'Mes sons',
+            label: context.l.tabMySounds,
             icon: Icons.library_music_rounded,
             onTap: () => _pickFromLibrary(0),
           ),
           ToolTile(
-            label: 'Bruitages',
+            label: context.l.tabEffects,
             icon: Icons.celebration_rounded,
             onTap: () => _pickFromLibrary(1),
           ),
-          ToolTile(label: 'Importer', icon: Icons.upload_file_rounded, onTap: _importAudio),
+          ToolTile(label: context.l.import, icon: Icons.upload_file_rounded, onTap: _importAudio),
         ],
       );
     }
@@ -2138,31 +2146,31 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           children: [
             if (_videoAudioPath != null)
               OptionChip(
-                label: 'Vidéo',
+                label: context.l.srcVideo,
                 icon: Icons.movie_rounded,
                 selected: origin == _SoundOrigin.video,
                 onTap: _useVideoSound,
               ),
             OptionChip(
-              label: 'Enregistrer',
+              label: context.l.record,
               icon: Icons.mic_rounded,
               selected: origin == _SoundOrigin.record,
               onTap: _startRecording,
             ),
             OptionChip(
-              label: 'Mes sons',
+              label: context.l.tabMySounds,
               icon: Icons.library_music_rounded,
               selected: origin == _SoundOrigin.library,
               onTap: () => _pickFromLibrary(0),
             ),
             OptionChip(
-              label: 'Bruitages',
+              label: context.l.tabEffects,
               icon: Icons.celebration_rounded,
               selected: origin == _SoundOrigin.fx,
               onTap: () => _pickFromLibrary(1),
             ),
             OptionChip(
-              label: 'Importer',
+              label: context.l.import,
               icon: Icons.upload_file_rounded,
               selected: origin == _SoundOrigin.file,
               onTap: _importAudio,
@@ -2185,7 +2193,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                     )
                   : StickerCircleButton(
                       icon: _playingAudio ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                      tooltip: _playingAudio ? 'Arrêter' : 'Écouter',
+                      tooltip: _playingAudio ? context.l.stop : context.l.listen,
                       backgroundColor: StikioColors.violet,
                       iconColor: StikioColors.white,
                       onPressed: _togglePreviewAudio,
@@ -2239,13 +2247,13 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               ),
               if (_audioSavedId == null)
                 IconButton(
-                  tooltip: 'Garder dans Mes sons',
+                  tooltip: context.l.keepInMySounds,
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.bookmark_add_outlined, color: StikioColors.violet),
                   onPressed: _keepSound,
                 ),
               IconButton(
-                tooltip: 'Retirer le son',
+                tooltip: context.l.removeSound,
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close_rounded, color: StikioColors.erreur),
                 onPressed: _removeAudio,
@@ -2263,12 +2271,12 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 onTap: () => _changeAudio(() => _voice = v),
               ),
             OptionChip(
-              label: 'Boost',
+              label: context.l.boost,
               selected: _boost,
               onTap: () => _changeAudio(() => _boost = !_boost),
             ),
             OptionChip(
-              label: 'Fondu',
+              label: context.l.fade,
               selected: _fadeOut,
               onTap: () => _changeAudio(() => _fadeOut = !_fadeOut),
             ),
@@ -2295,7 +2303,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                   padding: const EdgeInsets.only(right: 6),
                   child: Semantics(
                     button: true,
-                    label: 'Ajouter $e',
+                    label: context.l.addEmoji(e),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(StikioRadius.lg),
                       onTap: () => _addStamp(e),
@@ -2312,7 +2320,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 ),
               Semantics(
                 button: true,
-                label: 'Tous les emojis',
+                label: context.l.allEmojis,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(StikioRadius.lg),
                   onTap: _pickAnyEmoji,
@@ -2337,7 +2345,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               Expanded(
                 child: CompactSlider(
                   icon: Icons.photo_size_select_small_rounded,
-                  label: 'Taille de l’emoji',
+                  label: context.l.emojiSize,
                   value: stamp.scale,
                   min: 0.4,
                   max: 4.0,
@@ -2346,7 +2354,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 ),
               ),
               IconButton(
-                tooltip: 'Supprimer cet emoji',
+                tooltip: context.l.deleteThisEmoji,
                 icon: const Icon(Icons.delete_outline_rounded, color: StikioColors.erreur),
                 onPressed: _deleteSelectedLayer,
               ),
@@ -2355,7 +2363,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           ),
           CompactSlider(
             icon: Icons.rotate_right_rounded,
-            label: 'Angle de l’emoji',
+            label: context.l.emojiAngle,
             value: stamp.rotation,
             min: -math.pi,
             max: math.pi,
@@ -2385,7 +2393,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             Expanded(
               child: CompactSlider(
                 icon: Icons.line_weight_rounded,
-                label: 'Épaisseur du trait',
+                label: context.l.strokeThickness,
                 value: _drawWidth,
                 min: 4,
                 max: 48,
@@ -2407,7 +2415,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               ),
             ),
             IconButton(
-              tooltip: 'Effacer les dessins',
+              tooltip: context.l.clearDrawings,
               icon: const Icon(Icons.delete_sweep_outlined),
               onPressed: _doodleStrokes.isEmpty
                   ? null
@@ -2430,7 +2438,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SegmentTabs(
-          labels: const ['Anim', 'Contour', 'Fond', 'Forme', 'Filtre', 'Lumière'],
+          labels: [context.l.fxAnim, context.l.fxOutline, context.l.fxBackground, context.l.fxShape, context.l.fxFilter, context.l.fxLight],
           selected: _fxTab,
           onSelect: (i) => setState(() => _fxTab = i),
         ),
@@ -2465,7 +2473,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               children: [
                 CompactSlider(
                   icon: Icons.light_mode_rounded,
-                  label: 'Luminosité',
+                  label: context.l.brightness,
                   value: _brightness,
                   min: -0.35,
                   max: 0.35,
@@ -2474,7 +2482,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
                 ),
                 CompactSlider(
                   icon: Icons.tonality_rounded,
-                  label: 'Contraste',
+                  label: context.l.contrast,
                   value: _contrast,
                   min: 0.6,
                   max: 1.6,
@@ -2509,7 +2517,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
           // ×0,5 à ×2, vitesse réelle au centre (le curseur s'y aimante).
           CompactSlider(
             icon: Icons.speed_rounded,
-            label: 'Vitesse',
+            label: context.l.speed,
             value: math.log(_videoSpeed) / math.ln2,
             min: -1,
             max: 1,
@@ -2523,7 +2531,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
         else if (_motion != StickerMotion.none)
           CompactSlider(
             icon: Icons.speed_rounded,
-            label: 'Vitesse',
+            label: context.l.speed,
             value: (160 - _motionFrameMs).toDouble(),
             min: 40,
             max: 120,
@@ -2543,7 +2551,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
             Expanded(
               child: CompactSlider(
                 icon: Icons.border_outer_rounded,
-                label: 'Épaisseur du contour',
+                label: context.l.outlineThickness,
                 value: _outlineWidth,
                 min: 0,
                 max: 24,
@@ -2552,7 +2560,7 @@ class _EditorScreenState extends State<EditorScreen> with SingleTickerProviderSt
               ),
             ),
             OptionChip(
-              label: 'Ombre',
+              label: context.l.shadow,
               selected: _hasShadow,
               onTap: () {
                 _pushHistory();
@@ -2625,7 +2633,7 @@ class _CanvasBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Son du sticker, $label',
+      label: tr.stickerSoundLabel(label),
       child: GestureDetector(
         onTap: onTap,
         child: Container(

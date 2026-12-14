@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -63,10 +64,10 @@ Future<void> offerSoundSticker(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Ton sticker a du son', style: StikioTypography.subtitle(ctx)),
+                      Text(ctx.l.ssYourStickerHasSound, style: StikioTypography.subtitle(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'Ton WhatsApp coupe le son des packs. La version sonore le garde.',
+                        ctx.l.ssWhatsappMutes,
                         style: StikioTypography.caption(ctx),
                       ),
                     ],
@@ -76,14 +77,14 @@ Future<void> offerSoundSticker(
             ),
             const SizedBox(height: 16),
             StickerButton(
-              label: 'Créer la version sonore',
+              label: ctx.l.ssCreateSoundVersion,
               icon: Icons.volume_up_rounded,
               expanded: true,
               onPressed: () => Navigator.pop(ctx, true),
             ),
             const SizedBox(height: 8),
             StickerButton(
-              label: 'Plus tard',
+              label: ctx.l.later,
               variant: StickerButtonVariant.secondary,
               height: 46,
               expanded: true,
@@ -108,17 +109,17 @@ Future<void> showSoundStickerSheet(
   required SnackFn snack,
 }) async {
   if (!SoundEngine.supported) {
-    snack('Les stickers sonores sont disponibles sur Android.');
+    snack(tr.ssAndroidOnly);
     return;
   }
   final audio = store.audioOf(pack, sticker);
   if (audio == null) {
-    snack('Ajoute d’abord un son : Modifier › Son.');
+    snack(tr.ssAddSoundFirst);
     return;
   }
   final apps = await WhatsAppService.installedApps();
   if (apps.isEmpty) {
-    snack("WhatsApp n'est pas installé sur cet appareil.", isError: true);
+    snack(tr.ssNoWhatsapp, isError: true);
     return;
   }
   if (!context.mounted) return;
@@ -140,7 +141,7 @@ Future<void> showSoundStickerSheet(
     final t = await pickWhatsAppTarget(
       context,
       apps,
-      title: action == _SoundAction.video ? 'Envoyer avec…' : 'Créer le sticker dans…',
+      title: action == _SoundAction.video ? tr.ssSendWith : tr.ssCreateIn,
       preferred: store.preferredWhatsApp,
     );
     if (t == null || !context.mounted) return;
@@ -159,7 +160,7 @@ Future<void> showSoundStickerSheet(
           builder: (_, v, _) => Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Préparation du sticker sonore…', style: StikioTypography.bodyBold(ctx)),
+              Text(ctx.l.ssPreparing, style: StikioTypography.bodyBold(ctx)),
               const SizedBox(height: 14),
               LinearProgressIndicator(
                 value: v <= 0 ? null : v,
@@ -193,7 +194,7 @@ Future<void> showSoundStickerSheet(
     if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
   }
   if (video == null) {
-    snack('Impossible de préparer la vidéo : $error', isError: true);
+    snack(tr.ssVideoFailed('$error'), isError: true);
     return;
   }
 
@@ -203,7 +204,7 @@ Future<void> showSoundStickerSheet(
       mimeType: 'video/mp4',
       target: target,
     );
-    if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
+    if (!ok) snack(tr.ssCantOpen(target.label), isError: true);
     return;
   }
 
@@ -212,11 +213,11 @@ Future<void> showSoundStickerSheet(
     name: 'Stikio_sonore_${DateTime.now().millisecondsSinceEpoch}.mp4',
   );
   if (saved == GallerySaveResult.needsPermission) {
-    snack('Autorise l’accès aux fichiers, puis touche à nouveau « Créer dans WhatsApp ».');
+    snack(tr.ssAllowFiles);
     return;
   }
   if (saved == GallerySaveResult.failed) {
-    snack("Impossible d'enregistrer la vidéo dans la galerie.", isError: true);
+    snack(tr.ssSaveFailed, isError: true);
     return;
   }
   HapticFeedback.mediumImpact();
@@ -237,7 +238,7 @@ Future<void> _showWhatsAppGuide(
   required int durationMs,
   required SnackFn snack,
 }) {
-  final secs = (durationMs / 1000).toStringAsFixed(1).replaceAll('.', ',');
+  final secs = (durationMs / 1000).toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.');
   Widget step(int n, String title, String text) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(
@@ -285,26 +286,26 @@ Future<void> _showWhatsAppGuide(
                 const Icon(Icons.check_circle_rounded, color: StikioColors.succes),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('Vidéo sonore prête ($secs s)', style: StikioTypography.subtitle(ctx)),
+                  child: Text(ctx.l.ssVideoReady(secs), style: StikioTypography.subtitle(ctx)),
                 ),
               ],
             ),
             const SizedBox(height: 4),
             Text(
-              'Dans ta galerie (Films › Stikio). Dans ${target.label} :',
+              ctx.l.ssInGallery(target.label),
               style: StikioTypography.caption(ctx),
             ),
             const SizedBox(height: 16),
             // Parcours relevé sur WhatsApp Business 2.26.47 (déc. 2026).
-            step(1, 'Créer un sticker', 'Discussion › Emoji › Stickers › Créer.'),
+            step(1, ctx.l.ssStep1Title, ctx.l.ssStep1Body),
             step(
               2,
-              'Choisis la vidéo Stikio',
+              ctx.l.ssStep2Title,
               durationMs > 5000
-                  ? 'La 1re des « Récents ». Garde le bon passage (5 s), puis « Terminé ».'
-                  : 'La 1re des « Récents », puis « Terminé ».',
+                  ? ctx.l.ssStep2Long
+                  : ctx.l.ssStep2Short,
             ),
-            step(3, 'Active le son', 'Touche l’onde sonore (elle devient verte), puis ajoute.'),
+            step(3, ctx.l.ssStep3Title, ctx.l.ssStep3Body),
             Container(
               margin: const EdgeInsets.only(top: 4, bottom: 16),
               padding: const EdgeInsets.all(12),
@@ -319,8 +320,7 @@ Future<void> _showWhatsAppGuide(
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Pas d’onde sonore ? WhatsApp l’active compte par compte. '
-                      'Envoie-le alors en vidéo.',
+                      ctx.l.ssNoWave,
                       style: StikioTypography.caption(ctx),
                     ),
                   ),
@@ -328,18 +328,18 @@ Future<void> _showWhatsAppGuide(
               ),
             ),
             StickerButton(
-              label: 'Ouvrir ${target.label}',
+              label: ctx.l.ssOpenApp(target.label),
               icon: Icons.open_in_new_rounded,
               expanded: true,
               onPressed: () async {
                 Navigator.pop(ctx);
                 final ok = await WhatsAppService.openApp(target);
-                if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
+                if (!ok) snack(tr.ssCantOpen(target.label), isError: true);
               },
             ),
             const SizedBox(height: 8),
             StickerButton(
-              label: 'Envoyer plutôt en vidéo',
+              label: ctx.l.ssSendAsVideoInstead,
               icon: Icons.movie_outlined,
               variant: StickerButtonVariant.secondary,
               height: 46,
@@ -351,7 +351,7 @@ Future<void> _showWhatsAppGuide(
                   mimeType: 'video/mp4',
                   target: target,
                 );
-                if (!ok) snack("Impossible d'ouvrir ${target.label}.", isError: true);
+                if (!ok) snack(tr.ssCantOpen(target.label), isError: true);
               },
             ),
           ],
@@ -393,7 +393,7 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('Version sonore', style: StikioTypography.subtitle(context)),
+            Text(context.l.ssSoundVersion, style: StikioTypography.subtitle(context)),
             const SizedBox(height: 16),
             Center(
               child: AnimatedContainer(
@@ -423,7 +423,7 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
               ),
             ),
             const SizedBox(height: 14),
-            Text('FOND', style: StikioTypography.kicker(context)),
+            Text(context.l.ssBackground, style: StikioTypography.kicker(context)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 10,
@@ -450,14 +450,14 @@ class _SoundStickerSheetState extends State<_SoundStickerSheet> {
             ),
             const SizedBox(height: 18),
             StickerButton(
-              label: 'Créer dans WhatsApp',
+              label: context.l.ssCreateInWhatsApp,
               icon: Icons.volume_up_rounded,
               expanded: true,
               onPressed: () => Navigator.pop(context, (_SoundAction.whatsappSticker, _bg)),
             ),
             const SizedBox(height: 8),
             StickerButton(
-              label: 'Envoyer en vidéo',
+              label: context.l.ssSendAsVideo,
               icon: Icons.movie_outlined,
               variant: StickerButtonVariant.secondary,
               height: 46,

@@ -1,3 +1,4 @@
+import 'package:stikio/l10n/app_localizations.dart';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -74,6 +75,9 @@ void main() {
       final changes = <(int, int)>[];
       await tester.pumpWidget(
         MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
           home: Scaffold(
             body: Center(
               child: SizedBox(

@@ -1,3 +1,4 @@
+import '../l10n/locale_controller.dart';
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -26,7 +27,7 @@ IconData soundKindIcon(SoundKind kind) => switch (kind) {
 /// « 3,2 s » ou « 1:05 ».
 String formatSoundMs(int ms) {
   final s = ms / 1000;
-  if (s < 60) return '${s.toStringAsFixed(1).replaceAll('.', ',')} s';
+  if (s < 60) return '${s.toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.')} s';
   final m = s ~/ 60;
   final r = (s - m * 60).floor().toString().padLeft(2, '0');
   return '$m:$r';
@@ -83,7 +84,7 @@ class SoundBrowser extends StatefulWidget {
     required this.onUse,
     this.manage = false,
     this.initialTab = 0,
-    this.actionLabel = 'Utiliser',
+    this.actionLabel,
     this.actionIcon = Icons.check_rounded,
   });
 
@@ -93,7 +94,7 @@ class SoundBrowser extends StatefulWidget {
   /// Onglet « Sons » de l'accueil : enregistrer, importer, renommer, supprimer.
   final bool manage;
   final int initialTab;
-  final String actionLabel;
+  final String? actionLabel;
   final IconData actionIcon;
 
   @override
@@ -199,7 +200,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
     if (_recording) return _stopRecord();
     try {
       if (!await _recorder.hasPermission()) {
-        _message('Autorise le micro pour enregistrer.', error: true);
+        _message(tr.allowMic, error: true);
         return;
       }
       await _stop();
@@ -215,7 +216,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
       });
       setState(() => _recording = true);
     } catch (e) {
-      _message('Enregistrement impossible : $e', error: true);
+      _message(tr.recordFailed('$e'), error: true);
     }
   }
 
@@ -242,7 +243,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
     try {
       final info = await SoundEngine.analyze(path);
       if (SoundEngine.supported && (info == null || info.durationMs <= 0)) {
-        _message('Ce son est illisible sur cet appareil.', error: true);
+        _message(tr.soundUnreadable, error: true);
         return;
       }
       final s = await library.add(
@@ -258,7 +259,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
         _selected = s.id;
       });
     } catch (e) {
-      _message('Impossible de garder ce son : $e', error: true);
+      _message(tr.soundKeepFailed('$e'), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -269,7 +270,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Renommer', style: StikioTypography.title(ctx)),
+        title: Text(ctx.l.rename, style: StikioTypography.title(ctx)),
         content: TextField(
           controller: ctrl,
           autofocus: true,
@@ -278,8 +279,8 @@ class _SoundBrowserState extends State<SoundBrowser> {
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Annuler')),
-          StickerButton(label: 'OK', height: 44, onPressed: () => Navigator.pop(ctx, ctrl.text)),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.l.cancel)),
+          StickerButton(label: ctx.l.ok, height: 44, onPressed: () => Navigator.pop(ctx, ctrl.text)),
         ],
       ),
     );
@@ -291,16 +292,16 @@ class _SoundBrowserState extends State<SoundBrowser> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Supprimer « ${s.name} » ?', style: StikioTypography.subtitle(ctx)),
+        title: Text(ctx.l.deleteNamed(s.name), style: StikioTypography.subtitle(ctx)),
         content: Text(
-          'Les stickers qui l’utilisent gardent leur son.',
+          ctx.l.deleteSoundNote,
           style: StikioTypography.body(ctx),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(ctx.l.cancel)),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Supprimer', style: TextStyle(color: StikioColors.erreur)),
+            child: Text(ctx.l.delete, style: const TextStyle(color: StikioColors.erreur)),
           ),
         ],
       ),
@@ -329,7 +330,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
               ShowcasePlan.soundsSegments,
               ShowcaseCopy.soundsSegments,
               SegmentTabs(
-                labels: const ['Mes sons', 'Bruitages'],
+                labels: [context.l.tabMySounds, context.l.tabEffects],
                 selected: _tab,
                 onSelect: (i) => setState(() => _tab = i),
               ),
@@ -350,7 +351,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
       showcaseKey: key,
       title: copy.title,
       description: copy.body,
-      nextLabel: next ?? 'Suivant',
+      nextLabel: next ?? context.l.next,
       child: child,
     );
   }
@@ -359,7 +360,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
         ShowcasePlan.soundsRecorder,
         ShowcaseCopy.soundsRecorder,
         _recorderCard(),
-        next: 'Compris',
+        next: context.l.gotIt,
       );
 
   Widget _recorderCard() {
@@ -381,7 +382,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
           const SizedBox(width: 18),
           Expanded(
             child: Text(
-              _recording ? '$mm:$ss' : 'Enregistrer',
+              _recording ? '$mm:$ss' : context.l.record,
               style: _recording
                   ? StikioTypography.title(context, color: StikioColors.erreur)
                   : StikioTypography.subtitle(context),
@@ -389,7 +390,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
           ),
           if (!_recording)
             StickerButton(
-              label: 'Importer',
+              label: context.l.import,
               icon: Icons.upload_file_rounded,
               variant: StickerButtonVariant.secondary,
               height: 44,
@@ -417,7 +418,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
               children: [
                 const Icon(Icons.graphic_eq_rounded, size: 44, color: StikioColors.lavande),
                 const SizedBox(height: 6),
-                Text('Aucun son', style: StikioTypography.caption(context)),
+                Text(context.l.noSound, style: StikioTypography.caption(context)),
               ],
             ),
           ),
@@ -470,14 +471,14 @@ class _SoundBrowserState extends State<SoundBrowser> {
                 ),
                 if (widget.manage)
                   PopupMenuButton<String>(
-                    tooltip: 'Plus',
+                    tooltip: context.l.more,
                     icon: const Icon(Icons.more_vert_rounded, color: StikioColors.encreDouce),
                     onSelected: (v) => v == 'rename' ? _rename(s) : _delete(s),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'rename', child: Text('Renommer')),
+                    itemBuilder: (ctx) => [
+                      PopupMenuItem(value: 'rename', child: Text(ctx.l.rename)),
                       PopupMenuItem(
                         value: 'delete',
-                        child: Text('Supprimer', style: TextStyle(color: StikioColors.erreur)),
+                        child: Text(ctx.l.delete, style: const TextStyle(color: StikioColors.erreur)),
                       ),
                     ],
                   )
@@ -575,7 +576,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
           ),
           const SizedBox(width: 8),
           StickerButton(
-            label: widget.actionLabel,
+            label: widget.actionLabel ?? context.l.use,
             icon: widget.actionIcon,
             height: 46,
             onPressed: _recording ? null : _use,
@@ -603,7 +604,7 @@ class _PlayDot extends StatelessWidget {
       child: Icon(
         playing ? Icons.stop_rounded : Icons.play_arrow_rounded,
         color: playing ? StikioColors.white : StikioColors.violet,
-        semanticLabel: playing ? 'Arrêter' : 'Écouter',
+        semanticLabel: playing ? tr.stop : tr.listen,
       ),
     );
   }
