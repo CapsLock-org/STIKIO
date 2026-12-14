@@ -108,3 +108,7 @@ key.properties
 
 # Widget Preview related
 .widget_preview/
+
+# Montage de la pub (vidéos, polices, sources TikTok, voix) : fichiers lourds et
+# droits tiers, gardés en local seulement.
+/store/pub/
