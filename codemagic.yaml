@@ -66,17 +66,26 @@ workflows:
       flutter: 3.47.7
       xcode: latest
       cocoapods: default
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.capslockdev.stikio
+      vars:
+        BUNDLE_ID: com.capslockdev.stikio
     scripts:
-      - name: Dépendances
+      - name: Keychain
         script: |
           mkdir -p build/logs
+          keychain initialize
+      - name: Dépendances
+        script: |
           set -o pipefail
           flutter pub get 2>&1 | tee build/logs/pub-get.log
       - name: Signature
-        script: xcode-project use-profiles
+        script: |
+          set -o pipefail
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create \
+            2>&1 | tee build/logs/signing.log
+          keychain add-certificates
+          xcode-project use-profiles
       - name: Build de l'IPA
         script: |
           set -o pipefail
