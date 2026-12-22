@@ -583,11 +583,11 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Durée d'une image dans le sticker : vitesse réelle ÷ vitesse choisie,
-  /// dans les 10 s d'animation acceptées par WhatsApp.
+  /// juste sous les 10 s d'animation acceptées par WhatsApp.
   int get _videoFrameMs {
     final maxMs = math.max(
       20,
-      PackValidator.maxAnimationMs ~/ math.max(1, _videoFrames.length),
+      PackValidator.targetAnimationMs ~/ math.max(1, _videoFrames.length),
     );
     return (_videoBaseFrameMs / _videoSpeed).round().clamp(20, maxMs);
   }

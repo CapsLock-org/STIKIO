@@ -26,6 +26,7 @@ import UIKit
 enum StikioWhatsApp {
   private static let pasteboardType = "net.whatsapp.third-party.sticker-pack"
   private static let whatsAppURL = "whatsapp://stickerPack"
+  private static let appStoreLink = "https://apps.apple.com/app/id6847040111"
   private static let playStoreLink = "https://play.google.com/store/apps/details?id=com.capslockdev.stikio"
 
   static func register(messenger: FlutterBinaryMessenger) {
@@ -81,6 +82,7 @@ enum StikioWhatsApp {
       "name": name,
       "publisher": publisher,
       "tray_image": tray.data.base64EncodedString(),
+      "ios_app_store_link": appStoreLink,
       "android_play_store_link": playStoreLink,
       "stickers": stickers,
     ]
@@ -94,6 +96,12 @@ enum StikioWhatsApp {
       return
     }
 
+    // Avant le presse-papiers : inutile d'écraser ce que l'utilisateur a copié.
+    guard let url = URL(string: whatsAppURL), UIApplication.shared.canOpenURL(url) else {
+      result(FlutterError(code: "not_installed", message: "WhatsApp n'est pas installé", details: nil))
+      return
+    }
+
     UIPasteboard.general.setItems(
       [[pasteboardType: payload]],
       options: [
@@ -102,10 +110,6 @@ enum StikioWhatsApp {
       ]
     )
 
-    guard let url = URL(string: whatsAppURL), UIApplication.shared.canOpenURL(url) else {
-      result(FlutterError(code: "not_installed", message: "WhatsApp n'est pas installé", details: nil))
-      return
-    }
     UIApplication.shared.open(url, options: [:]) { opened in
       result(opened)
     }

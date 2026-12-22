@@ -846,6 +846,17 @@
       }
     }
   },
+  "pvMin": "WhatsApp demande au moins {min} stickers : ajoute-en encore {missing}.",
+  "@pvMin": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
   "pvMax": "Maximum {max} stickers par pack (actuellement {n}).",
   "@pvMax": {
     "placeholders": {

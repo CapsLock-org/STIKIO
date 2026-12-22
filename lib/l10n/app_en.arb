@@ -387,6 +387,7 @@
   "fxApplause": "Applause",
   "pvEmpty": "The pack is empty.",
   "pvDocMin": "WhatsApp’s docs ask for {min} stickers ({n} here): if WhatsApp refuses, add one or two.",
+  "pvMin": "WhatsApp needs at least {min} stickers: add {missing} more.",
   "pvMax": "Maximum {max} stickers per pack (currently {n}).",
   "pvNeedName": "The pack needs a name.",
   "pvNameLong": "The pack name is over 128 characters.",

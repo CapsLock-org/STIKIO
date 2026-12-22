@@ -1357,6 +1357,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pvMin(int min, int missing) {
+    return 'WhatsApp needs at least $min stickers: add $missing more.';
+  }
+
+  @override
   String pvMax(int max, int n) {
     return 'Maximum $max stickers per pack (currently $n).';
   }

@@ -16,7 +16,11 @@ class IosWhatsApp {
     'com.capslockdev.stikio/ios_whatsapp',
   );
 
-  static bool get supported => !kIsWeb && Platform.isIOS;
+  /// Simule l'iPhone dans les tests.
+  @visibleForTesting
+  static bool? debugSupported;
+
+  static bool get supported => debugSupported ?? (!kIsWeb && Platform.isIOS);
 
   /// WhatsApp est-il installé ?
   static Future<bool> isInstalled() async {

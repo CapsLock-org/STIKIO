@@ -2420,6 +2420,12 @@ abstract class AppLocalizations {
   /// **'La doc WhatsApp demande {min} stickers ({n} ici) : si WhatsApp refuse, ajoute-en un ou deux.'**
   String pvDocMin(int min, int n);
 
+  /// No description provided for @pvMin.
+  ///
+  /// In fr, this message translates to:
+  /// **'WhatsApp demande au moins {min} stickers : ajoute-en encore {missing}.'**
+  String pvMin(int min, int missing);
+
   /// No description provided for @pvMax.
   ///
   /// In fr, this message translates to:

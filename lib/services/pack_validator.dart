@@ -46,6 +46,10 @@ class PackValidator {
   static const int trayMaxSide = 512;
   static const int minFrameMs = 8;
   static const int maxAnimationMs = 10000;
+
+  /// Durée visée à la création : WhatsApp iOS additionne les images en virgule
+  /// flottante, 10 s pile peut donc être refusé.
+  static const int targetAnimationMs = 9900;
   static final RegExp _identifierChars = RegExp(r"^[\w\-.,' ]+$");
 
   static Future<PackReport> validate(PackStore store, StickerPack pack) async {
@@ -60,7 +64,12 @@ class PackValidator {
       issues.add(
         PackIssue(
           IosWhatsApp.supported ? IssueLevel.error : IssueLevel.warning,
-          tr.pvDocMin(StickerPack.whatsappDocMinStickers, n),
+          IosWhatsApp.supported
+              ? tr.pvMin(
+                  StickerPack.whatsappDocMinStickers,
+                  StickerPack.whatsappDocMinStickers - n,
+                )
+              : tr.pvDocMin(StickerPack.whatsappDocMinStickers, n),
         ),
       );
     }
