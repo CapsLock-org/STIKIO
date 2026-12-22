@@ -1137,18 +1137,22 @@ class _StickerSheet extends StatelessWidget {
                     tone: ToolTone.accent,
                     onTap: () => pick(_StickerAction.send),
                   ),
-                  // iPhone : pas encore de sticker sonore.
+                  // iPhone : le son part dans le pack, le bouton sert à le régler.
                   if (hasAudio && !IosWhatsApp.supported)
                     ToolTile(
                       label: context.l.soundShort,
                       icon: Icons.volume_up_rounded,
                       onTap: () => pick(_StickerAction.soundVersion),
                     )
-                  else if (!hasAudio)
+                  else
                     ToolTile(
                       label: context.l.soundWord,
                       icon: Icons.graphic_eq_rounded,
-                      onTap: () => pick(_StickerAction.addSound),
+                      onTap: () => pick(
+                        hasAudio
+                            ? _StickerAction.editSound
+                            : _StickerAction.addSound,
+                      ),
                     ),
                   ToolTile(
                     label: context.l.edit,

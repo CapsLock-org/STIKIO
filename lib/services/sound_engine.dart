@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'ios_sound.dart';
+
 /// Effets de voix appliqués au son d'un sticker (rendu natif, voir SoundEngine.kt).
 enum VoiceEffect {
   none(''),
@@ -46,7 +48,8 @@ class SoundEngine {
     'com.sonsticker/whatsapp',
   );
 
-  static bool get supported => Platform.isAndroid;
+  /// Découpe, effets et sons de pack (Android et iPhone).
+  static bool get supported => Platform.isAndroid || IosSound.supported;
 
   /// Limites retenues pour les stickers sonores.
   static const int minSoundMs = 500;
@@ -85,6 +88,19 @@ class SoundEngine {
   }) async {
     final tmp = await getTemporaryDirectory();
     final out = '${tmp.path}/snd_${DateTime.now().microsecondsSinceEpoch}.m4a';
+    if (IosSound.supported) {
+      final ms = await IosSound.process(
+        input: input,
+        output: out,
+        startMs: startMs,
+        durationMs: durationMs.clamp(minSoundMs, maxSoundMs),
+        effect: effect.code,
+        gain: gain,
+        normalize: normalize,
+        fadeOutMs: fadeOutMs,
+      );
+      return (path: out, durationMs: ms);
+    }
     final res = await _channel.invokeMapMethod<String, dynamic>(
       'processAudio',
       {
@@ -164,7 +180,7 @@ class SoundEngine {
     String path, {
     required String name,
   }) async {
-    if (!supported) return GallerySaveResult.failed;
+    if (!Platform.isAndroid) return GallerySaveResult.failed;
     try {
       final r = await _channel.invokeMethod<String>('saveVideoToGallery', {
         'path': path,

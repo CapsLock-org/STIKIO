@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 
 import '../models/sticker_models.dart';
 import 'app_log.dart';
+import 'ios_sound.dart';
 import 'pack_store.dart';
 
 /// Envoi d'un pack vers WhatsApp sur iPhone (pont Swift, voir AppDelegate.swift).
 ///
 /// WhatsApp iOS reçoit le pack par le presse-papiers puis s'ouvre sur l'écran
-/// « Ajouter ce pack ? ». Il n'y a pas de sons de sticker côté iPhone.
+/// « Ajouter ce pack ? ». Les sons partent avec les stickers et sont lus par
+/// WhatsApp iOS 2.26.48.23 ou plus.
 class IosWhatsApp {
   static const MethodChannel _channel = MethodChannel(
     'com.capslockdev.stikio/ios_whatsapp',
@@ -36,14 +38,23 @@ class IosWhatsApp {
   static Future<String?> send(PackStore store, StickerPack pack) async {
     final tray = await store.trayFileOf(pack).readAsBytes();
     final stickers = <Map<String, Object?>>[];
+    var sounds = 0;
     for (final s in pack.stickers) {
+      final sound = await store.waSoundOf(pack, s)?.readAsBytes();
+      // Un son refusé ferait refuser tout le pack : il reste ici.
+      final bad = sound == null ? null : WaSoundCheck.inspect(sound).error;
+      if (bad != null) AppLog.write('iOS son : ${s.sound} écarté ($bad)');
+      final send = sound != null && bad == null;
+      if (send) sounds++;
       stickers.add({
         'data': await store.fileOf(pack, s).readAsBytes(),
         'emojis': s.emojis,
+        if (send) 'sound': sound,
       });
     }
     AppLog.write(
-      'iOS WhatsApp : envoi de « ${pack.name} » (${stickers.length} stickers)',
+      'iOS WhatsApp : envoi de « ${pack.name} » (${stickers.length} stickers, '
+      '$sounds sons)',
     );
     try {
       final ok = await _channel.invokeMethod<bool>('addStickerPack', {

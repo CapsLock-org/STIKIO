@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../models/sticker_models.dart';
+import 'sound_engine.dart';
 import 'sticker_renderer.dart';
 import 'webp_animator.dart';
 import 'whatsapp_service.dart';
@@ -311,7 +312,7 @@ class PackStore extends ChangeNotifier {
     String id,
     String audioRel,
   ) async {
-    if (!WhatsAppService.supported) return null;
+    if (!SoundEngine.supported) return null;
     try {
       final r = await WhatsAppService.prepareStickerSound(
         input: '${dirOf(pack).path}/$audioRel',
@@ -334,7 +335,7 @@ class PackStore extends ChangeNotifier {
   /// créés avant l'API des sons, fichier perdu). Renvoie vrai si un son a
   /// été ajouté.
   Future<bool> ensureWhatsAppSounds(StickerPack pack) async {
-    if (!WhatsAppService.supported) return false;
+    if (!SoundEngine.supported) return false;
     var changed = false;
     for (final s in List<StickerItem>.from(pack.stickers)) {
       final audio = s.audio;

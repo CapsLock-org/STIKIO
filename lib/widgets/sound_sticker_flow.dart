@@ -28,7 +28,8 @@ Future<void> offerSoundSticker(
   required String stickerId,
   required SnackFn snack,
 }) async {
-  if (!SoundEngine.supported) return;
+  // iPhone : le son part dans le pack, pas de vidéo à fabriquer.
+  if (!WhatsAppService.supported) return;
   final i = pack.stickers.indexWhere((s) => s.id == stickerId);
   if (i == -1) return;
   final sticker = pack.stickers[i];
@@ -126,7 +127,7 @@ Future<void> showSoundStickerSheet(
   required StickerItem sticker,
   required SnackFn snack,
 }) async {
-  if (!SoundEngine.supported) {
+  if (!WhatsAppService.supported) {
     snack(tr.ssAndroidOnly);
     return;
   }

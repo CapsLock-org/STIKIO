@@ -72,11 +72,16 @@ enum StikioWhatsApp {
     for item in items {
       guard let data = item["data"] as? FlutterStandardTypedData else { continue }
       let emojis = item["emojis"] as? [String] ?? []
-      stickers.append([
+      var sticker: [String: Any] = [
         "image_data": data.data.base64EncodedString(),
         "emojis": emojis,
         "accessibility_text": "",
-      ])
+      ]
+      // WhatsApp iOS 2.26.48.23 ou plus ; ignoré par les versions d'avant.
+      if let sound = item["sound"] as? FlutterStandardTypedData {
+        sticker["sound_data"] = sound.data.base64EncodedString()
+      }
+      stickers.append(sticker)
     }
 
     var json: [String: Any] = [
@@ -124,6 +129,7 @@ enum StikioVideo {
   static func register(messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(name: "com.sonsticker/whatsapp", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
+      if StikioSound.handle(call, result) { return }
       guard call.method == "getVideoInfo" || call.method == "extractVideoFrames" else {
         result(FlutterMethodNotImplemented)
         return

@@ -206,7 +206,8 @@ class PackValidator {
       for (var i = 0; i < n; i++)
         if (store.audioOf(pack, pack.stickers[i]) != null) i,
     ];
-    if (withAudio.isNotEmpty && WhatsAppService.supported) {
+    if (withAudio.isNotEmpty &&
+        (WhatsAppService.supported || IosWhatsApp.supported)) {
       final checks = await WhatsAppService.checkPackSounds(pack.identifier);
       final byFile = {
         for (final c in checks)

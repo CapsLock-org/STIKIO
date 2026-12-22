@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'ios_sound.dart';
+
 class AddPackResult {
   const AddPackResult({
     required this.added,
@@ -319,6 +321,15 @@ class WhatsAppService {
     required String input,
     required String outputBase,
   }) async {
+    if (IosSound.supported) {
+      final r = await IosSound.prepare(input: input, outputBase: outputBase);
+      return PreparedSound(
+        path: r.path,
+        name: r.path.split('/').last,
+        durationMs: r.durationMs,
+        bytes: r.bytes,
+      );
+    }
     if (!supported) return null;
     final res = await _channel.invokeMapMethod<String, dynamic>(
       'prepareStickerSound',
@@ -483,6 +494,9 @@ class WhatsAppService {
     required int startMs,
     required int endMs,
   }) async {
+    if (IosSound.supported) {
+      return IosSound.extractClip(path: path, startMs: startMs, endMs: endMs);
+    }
     if (!supported) return null;
     return _channel.invokeMethod<String>('extractVideoAudio', {
       'path': path,
