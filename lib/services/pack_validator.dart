@@ -3,6 +3,7 @@ import '../l10n/locale_controller.dart';
 import 'dart:typed_data';
 
 import '../models/sticker_models.dart';
+import 'ios_whatsapp.dart';
 import 'pack_store.dart';
 import 'webp_animator.dart';
 import 'whatsapp_service.dart';
@@ -55,9 +56,10 @@ class PackValidator {
     if (n < StickerPack.minStickers) {
       issues.add(PackIssue(IssueLevel.error, tr.pvEmpty));
     } else if (n < StickerPack.whatsappDocMinStickers) {
+      // iPhone : 3 stickers minimum, comme l'exige la doc WhatsApp iOS.
       issues.add(
         PackIssue(
-          IssueLevel.warning,
+          IosWhatsApp.supported ? IssueLevel.error : IssueLevel.warning,
           tr.pvDocMin(StickerPack.whatsappDocMinStickers, n),
         ),
       );

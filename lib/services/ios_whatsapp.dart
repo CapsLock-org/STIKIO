@@ -47,6 +47,7 @@ class IosWhatsApp {
         'name': pack.name,
         'publisher': pack.publisher,
         'tray': tray,
+        'animated': pack.animated,
         'stickers': stickers,
       });
       AppLog.write(

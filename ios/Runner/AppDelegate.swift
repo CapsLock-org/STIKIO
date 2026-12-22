@@ -76,7 +76,7 @@ enum StikioWhatsApp {
       ])
     }
 
-    let json: [String: Any] = [
+    var json: [String: Any] = [
       "identifier": identifier,
       "name": name,
       "publisher": publisher,
@@ -84,6 +84,10 @@ enum StikioWhatsApp {
       "android_play_store_link": playStoreLink,
       "stickers": stickers,
     ]
+    // Sans cette clé, WhatsApp iOS traite le pack comme statique.
+    if args["animated"] as? Bool == true {
+      json["animated_sticker_pack"] = true
+    }
 
     guard let payload = try? JSONSerialization.data(withJSONObject: json, options: []) else {
       result(FlutterError(code: "encode_failed", message: "Pack illisible", details: nil))
