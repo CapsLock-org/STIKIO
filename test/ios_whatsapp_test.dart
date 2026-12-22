@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stikio/models/sticker_models.dart';
 import 'package:stikio/services/ios_whatsapp.dart';
 import 'package:stikio/services/pack_store.dart';
 import 'package:stikio/services/pack_validator.dart';
+import 'package:stikio/widgets/whatsapp_flow.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -75,5 +77,32 @@ void main() {
     }
     expect(sent.map((m) => m['animated']), [true, false]);
     expect(sent.first['stickers'], hasLength(3));
+  });
+
+  testWidgets('iPhone : envoyer un sticker passe par son pack', (tester) async {
+    IosWhatsApp.debugSupported = true;
+    const channel = MethodChannel('com.capslockdev.stikio/ios_whatsapp');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      return false; // WhatsApp absent
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await tester.pumpWidget(const SizedBox());
+    final pack = packOf(3);
+    final messages = <String>[];
+    await useStickerInWhatsApp(
+      tester.element(find.byType(SizedBox)),
+      store: store,
+      pack: pack,
+      sticker: pack.stickers.first,
+      snack: (m, {bool isError = false, bool isSuccess = false}) =>
+          messages.add(m),
+    );
+    expect(calls, ['isInstalled']);
+    expect(messages.single, contains('installé'));
+    expect(messages.single, isNot(contains('Android')));
   });
 }

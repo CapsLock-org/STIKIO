@@ -350,6 +350,17 @@ Future<void> useStickerInWhatsApp(
   required SnackFn snack,
   VoidCallback? onDone,
 }) async {
+  // iPhone : un sticker ne part qu'avec son pack.
+  if (IosWhatsApp.supported) {
+    await publishPackFlow(
+      context,
+      store: store,
+      pack: pack,
+      snack: snack,
+      onDone: onDone,
+    );
+    return;
+  }
   if (!WhatsAppService.supported) {
     snack(tr.waSendAndroidOnly);
     return;

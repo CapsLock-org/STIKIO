@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../widgets/video_trim_sheet.dart';
+import 'ios_whatsapp.dart';
 import 'sticker_renderer.dart';
 import 'whatsapp_service.dart';
 
@@ -117,7 +118,7 @@ class MediaImport {
     int? endMs,
     bool discardOnCancel = true,
   }) async {
-    if (!WhatsAppService.supported) {
+    if (!WhatsAppService.supported && !IosWhatsApp.supported) {
       throw UnsupportedError(tr.videoAndroidOnlyShort);
     }
     final res = await Navigator.of(context).push<VideoTrimResult>(

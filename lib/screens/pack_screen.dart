@@ -16,6 +16,7 @@ import '../models/sticker_models.dart';
 import '../services/batch_creator.dart';
 import '../services/pack_store.dart';
 import '../services/pack_validator.dart';
+import '../services/ios_whatsapp.dart';
 import '../services/sound_library.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
@@ -1136,13 +1137,14 @@ class _StickerSheet extends StatelessWidget {
                     tone: ToolTone.accent,
                     onTap: () => pick(_StickerAction.send),
                   ),
-                  if (hasAudio)
+                  // iPhone : pas encore de sticker sonore.
+                  if (hasAudio && !IosWhatsApp.supported)
                     ToolTile(
                       label: context.l.soundShort,
                       icon: Icons.volume_up_rounded,
                       onTap: () => pick(_StickerAction.soundVersion),
                     )
-                  else
+                  else if (!hasAudio)
                     ToolTile(
                       label: context.l.soundWord,
                       icon: Icons.graphic_eq_rounded,

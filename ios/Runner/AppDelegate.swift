@@ -1,3 +1,4 @@
+import AVFoundation
 import Flutter
 import UIKit
 
@@ -14,6 +15,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "StikioWhatsApp") {
       StikioWhatsApp.register(messenger: registrar.messenger())
+      StikioVideo.register(messenger: registrar.messenger())
     }
   }
 }
@@ -113,5 +115,89 @@ enum StikioWhatsApp {
     UIApplication.shared.open(url, options: [:]) { opened in
       result(opened)
     }
+  }
+}
+
+/// Lecture des vidéos sur iPhone : équivalent de `getVideoInfo` et
+/// `extractVideoFrames` côté Android (même canal, mêmes réponses).
+enum StikioVideo {
+  static func register(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "com.sonsticker/whatsapp", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "getVideoInfo" || call.method == "extractVideoFrames" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let args = call.arguments as? [String: Any], let path = args["path"] as? String else {
+        result(FlutterError(code: "INVALID_PATH", message: "Missing video path", details: nil))
+        return
+      }
+      DispatchQueue.global(qos: .userInitiated).async {
+        let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+        let reply: Any
+        if call.method == "getVideoInfo" {
+          reply = info(asset)
+        } else {
+          reply = frames(asset, args)
+        }
+        DispatchQueue.main.async { result(reply) }
+      }
+    }
+  }
+
+  private static func info(_ asset: AVURLAsset) -> Any {
+    guard let track = asset.tracks(withMediaType: .video).first else {
+      return FlutterError(code: "VIDEO_INFO_ERROR", message: "Vidéo illisible", details: nil)
+    }
+    let transform = track.preferredTransform
+    let degrees = Int((atan2(Double(transform.b), Double(transform.a)) * 180 / Double.pi).rounded())
+    // Durée inconnue = NaN, et Int(NaN) ferait planter l'appli.
+    let seconds = CMTimeGetSeconds(asset.duration)
+    let values: [String: Int] = [
+      "durationMs": seconds.isFinite ? Int(seconds * 1000) : 0,
+      "width": Int(abs(track.naturalSize.width)),
+      "height": Int(abs(track.naturalSize.height)),
+      "rotation": (degrees + 360) % 360,
+    ]
+    return values
+  }
+
+  private static func frames(_ asset: AVURLAsset, _ args: [String: Any]) -> Any {
+    let times = (args["times"] as? [NSNumber] ?? []).prefix(120)
+    let maxSize = (args["maxSize"] as? NSNumber)?.doubleValue ?? 512
+    let quality = (args["quality"] as? NSNumber)?.doubleValue ?? 90
+    let keyframes = args["keyframes"] as? Bool ?? false
+
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: maxSize, height: maxSize)
+
+    var images: [FlutterStandardTypedData] = []
+    for time in times {
+      // Chaque image décodée est libérée avant de passer à la suivante.
+      autoreleasepool {
+        let at = CMTime(value: time.int64Value, timescale: 1000)
+        // Image exacte, sauf pour les vignettes d'une longue vidéo.
+        let tolerance = keyframes ? CMTime.positiveInfinity : CMTime.zero
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
+        var image = try? generator.copyCGImage(at: at, actualTime: nil)
+        if image == nil {
+          // Tout au bout de la vidéo : l'image la plus proche suffit.
+          generator.requestedTimeToleranceBefore = .positiveInfinity
+          generator.requestedTimeToleranceAfter = .positiveInfinity
+          image = try? generator.copyCGImage(at: at, actualTime: nil)
+        }
+        if let cg = image,
+          let jpeg = UIImage(cgImage: cg).jpegData(compressionQuality: CGFloat(quality / 100))
+        {
+          images.append(FlutterStandardTypedData(bytes: jpeg))
+        }
+      }
+    }
+    if images.isEmpty {
+      return FlutterError(code: "FRAME_EXTRACT_ERROR", message: "Aucune image lue", details: nil)
+    }
+    return images
   }
 }
