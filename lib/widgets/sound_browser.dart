@@ -163,10 +163,17 @@ class _SoundBrowserState extends State<SoundBrowser> {
       _selected = key;
       _playing = key;
     });
-    await _player.stop();
-    final p = await path();
-    if (!mounted || _playing != key) return;
-    await _player.play(DeviceFileSource(p));
+    try {
+      await _player.stop();
+      final p = await path();
+      if (!mounted || _playing != key) return;
+      await _player.play(DeviceFileSource(p));
+    } catch (e) {
+      debugPrint('Lecture du son impossible : $e');
+      if (!mounted || _playing != key) return;
+      setState(() => _playing = null);
+      _message(tr.soundUnreadable, error: true);
+    }
   }
 
   Future<void> _stop() async {

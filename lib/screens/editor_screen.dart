@@ -1388,8 +1388,15 @@ class _EditorScreenState extends State<EditorScreen>
     }
     final p = await _renderAudio();
     if (p == null || !mounted) return;
-    await _player.stop();
-    await _player.play(DeviceFileSource(p));
+    try {
+      await _player.stop();
+      await _player.play(DeviceFileSource(p));
+    } catch (e) {
+      debugPrint('Lecture du son impossible : $e');
+      if (mounted) _snack(tr.soundUnreadable, isError: true);
+      return;
+    }
+    if (!mounted) return;
     // Images et son repartent ensemble : on juge la synchro comme dans WhatsApp.
     final restartVideo = _videoFrames.length > 1 && _videoTimer != null;
     setState(() {

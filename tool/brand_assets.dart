@@ -30,7 +30,11 @@ void main() {
     // Android < 8 et Windows : carré arrondi détouré.
     await _png('$_dir/icon_legacy.png', 1024, 1024, (c) {
       final r = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: const Offset(512, 512), width: 880, height: 880),
+        Rect.fromCenter(
+          center: const Offset(512, 512),
+          width: 880,
+          height: 880,
+        ),
         const Radius.circular(200),
       );
       c.save();
@@ -79,7 +83,10 @@ void main() {
     });
 
     // Fiche Play Store (upload manuel dans la Console).
-    await _font('BrandWord', 'assets/google_fonts/BricolageGrotesque-ExtraBold.ttf');
+    await _font(
+      'BrandWord',
+      'assets/google_fonts/BricolageGrotesque-ExtraBold.ttf',
+    );
     await _font('BrandByline', 'assets/google_fonts/DMSans-Bold.ttf');
     // Icône 512×512 (carré plein, sans transparence).
     await _png('store/play/icon_512.png', 512, 512, (c) {
@@ -94,11 +101,10 @@ void main() {
         const Offset(280, 250),
         210,
         Paint()
-          ..shader = ui.Gradient.radial(
-            const Offset(280, 250),
-            210,
-            [Colors.white.withValues(alpha: 0.14), Colors.white.withValues(alpha: 0)],
-          ),
+          ..shader = ui.Gradient.radial(const Offset(280, 250), 210, [
+            Colors.white.withValues(alpha: 0.14),
+            Colors.white.withValues(alpha: 0),
+          ]),
       );
       _mark(c, const Offset(280, 250), 280);
       final word = TextPainter(
@@ -137,91 +143,130 @@ void main() {
     });
   });
 
-  test(
-    'planche du splash animé',
-    () async {
-      await _font('BrandWord', 'assets/google_fonts/BricolageGrotesque-ExtraBold.ttf');
-      await _font('BrandByline', 'assets/google_fonts/DMSans-Bold.ttf');
-      final wordmark = BrandWordmark(
-        word: const TextStyle(
-          fontFamily: 'BrandWord',
-          fontSize: BrandWordmark.fontSize,
-          height: 1.0,
-          letterSpacing: -0.03 * BrandWordmark.fontSize,
-          color: StikioColors.white,
-        ),
-        byline: TextStyle(
-          fontFamily: 'BrandByline',
-          fontSize: 12,
-          height: 1.0,
-          letterSpacing: 3.2,
-          color: StikioColors.white.withValues(alpha: 0.8),
+  test('planche du splash animé', () async {
+    await _font(
+      'BrandWord',
+      'assets/google_fonts/BricolageGrotesque-ExtraBold.ttf',
+    );
+    await _font('BrandByline', 'assets/google_fonts/DMSans-Bold.ttf');
+    final wordmark = BrandWordmark(
+      word: const TextStyle(
+        fontFamily: 'BrandWord',
+        fontSize: BrandWordmark.fontSize,
+        height: 1.0,
+        letterSpacing: -0.03 * BrandWordmark.fontSize,
+        color: StikioColors.white,
+      ),
+      byline: TextStyle(
+        fontFamily: 'BrandByline',
+        fontSize: 12,
+        height: 1.0,
+        letterSpacing: 3.2,
+        color: StikioColors.white.withValues(alpha: 0.8),
+      ),
+    );
+    const screen = Size(411, 914);
+    const scale = 0.5;
+    const exitAt = BrandSplashPainter.introEnd;
+    const times = [
+      0.0, 0.2, 0.32, 0.45, 0.6, 0.8, 1.0, 1.15, //
+      1.3, 1.5, 1.8, 2.2, 2.4, 2.6, 2.75, 2.92,
+    ];
+    const cols = 8;
+    final w = screen.width * scale, h = screen.height * scale;
+    final out = Platform.environment['SPLASH_PREVIEW']!;
+    await _png('$out/splash_planche.png', (w * cols).round(), (h * 2).round(), (
+      c,
+    ) {
+      for (var i = 0; i < times.length; i++) {
+        final clock = SplashClock()
+          ..time = times[i]
+          ..exitAt = times[i] >= exitAt ? exitAt : null;
+        c.save();
+        c.translate((i % cols) * w, (i ~/ cols) * h);
+        c.scale(scale);
+        c.clipRect(Offset.zero & screen);
+        _fakeApp(c, screen);
+        BrandSplashPainter(clock: clock, wordmark: wordmark).paint(c, screen);
+        c.restore();
+      }
+    });
+    // Icônes telles qu'un lanceur les montre (192 px) : rond, carré arrondi,
+    // à thème (Android 13), ancienne icône, iOS.
+    final images = <String, ui.Image>{};
+    for (final n in [
+      'icon',
+      'icon_background',
+      'icon_foreground',
+      'icon_monochrome',
+      'icon_legacy',
+    ]) {
+      images[n] = await _load('$_dir/$n.png');
+    }
+    await _png('$out/icones_apercu.png', 5 * 224, 224, (c) {
+      c.drawRect(
+        const Rect.fromLTWH(0, 0, 5 * 224, 224),
+        Paint()..color = const Color(0xFFDDE3EA),
+      );
+      // Couche 108 dp → 288 px ; fenêtre visible 72 dp → 192 px.
+      void adaptive(double x, Path mask, {bool themed = false}) {
+        c.save();
+        c.translate(x + 16, 16);
+        c.clipPath(mask);
+        if (themed) {
+          c.drawRect(
+            const Rect.fromLTWH(0, 0, 192, 192),
+            Paint()..color = const Color(0xFFE8DEF8),
+          );
+          _drawImage(
+            c,
+            images['icon_monochrome']!,
+            const Rect.fromLTWH(-48, -48, 288, 288),
+            tint: const Color(0xFF4A3D6B),
+          );
+        } else {
+          _drawImage(
+            c,
+            images['icon_background']!,
+            const Rect.fromLTWH(-48, -48, 288, 288),
+          );
+          _drawImage(
+            c,
+            images['icon_foreground']!,
+            const Rect.fromLTWH(-48, -48, 288, 288),
+          );
+        }
+        c.restore();
+      }
+
+      final circle = Path()..addOval(const Rect.fromLTWH(0, 0, 192, 192));
+      final squircle = Path()
+        ..addRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(0, 0, 192, 192),
+            const Radius.circular(56),
+          ),
+        );
+      adaptive(0, circle);
+      adaptive(224, squircle);
+      adaptive(448, circle, themed: true);
+      _drawImage(
+        c,
+        images['icon_legacy']!,
+        const Rect.fromLTWH(672 + 16, 16, 192, 192),
+      );
+      c.save();
+      c.translate(896 + 16, 16);
+      c.clipRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(0, 0, 192, 192),
+          const Radius.circular(43),
         ),
       );
-      const screen = Size(411, 914);
-      const scale = 0.5;
-      const exitAt = BrandSplashPainter.introEnd;
-      const times = [
-        0.0, 0.2, 0.32, 0.45, 0.6, 0.8, 1.0, 1.15, //
-        1.3, 1.5, 1.8, 2.2, 2.4, 2.6, 2.75, 2.92,
-      ];
-      const cols = 8;
-      final w = screen.width * scale, h = screen.height * scale;
-      final out = Platform.environment['SPLASH_PREVIEW']!;
-      await _png('$out/splash_planche.png', (w * cols).round(), (h * 2).round(), (c) {
-        for (var i = 0; i < times.length; i++) {
-          final clock = SplashClock()
-            ..time = times[i]
-            ..exitAt = times[i] >= exitAt ? exitAt : null;
-          c.save();
-          c.translate((i % cols) * w, (i ~/ cols) * h);
-          c.scale(scale);
-          c.clipRect(Offset.zero & screen);
-          _fakeApp(c, screen);
-          BrandSplashPainter(clock: clock, wordmark: wordmark).paint(c, screen);
-          c.restore();
-        }
-      });
-      // Icônes telles qu'un lanceur les montre (192 px) : rond, carré arrondi,
-      // à thème (Android 13), ancienne icône, iOS.
-      final images = <String, ui.Image>{};
-      for (final n in ['icon', 'icon_background', 'icon_foreground', 'icon_monochrome', 'icon_legacy']) {
-        images[n] = await _load('$_dir/$n.png');
-      }
-      await _png('$out/icones_apercu.png', 5 * 224, 224, (c) {
-        c.drawRect(const Rect.fromLTWH(0, 0, 5 * 224, 224), Paint()..color = const Color(0xFFDDE3EA));
-        // Couche 108 dp → 288 px ; fenêtre visible 72 dp → 192 px.
-        void adaptive(double x, Path mask, {bool themed = false}) {
-          c.save();
-          c.translate(x + 16, 16);
-          c.clipPath(mask);
-          if (themed) {
-            c.drawRect(const Rect.fromLTWH(0, 0, 192, 192), Paint()..color = const Color(0xFFE8DEF8));
-            _drawImage(c, images['icon_monochrome']!, const Rect.fromLTWH(-48, -48, 288, 288),
-                tint: const Color(0xFF4A3D6B));
-          } else {
-            _drawImage(c, images['icon_background']!, const Rect.fromLTWH(-48, -48, 288, 288));
-            _drawImage(c, images['icon_foreground']!, const Rect.fromLTWH(-48, -48, 288, 288));
-          }
-          c.restore();
-        }
-
-        final circle = Path()..addOval(const Rect.fromLTWH(0, 0, 192, 192));
-        final squircle = Path()
-          ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 192, 192), const Radius.circular(56)));
-        adaptive(0, circle);
-        adaptive(224, squircle);
-        adaptive(448, circle, themed: true);
-        _drawImage(c, images['icon_legacy']!, const Rect.fromLTWH(672 + 16, 16, 192, 192));
-        c.save();
-        c.translate(896 + 16, 16);
-        c.clipRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 192, 192), const Radius.circular(43)));
-        _drawImage(c, images['icon']!, const Rect.fromLTWH(0, 0, 192, 192));
-        c.restore();
-      });
-    },
-    skip: Platform.environment['SPLASH_PREVIEW'] == null,
-  );
+      _drawImage(c, images['icon']!, const Rect.fromLTWH(0, 0, 192, 192));
+      c.restore();
+    });
+  }, skip: Platform.environment['SPLASH_PREVIEW'] == null);
 }
 
 /// Fond violet des icônes : léger dégradé et halo derrière le pictogramme.
@@ -229,20 +274,18 @@ void _violet(Canvas c, Rect r) {
   c.drawRect(
     r,
     Paint()
-      ..shader = ui.Gradient.linear(
-        r.topLeft,
-        r.bottomRight,
-        const [Color(0xFF7D4FFF), Color(0xFF5B2CE9)],
-      ),
+      ..shader = ui.Gradient.linear(r.topLeft, r.bottomRight, const [
+        Color(0xFF7D4FFF),
+        Color(0xFF5B2CE9),
+      ]),
   );
   c.drawRect(
     r,
     Paint()
-      ..shader = ui.Gradient.radial(
-        r.center,
-        r.width * 0.42,
-        [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0)],
-      ),
+      ..shader = ui.Gradient.radial(r.center, r.width * 0.42, [
+        Colors.white.withValues(alpha: 0.16),
+        Colors.white.withValues(alpha: 0),
+      ]),
   );
 }
 
@@ -277,8 +320,16 @@ void _silhouette(Canvas c, Offset center, double box) {
         1, 0, 0, 0, 0,
       ]),
   );
-  c.drawRect(const Rect.fromLTWH(-4, -4, 128, 128), Paint()..color = Colors.black);
-  paintStikioMark(c, body: Colors.white, fold: Colors.white, wave: Colors.black);
+  c.drawRect(
+    const Rect.fromLTWH(-4, -4, 128, 128),
+    Paint()..color = Colors.black,
+  );
+  paintStikioMark(
+    c,
+    body: Colors.white,
+    fold: Colors.white,
+    wave: Colors.black,
+  );
   final gap = Paint()
     ..color = Colors.black
     ..style = PaintingStyle.stroke
@@ -293,9 +344,18 @@ void _silhouette(Canvas c, Offset center, double box) {
 void _fakeApp(Canvas c, Size s) {
   c.drawRect(Offset.zero & s, Paint()..color = StikioColors.papier);
   final card = Paint()..color = StikioColors.lavande;
-  c.drawRRect(RRect.fromLTRBR(16, 70, s.width - 16, 250, const Radius.circular(16)), card);
-  c.drawRRect(RRect.fromLTRBR(16, 270, s.width - 16, 450, const Radius.circular(16)), card);
-  c.drawRect(Rect.fromLTWH(0, s.height - 64, s.width, 64), Paint()..color = StikioColors.white);
+  c.drawRRect(
+    RRect.fromLTRBR(16, 70, s.width - 16, 250, const Radius.circular(16)),
+    card,
+  );
+  c.drawRRect(
+    RRect.fromLTRBR(16, 270, s.width - 16, 450, const Radius.circular(16)),
+    card,
+  );
+  c.drawRect(
+    Rect.fromLTWH(0, s.height - 64, s.width, 64),
+    Paint()..color = StikioColors.white,
+  );
 }
 
 Future<ui.Image> _load(String path) async {
@@ -304,7 +364,12 @@ Future<ui.Image> _load(String path) async {
 }
 
 void _drawImage(Canvas c, ui.Image image, Rect dst, {Color? tint}) {
-  final src = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+  final src = Rect.fromLTWH(
+    0,
+    0,
+    image.width.toDouble(),
+    image.height.toDouble(),
+  );
   final paint = Paint()..filterQuality = FilterQuality.high;
   if (tint != null) paint.colorFilter = ColorFilter.mode(tint, BlendMode.srcIn);
   c.drawImageRect(image, src, dst, paint);
@@ -312,10 +377,17 @@ void _drawImage(Canvas c, ui.Image image, Rect dst, {Color? tint}) {
 
 Future<void> _font(String family, String file) async {
   final bytes = File(file).readAsBytesSync();
-  await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  await (FontLoader(
+    family,
+  )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
 }
 
-Future<void> _png(String path, int w, int h, void Function(Canvas c) draw) async {
+Future<void> _png(
+  String path,
+  int w,
+  int h,
+  void Function(Canvas c) draw,
+) async {
   final recorder = ui.PictureRecorder();
   draw(Canvas(recorder));
   final image = await recorder.endRecording().toImage(w, h);

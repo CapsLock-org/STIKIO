@@ -489,8 +489,17 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     if (f == null) return;
     HapticFeedback.selectionClick();
     await _player.stop();
+    if (!mounted) return;
     setState(() => _playingId = s.id);
-    await _player.play(DeviceFileSource(f.path));
+    try {
+      await _player.play(DeviceFileSource(f.path));
+    } catch (e) {
+      debugPrint('Lecture du son impossible : $e');
+      // Écran fermé ou autre son lancé entre-temps : rien à signaler.
+      if (!mounted || _playingId != s.id) return;
+      setState(() => _playingId = null);
+      _snack(tr.soundUnreadable, isError: true);
+    }
   }
 
   Future<void> _showActions(StickerItem s) async {
