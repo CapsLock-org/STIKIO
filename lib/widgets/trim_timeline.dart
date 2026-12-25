@@ -27,7 +27,8 @@ String formatTrimMs(int ms) {
 /// Frise de découpe : vignettes, passage gardé entre deux poignées, tête de
 /// lecture.
 ///
-/// * glisser une poignée : réglage rapide ;
+/// * glisser une poignée : réglage rapide ; à la durée maximale, le passage
+///   glisse avec elle (comme dans les statuts WhatsApp) ;
 /// * glisser le passage : le décaler sans changer sa durée ;
 /// * appui long puis glisser : réglage fin ([fineMsPerPixel] ms par point),
 ///   avec une règle graduée et la valeur à la milliseconde ;
@@ -104,19 +105,23 @@ class _TrimTimelineState extends State<TrimTimeline> {
   /// Jamais plus grossier qu'un tiers du réglage rapide (vidéos très courtes).
   double get _finePerPx => math.min(widget.fineMsPerPixel, _coarsePerPx / 3);
 
-  int _clampStart(int raw, int end) {
-    final lo = math.max(0, end - widget.maxLengthMs);
-    final hi = math.max(lo, end - widget.minLengthMs);
-    return raw.clamp(lo, hi);
-  }
+  int _clampStart(int raw, int end) =>
+      raw.clamp(0, math.max(0, end - widget.minLengthMs));
 
-  int _clampEnd(int raw, int start) {
-    final lo = math.min(widget.durationMs, start + widget.minLengthMs);
-    final hi = math.max(
-      lo,
-      math.min(widget.durationMs, start + widget.maxLengthMs),
-    );
-    return raw.clamp(lo, hi);
+  int _clampEnd(int raw, int start) => raw.clamp(
+    math.min(widget.durationMs, start + widget.minLengthMs),
+    widget.durationMs,
+  );
+
+  /// Déplace un bord ; l'autre suit au-delà de la durée maximale.
+  void _setEdge(TrimEdge edge, int value) {
+    final s = widget.startMs;
+    final e = widget.endMs;
+    if (edge == TrimEdge.start) {
+      widget.onChanged(value, math.min(e, value + widget.maxLengthMs), edge);
+    } else {
+      widget.onChanged(math.max(s, value - widget.maxLengthMs), value, edge);
+    }
   }
 
   TrimEdge _pick(double x) {
@@ -171,15 +176,11 @@ class _TrimTimelineState extends State<TrimTimeline> {
       case TrimEdge.start:
         raw = _originMs + delta;
         value = _clampStart(raw, widget.endMs);
-        if (value != widget.startMs) {
-          widget.onChanged(value, widget.endMs, edge);
-        }
+        if (value != widget.startMs) _setEdge(edge, value);
       case TrimEdge.end:
         raw = _originMs + delta;
         value = _clampEnd(raw, widget.startMs);
-        if (value != widget.endMs) {
-          widget.onChanged(widget.startMs, value, edge);
-        }
+        if (value != widget.endMs) _setEdge(edge, value);
       case TrimEdge.window:
         final len = _originEndMs - _originMs;
         raw = _originMs + delta;
@@ -219,13 +220,12 @@ class _TrimTimelineState extends State<TrimTimeline> {
 
   /// Lecteur d'écran : ±100 ms par geste.
   void _nudge(TrimEdge edge, int delta) {
-    final s = widget.startMs;
-    final e = widget.endMs;
-    if (edge == TrimEdge.start) {
-      widget.onChanged(_clampStart(s + delta, e), e, edge);
-    } else {
-      widget.onChanged(s, _clampEnd(e + delta, s), edge);
-    }
+    _setEdge(
+      edge,
+      edge == TrimEdge.start
+          ? _clampStart(widget.startMs + delta, widget.endMs)
+          : _clampEnd(widget.endMs + delta, widget.startMs),
+    );
     widget.onEditEnd?.call(edge);
   }
 

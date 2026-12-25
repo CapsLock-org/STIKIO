@@ -75,13 +75,22 @@ class PickedSound {
     required this.label,
     required this.kind,
     this.savedId,
+    this.startMs,
+    this.durationMs,
   });
 
-  factory PickedSound.saved(SoundLibrary library, SavedSound s) => PickedSound(
+  factory PickedSound.saved(
+    SoundLibrary library,
+    SavedSound s, {
+    int? startMs,
+    int? durationMs,
+  }) => PickedSound(
     path: library.fileOf(s).path,
     label: s.name,
     kind: s.kind,
     savedId: s.id,
+    startMs: startMs,
+    durationMs: durationMs,
   );
 
   final String path;
@@ -90,6 +99,10 @@ class PickedSound {
 
   /// Id dans « Mes sons » (null : pas encore gardé).
   final String? savedId;
+
+  /// Passage déjà choisi (null : découpe par défaut du studio).
+  final int? startMs;
+  final int? durationMs;
 }
 
 /// Bibliothèque « Mes sons » : voix enregistrées, sons importés et sons gardés,

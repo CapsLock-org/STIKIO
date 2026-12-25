@@ -350,6 +350,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get soundUnreadable => 'Ce son est illisible sur cet appareil.';
 
   @override
+  String get soundImporting => 'Import du son…';
+
+  @override
+  String get soundImported => 'Son importé';
+
+  @override
+  String get soundLoading => 'Chargement du son…';
+
+  @override
+  String get soundKeptNote => 'Gardé dans Mes sons';
+
+  @override
   String soundKeepFailed(String error) {
     return 'Impossible de garder ce son : $error';
   }

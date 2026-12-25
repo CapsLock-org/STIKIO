@@ -692,6 +692,30 @@ abstract class AppLocalizations {
   /// **'Ce son est illisible sur cet appareil.'**
   String get soundUnreadable;
 
+  /// No description provided for @soundImporting.
+  ///
+  /// In fr, this message translates to:
+  /// **'Import du son…'**
+  String get soundImporting;
+
+  /// No description provided for @soundImported.
+  ///
+  /// In fr, this message translates to:
+  /// **'Son importé'**
+  String get soundImported;
+
+  /// No description provided for @soundLoading.
+  ///
+  /// In fr, this message translates to:
+  /// **'Chargement du son…'**
+  String get soundLoading;
+
+  /// No description provided for @soundKeptNote.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gardé dans Mes sons'**
+  String get soundKeptNote;
+
   /// No description provided for @soundKeepFailed.
   ///
   /// In fr, this message translates to:

@@ -3,7 +3,6 @@ import '../l10n/locale_controller.dart';
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -14,7 +13,9 @@ import '../onboarding/stikio_showcase.dart';
 import '../services/sound_engine.dart';
 import '../services/sound_fx.dart';
 import '../services/sound_library.dart';
+import '../services/sound_waveform.dart';
 import '../theme/stikio_theme.dart';
+import 'sound_sheet.dart';
 import 'stikio_widgets.dart';
 import 'tool_ui.dart';
 
@@ -31,9 +32,8 @@ String formatSoundMs(int ms) {
   if (s < 60) {
     return '${s.toStringAsFixed(1).replaceAll('.', tr.localeName == 'fr' ? ',' : '.')} s';
   }
-  final m = s ~/ 60;
-  final r = (s - m * 60).floor().toString().padLeft(2, '0');
-  return '$m:$r';
+  final t = s.round();
+  return '${t ~/ 60}:${(t % 60).toString().padLeft(2, '0')}';
 }
 
 /// Durée maximale d'un enregistrement au micro.
@@ -177,6 +177,7 @@ class _SoundBrowserState extends State<SoundBrowser> {
   }
 
   Future<void> _stop() async {
+    if (_playing == null) return;
     await _player.stop();
     if (mounted) setState(() => _playing = null);
   }
@@ -252,14 +253,51 @@ class _SoundBrowserState extends State<SoundBrowser> {
   }
 
   Future<void> _import() async {
-    final file = await FilePicker.pickFile(type: FileType.audio);
-    final path = file?.path;
-    if (path == null) return;
-    await _keep(
-      path,
-      kind: SoundKind.file,
-      name: SoundLibrary.nameFromPath(path),
+    if (_busy) return;
+    await _stop();
+    if (!mounted) return;
+    setState(() => _busy = true);
+    try {
+      _onSheet(
+        await importSound(
+          context,
+          library: library,
+          actionLabel: widget.actionLabel,
+          actionIcon: widget.actionIcon,
+        ),
+      );
+    } catch (e) {
+      _message(tr.soundKeepFailed('$e'), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Rouvre l'écran du son choisi, pour le couper avant de l'utiliser.
+  Future<void> _cut(SavedSound s) async {
+    await _stop();
+    if (!mounted) return;
+    _onSheet(
+      await showSoundSheet(
+        context,
+        library: library,
+        sound: s,
+        actionLabel: widget.actionLabel,
+        actionIcon: widget.actionIcon,
+      ),
     );
+  }
+
+  void _onSheet(SoundSheetResult? r) {
+    if (r == null || !mounted) return;
+    final error = r.error;
+    if (error != null) return _message(error, error: true);
+    setState(() {
+      _tab = 0;
+      _selected = r.sound?.id ?? _selected;
+    });
+    final picked = r.picked;
+    if (picked != null) widget.onUse(picked);
   }
 
   Future<void> _keep(
@@ -270,8 +308,8 @@ class _SoundBrowserState extends State<SoundBrowser> {
   }) async {
     setState(() => _busy = true);
     try {
-      final info = await SoundEngine.analyze(path);
-      if (SoundEngine.supported && (info == null || info.durationMs <= 0)) {
+      final info = await SoundWaveform.open(path);
+      if (SoundEngine.supported && info == null) {
         _message(tr.soundUnreadable, error: true);
         return;
       }
@@ -644,7 +682,18 @@ class _SoundBrowserState extends State<SoundBrowser> {
               style: StikioTypography.bodyBold(context),
             ),
           ),
-          const SizedBox(width: 8),
+          if (library.byId(_selected) case final s? when !_recording)
+            IconButton(
+              tooltip: context.l.cut,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(
+                Icons.content_cut_rounded,
+                color: StikioColors.violet,
+              ),
+              onPressed: () => _cut(s),
+            )
+          else
+            const SizedBox(width: 8),
           StickerButton(
             label: widget.actionLabel ?? context.l.use,
             icon: widget.actionIcon,

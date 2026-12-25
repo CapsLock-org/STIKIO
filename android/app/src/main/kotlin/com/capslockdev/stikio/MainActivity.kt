@@ -428,12 +428,18 @@ class MainActivity : FlutterActivity() {
                     // ---------------- Stickers sonores ----------------
                     "analyzeAudio" -> {
                         val path = call.argument<String>("path")
-                        val buckets = (call.argument<Number>("buckets") ?: 80).toInt().coerceIn(8, 400)
+                        val buckets = (call.argument<Number>("buckets") ?: 80).toInt().coerceIn(1, 4000)
+                        val startMs = (call.argument<Number>("startMs") ?: 0).toLong()
+                        val partMs = (call.argument<Number>("durationMs") ?: 0).toLong()
+                        val probe = call.argument<Boolean>("probe") ?: false
                         if (path.isNullOrBlank()) {
                             result.error("INVALID_PATH", "Missing audio path", null)
                             return@setMethodCallHandler
                         }
-                        onSoundThread(result, "AUDIO_ANALYZE_ERROR") { SoundEngine.analyze(path, buckets) }
+                        onSoundThread(result, "AUDIO_ANALYZE_ERROR") {
+                            if (probe) SoundEngine.probe(path)
+                            else SoundEngine.analyze(path, buckets, startMs, partMs)
+                        }
                     }
                     "processAudio" -> {
                         val input = call.argument<String>("input")

@@ -131,16 +131,30 @@ enum StikioSound {
   // MARK: - Analyse
 
   /// Durée + crêtes normalisées (0..1) pour dessiner la forme d'onde.
+  /// `probe` : durée annoncée par le fichier, sans rien décoder.
+  /// `durationMs` : seul ce passage est lu, et ses crêtes restent brutes.
   private static func analyze(_ args: [String: Any]) throws -> Any? {
     guard let path = args["path"] as? String else { throw SoundError(message: "missing_path") }
-    let buckets = min(400, max(8, (args["buckets"] as? NSNumber)?.intValue ?? 80))
+    if (args["probe"] as? NSNumber)?.boolValue == true {
+      let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+      guard !asset.tracks(withMediaType: .audio).isEmpty else {
+        throw SoundError(message: "no_audio_track")
+      }
+      let seconds = CMTimeGetSeconds(asset.duration)
+      return ["durationMs": seconds.isFinite ? Int(seconds * 1000) : 0]
+    }
+    let buckets = min(4000, max(1, (args["buckets"] as? NSNumber)?.intValue ?? 80))
+    let startMs = max(0, (args["startMs"] as? NSNumber)?.int64Value ?? 0)
+    let partMs = max(0, (args["durationMs"] as? NSNumber)?.int64Value ?? 0)
     let rate = 44100
     // Une crête par bloc de 10 ms : quelques Ko même pour une chanson entière.
     var blocks: [Float] = []
     var peak: Float = 0
     var inBlock = 0
     var total = 0
-    try decode(path, startMs: 0, durationMs: 600_000, rate: Double(rate)) { chunk in
+    try decode(
+      path, startMs: startMs, durationMs: partMs > 0 ? partMs : 600_000, rate: Double(rate)
+    ) { chunk in
       for v in chunk {
         peak = max(peak, abs(v))
         inBlock += 1
@@ -162,7 +176,7 @@ enum StikioSound {
         peaks[i] = Double(blocks[from..<to].max() ?? 0)
       }
     }
-    let top = peaks.max() ?? 0
+    let top = partMs > 0 ? 1 : (peaks.max() ?? 0)
     let reply: [String: Any] = [
       "durationMs": total * 1000 / rate,
       "peaks": peaks.map { top > 0 ? $0 / top : 0 },

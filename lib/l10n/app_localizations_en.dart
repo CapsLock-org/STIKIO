@@ -349,6 +349,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get soundUnreadable => 'This sound can’t be played on this device.';
 
   @override
+  String get soundImporting => 'Importing sound…';
+
+  @override
+  String get soundImported => 'Sound imported';
+
+  @override
+  String get soundLoading => 'Loading sound…';
+
+  @override
+  String get soundKeptNote => 'Saved in My sounds';
+
+  @override
   String soundKeepFailed(String error) {
     return 'Can’t keep this sound: $error';
   }

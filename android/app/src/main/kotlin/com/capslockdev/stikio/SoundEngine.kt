@@ -83,19 +83,19 @@ object SoundEngine {
             var outputDone = false
             var idle = 0
             while (!outputDone) {
-                if (!inputDone) {
-                    val idx = dec.dequeueInputBuffer(TIMEOUT_US)
-                    if (idx >= 0) {
-                        val buf = dec.getInputBuffer(idx)!!
-                        val size = extractor.readSampleData(buf, 0)
-                        val t = extractor.sampleTime
-                        if (size < 0 || t > endUs) {
-                            dec.queueInputBuffer(idx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            dec.queueInputBuffer(idx, 0, size, t, 0)
-                            extractor.advance()
-                        }
+                // Tous les tampons libres d'un coup : le décodeur n'attend jamais.
+                while (!inputDone) {
+                    val idx = dec.dequeueInputBuffer(0)
+                    if (idx < 0) break
+                    val buf = dec.getInputBuffer(idx)!!
+                    val size = extractor.readSampleData(buf, 0)
+                    val t = extractor.sampleTime
+                    if (size < 0 || t > endUs) {
+                        dec.queueInputBuffer(idx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputDone = true
+                    } else {
+                        dec.queueInputBuffer(idx, 0, size, t, 0)
+                        extractor.advance()
                     }
                 }
                 val o = dec.dequeueOutputBuffer(info, TIMEOUT_US)
@@ -202,14 +202,39 @@ object SoundEngine {
     // -------------------------------------------------------------- Analyse
 
     /** Durée + crêtes normalisées (0..1) pour dessiner la forme d'onde. */
-    fun analyze(path: String, buckets: Int): Map<String, Any> {
+    /** Durée annoncée par le fichier (ms), sans rien décoder ; 0 si inconnue. */
+    fun probe(path: String): Map<String, Any> {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(path)
+            for (i in 0 until extractor.trackCount) {
+                val f = extractor.getTrackFormat(i)
+                if (f.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") != true) continue
+                val us = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
+                return mapOf("durationMs" to us / 1000L)
+            }
+            throw IllegalArgumentException("no_audio_track")
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /**
+     * Durée décodée et crêtes (0..1, une par barre). Avec [durationMs] > 0, seul
+     * ce passage est lu et ses crêtes restent brutes : l'appelant met à
+     * l'échelle quand il a réuni tous les morceaux.
+     */
+    fun analyze(path: String, buckets: Int, startMs: Long = 0L, durationMs: Long = 0L): Map<String, Any> {
+        val part = durationMs > 0L
+        val startUs = startMs * 1000L
+        val endUs = if (part) startUs + durationMs * 1000L else MAX_ANALYZE_US
         // Crête par bloc de ~10 ms : quelques Ko même pour une chanson entière.
         val blocks = FloatBuf()
         var blockPeak = 0f
         var inBlock = 0
         var total = 0L
         val blockSize = 441
-        val rate = decode(path, 0L, MAX_ANALYZE_US) { v ->
+        val rate = decode(path, startUs, endUs) { v ->
             val a = abs(v)
             if (a > blockPeak) blockPeak = a
             total++
@@ -231,7 +256,7 @@ object SoundEngine {
                 peaks[i] = p.toDouble()
             }
         }
-        val mx = peaks.maxOrNull() ?: 0.0
+        val mx = if (part) 1.0 else peaks.maxOrNull() ?: 0.0
         return mapOf(
             "durationMs" to total * 1000L / max(1, rate),
             "peaks" to peaks.map { if (mx > 0) it / mx else 0.0 },

@@ -168,6 +168,10 @@
     }
   },
   "soundUnreadable": "Ce son est illisible sur cet appareil.",
+  "soundImporting": "Import du son…",
+  "soundImported": "Son importé",
+  "soundLoading": "Chargement du son…",
+  "soundKeptNote": "Gardé dans Mes sons",
   "soundKeepFailed": "Impossible de garder ce son : {error}",
   "@soundKeepFailed": {
     "placeholders": {

@@ -13,13 +13,13 @@
 - **TalkBack** : tous les boutons s'activent au lecteur d'écran. Un test (`test/semantics_tap_test.dart`) empêche une régression.
 - **Politique de confidentialité** : texte prêt dans `docs/confidentialite.html` (contact : contact@capslockdev.com), à mettre en ligne.
 
-Commande de build :
+Commande de build, une fois le code commité :
 
 ```
-flutter build appbundle --release
+shorebird release android
 ```
 
-Le fichier à envoyer est `build/app/outputs/bundle/release/app-release.aab`.
+Le fichier à envoyer est `build/app/outputs/bundle/release/app-release.aab`. Ne pas utiliser `flutter build appbundle` : ce fichier-là ne pourrait pas recevoir de patch Shorebird. `shorebird release android --dry-run` vérifie tout sans rien publier.
 
 ## Reste à faire
 
@@ -38,7 +38,7 @@ Le fichier à envoyer est `build/app/outputs/bundle/release/app-release.aab`.
    - un Android 14 ou 15 ;
    - un petit écran ;
    - un téléphone sans WhatsApp Business.
-9. **WhatsApp Business refuse les sons avant 2.26.49.71** ([WhatsApp/stickers#1185](https://github.com/WhatsApp/stickers/issues/1185)). Stikio 1.0.0 (2) ne redonne pas les sons à Business après une mise à jour de Business : le pack relu devient muet. Corrigé dans le code Android (`WaSoundPolicy`), donc à livrer par une nouvelle version du Play Store. Pas par un patch Shorebird : il ne change que le Dart, et la relecture unique des packs serait consommée sans le correctif.
+9. **WhatsApp Business refuse les sons avant 2.26.49.71** ([WhatsApp/stickers#1185](https://github.com/WhatsApp/stickers/issues/1185)). Stikio 1.0.0 (2) ne redonne pas les sons à Business après une mise à jour de Business : le pack relu devient muet. Corrigé dans le code Android (`WaSoundPolicy`), donc livré par la version 2.0.0 (3). Pas par un patch Shorebird : il ne change que le Dart, et la relecture unique des packs serait consommée sans le correctif.
 10. **Commiter le travail en cours** avant de construire la version envoyée.
 
 ## Fiche « Sécurité des données » : réponses

@@ -6,7 +6,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -20,6 +19,7 @@ import '../services/pack_store.dart';
 import '../services/pack_validator.dart';
 import '../services/sound_engine.dart';
 import '../services/sound_library.dart';
+import '../services/sound_waveform.dart';
 import '../services/sticker_renderer.dart';
 import '../services/webp_animator.dart';
 import '../theme/stikio_theme.dart';
@@ -27,6 +27,8 @@ import '../widgets/audio_trimmer.dart';
 import '../widgets/crop_cut_dialog.dart';
 import '../widgets/emoji_picker_sheet.dart';
 import '../widgets/sound_browser.dart';
+import '../widgets/sound_loading.dart';
+import '../widgets/sound_sheet.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/tool_ui.dart';
 import '../widgets/whatsapp_flow.dart';
@@ -281,7 +283,11 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Source du son attaché (puce active du panneau Son ; null : son du sticker).
   _SoundOrigin? _audioOrigin;
-  AudioAnalysis? _audioInfo;
+  SoundWaveform? _audioInfo;
+
+  /// Passage pendant qu'on le règle au doigt : seul son texte se redessine, pas
+  /// tout le studio.
+  final ValueNotifier<int?> _liveTrimMs = ValueNotifier(null);
   int _trimStartMs = 0;
   int _trimDurMs = SoundEngine.recommendedSoundMs;
   VoiceEffect _voice = VoiceEffect.none;
@@ -404,6 +410,8 @@ class _EditorScreenState extends State<EditorScreen>
       kind: sound.kind,
       savedId: sound.savedId,
       keepAll: true,
+      startMs: sound.startMs,
+      durationMs: sound.durationMs,
     );
   }
 
@@ -442,6 +450,8 @@ class _EditorScreenState extends State<EditorScreen>
     _videoTimer?.cancel();
     _recordTimer?.cancel();
     _posSub?.cancel();
+    _audioInfo?.removeListener(_onWaveform);
+    _liveTrimMs.dispose();
     _textCtrl.dispose();
     _textFocus.dispose();
     _player.dispose();
@@ -1158,8 +1168,8 @@ class _EditorScreenState extends State<EditorScreen>
     int fallbackMs = 0,
   }) async {
     try {
-      final info = await SoundEngine.analyze(path);
-      if (SoundEngine.supported && (info == null || info.durationMs <= 0)) {
+      final info = await SoundWaveform.open(path);
+      if (SoundEngine.supported && info == null) {
         _snack(tr.soundUnreadable, isError: true);
         return;
       }
@@ -1185,15 +1195,35 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   Future<void> _importAudio() async {
-    final file = await FilePicker.pickFile(type: FileType.audio);
-    final path = file?.path;
-    if (path == null) return;
-    await _adoptNewSound(
-      path,
-      kind: SoundKind.file,
-      name: SoundLibrary.nameFromPath(path),
-    );
+    await _stopPreview();
+    if (!mounted) return;
+    try {
+      final r = await importSound(context, library: widget.sounds);
+      if (r == null || !mounted) return;
+      final error = r.error;
+      if (error != null) return _snack(error, isError: true);
+      final p = r.picked;
+      if (p == null) {
+        if (r.sound != null) _snack(tr.addedToMySounds(r.sound!.name));
+        return;
+      }
+      await _usePicked(p, _SoundOrigin.file);
+    } catch (e) {
+      _snack(tr.soundKeepFailed('$e'), isError: true);
+    }
   }
+
+  Future<void> _usePicked(PickedSound p, _SoundOrigin origin) =>
+      _setAudioSource(
+        p.path,
+        label: p.label,
+        kind: p.kind,
+        savedId: p.savedId,
+        keepAll: p.kind != SoundKind.file,
+        startMs: p.startMs,
+        durationMs: p.durationMs,
+        origin: origin,
+      );
 
   Future<void> _pickFromLibrary(int tab) async {
     await _stopPreview();
@@ -1204,13 +1234,9 @@ class _EditorScreenState extends State<EditorScreen>
       initialTab: tab,
     );
     if (p == null || !mounted) return;
-    await _setAudioSource(
-      p.path,
-      label: p.label,
-      kind: p.kind,
-      savedId: p.savedId,
-      keepAll: p.kind != SoundKind.file,
-      origin: p.savedId != null ? _SoundOrigin.library : _SoundOrigin.fx,
+    await _usePicked(
+      p,
+      p.savedId != null ? _SoundOrigin.library : _SoundOrigin.fx,
     );
   }
 
@@ -1262,13 +1288,16 @@ class _EditorScreenState extends State<EditorScreen>
   }
 
   /// Nouveau son brut : on l'analyse et on propose une découpe par défaut
-  /// ([keepAll] : tout garder jusqu'à 10 s, sinon les 5 premières secondes).
+  /// ([keepAll] : tout garder jusqu'à 10 s, sinon les 5 premières secondes),
+  /// sauf si le passage est déjà choisi ([startMs], [durationMs]).
   Future<void> _setAudioSource(
     String path, {
     required String label,
     required SoundKind kind,
     String? savedId,
     bool keepAll = false,
+    int? startMs,
+    int? durationMs,
     _SoundOrigin? origin,
   }) async {
     await _stopPreview();
@@ -1288,15 +1317,15 @@ class _EditorScreenState extends State<EditorScreen>
             SoundKind.file => _SoundOrigin.file,
           };
       _audioPath = path;
-      _audioInfo = null;
-      _trimStartMs = 0;
-      _trimDurMs = keepAll
-          ? SoundEngine.maxSoundMs
-          : SoundEngine.recommendedSoundMs;
+      _setWaveform(null);
+      _trimStartMs = startMs ?? 0;
+      _trimDurMs =
+          durationMs ??
+          (keepAll ? SoundEngine.maxSoundMs : SoundEngine.recommendedSoundMs);
       _voice = VoiceEffect.none;
       _audioDirty = SoundEngine.supported;
     });
-    final info = await SoundEngine.analyze(path);
+    final info = await SoundWaveform.open(path);
     if (!mounted || _audioSrc != path) return;
     if (SoundEngine.supported && info == null) {
       setState(() {
@@ -1308,18 +1337,28 @@ class _EditorScreenState extends State<EditorScreen>
       return;
     }
     setState(() {
-      _audioInfo = info;
-      if (info != null && info.durationMs > 0) {
-        final cap = keepAll
-            ? SoundEngine.maxSoundMs
-            : SoundEngine.recommendedSoundMs;
-        _trimDurMs = math.min(info.durationMs, cap);
-      }
+      _setWaveform(info);
+      if (info != null) _fitTrim(info.durationMs);
     });
     final saved = widget.sounds.byId(savedId);
     if (saved != null && info != null) {
       unawaited(widget.sounds.setDuration(saved, info.durationMs));
     }
+  }
+
+  void _setWaveform(SoundWaveform? wave) {
+    _audioInfo?.removeListener(_onWaveform);
+    _audioInfo = wave?..addListener(_onWaveform);
+  }
+
+  /// Une chanson s'affiche par morceaux, et sa durée peut se préciser.
+  void _onWaveform() {
+    if (mounted) setState(() => _fitTrim(_audioInfo!.durationMs));
+  }
+
+  void _fitTrim(int total) {
+    _trimDurMs = math.min(_trimDurMs, total);
+    _trimStartMs = math.min(_trimStartMs, total - _trimDurMs);
   }
 
   /// Son déjà enregistré avec le sticker modifié : rien à retraiter tant
@@ -1330,10 +1369,10 @@ class _EditorScreenState extends State<EditorScreen>
     _audioSrcLabel = tr.stickerSound;
     _audioKind = SoundKind.file;
     _audioOrigin = null;
-    final info = await SoundEngine.analyze(path);
+    final info = await SoundWaveform.open(path);
     if (!mounted || _audioSrc != path || info == null) return;
     setState(() {
-      _audioInfo = info;
+      _setWaveform(info);
       _trimDurMs = math.min(info.durationMs, SoundEngine.maxSoundMs);
     });
   }
@@ -1343,7 +1382,7 @@ class _EditorScreenState extends State<EditorScreen>
     setState(() {
       _audioSrc = null;
       _audioPath = null;
-      _audioInfo = null;
+      _setWaveform(null);
       _audioSavedId = null;
       _audioOrigin = null;
       _audioDirty = false;
@@ -2429,12 +2468,19 @@ class _EditorScreenState extends State<EditorScreen>
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          info == null
-                              ? '…'
-                              : '${formatSoundMs(math.min(_trimDurMs, info.durationMs))} / ${formatSoundMs(info.durationMs)}',
-                          style: StikioTypography.caption(context),
-                        ),
+                        if (info != null)
+                          ValueListenableBuilder<int?>(
+                            valueListenable: _liveTrimMs,
+                            builder: (context, live, _) => Text(
+                              '${formatSoundMs(live ?? math.min(_trimDurMs, info.durationMs))} / ${formatSoundMs(info.durationMs)}',
+                              style: StikioTypography.caption(context),
+                            ),
+                          )
+                        else if (SoundEngine.supported)
+                          Text(
+                            context.l.soundLoading,
+                            style: StikioTypography.caption(context),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -2451,11 +2497,21 @@ class _EditorScreenState extends State<EditorScreen>
                         progress: _playingAudio && _trimDurMs > 0
                             ? _playPosMs / _trimDurMs
                             : null,
-                        onChanged: (s, d) => _changeAudio(() {
-                          _trimStartMs = s;
-                          _trimDurMs = d;
-                        }),
+                        onView: info.focus,
+                        onChanged: (_, d) {
+                          if (_playingAudio) unawaited(_stopPreview());
+                          _liveTrimMs.value = d;
+                        },
+                        onChangeEnd: (s, d) {
+                          _liveTrimMs.value = null;
+                          _changeAudio(() {
+                            _trimStartMs = s;
+                            _trimDurMs = d;
+                          });
+                        },
                       )
+                    else if (info == null && SoundEngine.supported)
+                      SoundLoading(label: context.l.soundLoading)
                     else
                       const SizedBox(height: 42),
                   ],

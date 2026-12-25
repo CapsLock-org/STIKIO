@@ -56,12 +56,38 @@ class SoundEngine {
   static const int recommendedSoundMs = 5000;
   static const int maxSoundMs = 10000;
 
-  static Future<AudioAnalysis?> analyze(String path, {int buckets = 80}) async {
+  /// Durée annoncée par le fichier, sans le décoder : immédiat même pour une
+  /// chanson, mais approximatif. 0 si elle manque, null si illisible.
+  static Future<int?> probeDuration(String path) async {
     if (!supported) return null;
     try {
       final res = await _channel.invokeMapMethod<String, dynamic>(
         'analyzeAudio',
-        {'path': path, 'buckets': buckets},
+        {'path': path, 'probe': true},
+      );
+      return (res?['durationMs'] as num?)?.toInt() ?? 0;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  /// Crêtes et durée réelle. Avec [durationMs], seul ce passage est décodé et
+  /// ses crêtes ne sont pas normalisées (voir SoundWaveform).
+  static Future<AudioAnalysis?> analyze(
+    String path, {
+    int buckets = 80,
+    int startMs = 0,
+    int durationMs = 0,
+  }) async {
+    if (!supported) return null;
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>(
+        'analyzeAudio',
+        {
+          'path': path,
+          'buckets': buckets,
+          if (durationMs > 0) ...{'startMs': startMs, 'durationMs': durationMs},
+        },
       );
       if (res == null) return null;
       return AudioAnalysis(

@@ -1,5 +1,3 @@
-import 'package:stikio/l10n/app_localizations.dart';
-
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -8,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stikio/services/sound_engine.dart';
 import 'package:stikio/services/sound_fx.dart';
 import 'package:stikio/services/sound_sticker_exporter.dart';
-import 'package:stikio/widgets/audio_trimmer.dart';
 
 void main() {
   group('Bruitages synthétisés', () {
@@ -80,101 +77,4 @@ void main() {
       });
     },
   );
-
-  group('AudioTrimmer', () {
-    Future<List<(int, int)>> pump(
-      WidgetTester tester, {
-      required int start,
-      required int dur,
-    }) async {
-      final changes = <(int, int)>[];
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('fr'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 400,
-                child: AudioTrimmer(
-                  peaks: List.filled(40, 0.5),
-                  totalMs: 20000,
-                  startMs: start,
-                  durationMs: dur,
-                  minMs: 500,
-                  maxMs: 10000,
-                  onChanged: (s, d) => changes.add((s, d)),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-      return changes;
-    }
-
-    // Géométrie du rognage : poignées de 14 px hors de la sélection, piste entre elles.
-    const handle = AudioTrimmer.handleWidth;
-    double xOf(Rect box, int ms) =>
-        box.left + handle + ms / 20000 * (box.width - 2 * handle);
-
-    testWidgets('glisser la fenêtre la déplace sans changer sa durée', (
-      tester,
-    ) async {
-      final changes = await pump(tester, start: 0, dur: 5000);
-      final box = tester.getRect(find.byType(AudioTrimmer));
-      // Milieu de la sélection (0–5 s), puis l'équivalent de +5 s.
-      final step = xOf(box, 5000) - xOf(box, 0);
-      await tester.dragFrom(
-        Offset(xOf(box, 2500), box.center.dy),
-        Offset(step, 0),
-      );
-      expect(changes, isNotEmpty);
-      final (s, d) = changes.last;
-      expect(d, 5000);
-      expect(s, closeTo(5000, 400));
-    });
-
-    testWidgets('le bord droit est plafonné à 10 s', (tester) async {
-      final changes = await pump(tester, start: 0, dur: 5000);
-      final box = tester.getRect(find.byType(AudioTrimmer));
-      // Poignée droite, juste après la fin de la sélection.
-      await tester.dragFrom(
-        Offset(xOf(box, 5000) + handle / 2, box.center.dy),
-        const Offset(290, 0),
-      );
-      final (s, d) = changes.last;
-      expect(s, 0);
-      expect(d, 10000);
-    });
-
-    testWidgets('le bord gauche respecte la durée minimale', (tester) async {
-      final changes = await pump(tester, start: 2000, dur: 3000);
-      final box = tester.getRect(find.byType(AudioTrimmer));
-      // Poignée gauche (juste avant 2 s), poussée au-delà du bord droit (5 s).
-      await tester.dragFrom(
-        Offset(xOf(box, 2000) - handle / 2, box.center.dy),
-        const Offset(200, 0),
-      );
-      final (s, d) = changes.last;
-      expect(d, 500);
-      expect(s + d, 5000);
-    });
-
-    testWidgets('son gardé en entier : les deux poignées restent à portée', (
-      tester,
-    ) async {
-      final changes = await pump(tester, start: 0, dur: 10000);
-      final box = tester.getRect(find.byType(AudioTrimmer));
-      // Sélection 0–10 s sur 20 s : poignée gauche contre le bord du composant.
-      await tester.dragFrom(
-        Offset(box.left + handle / 2, box.center.dy),
-        Offset(xOf(box, 3000) - xOf(box, 0), 0),
-      );
-      final (s, d) = changes.last;
-      expect(s, closeTo(3000, 150));
-      expect(s + d, 10000);
-    });
-  });
 }

@@ -101,15 +101,24 @@ void main() {
     expect(st.end, 4000);
   });
 
-  testWidgets('la fin est limitée à 5 s après le début', (tester) async {
+  testWidgets('à 5 s, le passage glisse avec la poignée tirée', (tester) async {
     final st = await _pump(tester);
+    // Fin : de 4 s à 8 s.
     await tester.dragFrom(
       _at(tester, _x(4000, 10000) + _handle / 2),
-      const Offset(300, 0),
+      const Offset(4 * _track / 10, 0),
     );
     await tester.pumpAndSettle();
-    expect(st.start, 1000);
-    expect(st.end, 6000);
+    expect(st.end, closeTo(8000, 2));
+    expect(st.end - st.start, 5000);
+    // Début : retour à 1 s, la fin suit.
+    await tester.dragFrom(
+      _at(tester, _x(st.start, 10000) - _handle / 2),
+      const Offset(-2 * _track / 10, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(st.start, closeTo(1000, 4));
+    expect(st.end - st.start, 5000);
   });
 
   testWidgets('glisser le passage le décale sans changer sa durée', (
