@@ -1,5 +1,6 @@
 import '../l10n/locale_controller.dart';
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
@@ -252,6 +253,69 @@ class WebpAnimator {
     return (bytes: out.toBytes(), hasAlpha: hasAlpha);
   }
 
+  /// Le même fichier sans EXIF ni XMP : WhatsApp y inscrit le pack d'origine
+  /// d'un sticker, qui n'a plus de sens dans un pack Stikio. Les pixels ne
+  /// changent pas ; un fichier mal formé est rendu tel quel.
+  static Uint8List stripMetadata(Uint8List bytes) {
+    if (bytes.length < 30 || String.fromCharCodes(bytes, 12, 16) != 'VP8X') {
+      return bytes; // sans VP8X, pas de métadonnées possibles
+    }
+    final body = BytesBuilder(copy: false);
+    var offset = 12;
+    while (offset + 8 <= bytes.length) {
+      final tag = String.fromCharCodes(bytes, offset, offset + 4);
+      final size = _readUint32LE(bytes, offset + 4);
+      final start = offset + 8;
+      if (start + size > bytes.length) return bytes;
+      if (tag != 'EXIF' && tag != 'XMP ') {
+        final data = bytes.sublist(start, start + size);
+        if (tag == 'VP8X') data[0] &= ~0x0C; // drapeaux EXIF et XMP
+        _writeChunk(body, tag, data);
+      }
+      offset = start + size + (size.isOdd ? 1 : 0);
+    }
+    final b = body.toBytes();
+    final size = Uint8List(4);
+    _writeUint32LE(size, 0, 4 + b.length);
+    return (BytesBuilder(copy: false)
+          ..add('RIFF'.codeUnits)
+          ..add(size)
+          ..add('WEBP'.codeUnits)
+          ..add(b))
+        .toBytes();
+  }
+
+  /// Emojis associés au sticker, que WhatsApp inscrit en JSON dans l'EXIF.
+  static List<String> emojisOf(Uint8List bytes) {
+    var offset = 12;
+    while (offset + 8 <= bytes.length) {
+      final tag = String.fromCharCodes(bytes, offset, offset + 4);
+      final size = _readUint32LE(bytes, offset + 4);
+      final start = offset + 8;
+      if (tag == 'EXIF' && start + size <= bytes.length) {
+        try {
+          final text = utf8.decode(
+            bytes.sublist(start, start + size),
+            allowMalformed: true,
+          );
+          final json = jsonDecode(
+            text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1),
+          );
+          final list = json is Map ? json['emojis'] : null;
+          return [
+            if (list is List)
+              for (final e in list)
+                if (e is String && e.trim().isNotEmpty) e.trim(),
+          ];
+        } catch (_) {
+          return const []; // EXIF d'une photo, pas de WhatsApp
+        }
+      }
+      offset = start + size + (size.isOdd ? 1 : 0);
+    }
+    return const [];
+  }
+
   static void _writeChunk(BytesBuilder out, String tag, Uint8List payload) {
     out.add(tag.codeUnits);
     final lenBytes = Uint8List(4);
@@ -297,6 +361,9 @@ class WebpInfo {
   final int height;
   final bool animated;
   final List<int> frameDurationsMs;
+
+  /// Format d'un sticker WhatsApp (une photo en WebP a d'autres dimensions).
+  bool get isSticker => valid && width == 512 && height == 512;
 
   int get totalDurationMs => frameDurationsMs.fold(0, (a, b) => a + b);
   int get minFrameDurationMs => frameDurationsMs.isEmpty

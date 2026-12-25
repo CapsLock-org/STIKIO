@@ -52,6 +52,19 @@ class PackValidator {
   static const int targetAnimationMs = 9900;
   static final RegExp _identifierChars = RegExp(r"^[\w\-.,' ]+$");
 
+  /// L'image d'un sticker, seule, respecte les règles bloquantes : 512×512,
+  /// poids, et durées si elle est animée.
+  static bool imageFits(Uint8List webp) {
+    final i = WebpInfo.parse(webp);
+    if (!i.valid || i.width != 512 || i.height != 512) return false;
+    if (!i.animated) return webp.length <= staticMaxBytes;
+    // Une seule image : WhatsApp ne la compte pas comme animée.
+    return i.frameDurationsMs.length > 1 &&
+        webp.length <= animatedMaxBytes &&
+        i.minFrameDurationMs >= minFrameMs &&
+        i.totalDurationMs <= maxAnimationMs;
+  }
+
   static Future<PackReport> validate(PackStore store, StickerPack pack) async {
     final issues = <PackIssue>[];
 

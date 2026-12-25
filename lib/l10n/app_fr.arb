@@ -1047,5 +1047,50 @@
         "type": "String"
       }
     }
-  }
+  },
+  "waStickersPack": "WhatsApp",
+  "waStickersTitle": "Stickers WhatsApp",
+  "waStickersMine": "Mes stickers WhatsApp",
+  "waSync": "Synchroniser",
+  "waSyncIntro": "Retrouve ici tes anciens stickers.",
+  "waSyncWhy": "Android demande ton accord, une seule fois",
+  "waSyncHow": "Le bon dossier s’ouvre tout seul. Touche ces deux boutons, et tu reviens ici.",
+  "waSyncPrivacy": "Stikio lit tes stickers, jamais tes messages.",
+  "waSyncUseFolder": "Utiliser ce dossier",
+  "waSyncAllow": "Autoriser",
+  "waTabRecent": "Récents",
+  "waTabFavorites": "Favoris",
+  "waTabPacks": "Packs",
+  "waCreated": "Créés",
+  "waFavoritesIntro": "WhatsApp garde ta liste de favoris pour lui. Partage-les à Stikio, un par un.",
+  "waShareOne": "Un seul sticker",
+  "waShareTitle": "Partager un sticker",
+  "waShareStep1": "Appui long sur le sticker, dans un chat",
+  "waShareStep2": "Les 3 points, puis Partager",
+  "waShareStep3": "Stikio, parfois derrière « Plus »",
+  "waSelectAll": "Tout",
+  "waSyncWrongFolder": "Aucun sticker dans ce dossier. Garde celui qui s’ouvre tout seul.",
+  "waSyncCancelled": "Reste sur le dossier qui s’ouvre et touche « Utiliser ce dossier ».",
+  "waSyncNone": "Aucun sticker ici pour l’instant.",
+  "waSyncUnavailable": "Ton téléphone ne permet pas d’ouvrir ce dossier.",
+  "waSyncFailed": "Impossible de lire tes stickers : {error}",
+  "@waSyncFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "waAddTo": "Ajouter à",
+  "waAddCount": "Ajouter {count}",
+  "@waAddCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "waImporting": "Ajout des stickers",
+  "waAlreadyHere": "Déjà dans Stikio",
+  "waClearSelection": "Tout désélectionner"
 }

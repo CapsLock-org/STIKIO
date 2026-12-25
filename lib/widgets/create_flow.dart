@@ -13,6 +13,8 @@ import '../screens/editor_screen.dart';
 import '../services/media_import.dart';
 import '../services/pack_store.dart';
 import '../services/sound_library.dart';
+import '../services/wa_stickers.dart';
+import '../services/webp_animator.dart';
 import '../theme/stikio_theme.dart';
 import 'stikio_widgets.dart';
 
@@ -22,7 +24,8 @@ enum CreateSource {
   video(Icons.video_library_rounded),
   camera(Icons.photo_camera_rounded),
   text(Icons.text_fields_rounded),
-  express(Icons.burst_mode_rounded);
+  express(Icons.burst_mode_rounded),
+  whatsapp(Icons.sync_rounded);
 
   const CreateSource(this.icon);
   final IconData icon;
@@ -34,6 +37,7 @@ enum CreateSource {
     camera => tr.srcCamera,
     text => tr.srcText,
     express => tr.srcMany,
+    whatsapp => 'WhatsApp',
   };
 }
 
@@ -49,6 +53,8 @@ Future<CreateSource?> showCreateSheet(
     CreateSource.camera,
     CreateSource.text,
     if (sound == null) CreateSource.express,
+    // Les stickers déjà dans WhatsApp (illisibles sur iPhone).
+    if (WaStickers.supported) CreateSource.whatsapp,
   ];
   return showModalBottomSheet<CreateSource>(
     context: context,
@@ -164,7 +170,7 @@ Widget _guided(CreateSource source, Widget tile, VoidCallback onTap) {
       ShowcaseCopy.camera,
       tr.yourTurn,
     ),
-    CreateSource.express => (null, null, ''),
+    CreateSource.express || CreateSource.whatsapp => (null, null, ''),
   };
   if (key == null || copy == null) return tile;
   return StikioShowcase(
@@ -274,7 +280,8 @@ class _CreateTile extends StatelessWidget {
 
 /// Ouvre la source choisie (galerie ou vidéos → « Couper » pour une vidéo,
 /// caméra ou texte) puis le studio. Renvoie l'id du sticker enregistré, ou null.
-/// [CreateSource.express] est géré par l'appelant (plusieurs photos).
+/// [CreateSource.express] (plusieurs photos) et [CreateSource.whatsapp] sont
+/// gérés par l'appelant.
 Future<String?> createSticker(
   BuildContext context, {
   required PackStore store,
@@ -298,6 +305,7 @@ Future<String?> createSticker(
       case CreateSource.text:
         break;
       case CreateSource.express:
+      case CreateSource.whatsapp:
         return null;
     }
   } on UnsupportedError {
@@ -339,6 +347,17 @@ Future<String?> createStickerFromShared(
     } else {
       final bytes = await File(path).readAsBytes();
       await MediaImport.discardPicked(path);
+      if (WebpInfo.parse(bytes).isSticker) {
+        final ready = await WaStickerImport.prepare(bytes);
+        if (!context.mounted) return null;
+        return await openExistingSticker(
+          context,
+          store: store,
+          sounds: sounds,
+          pack: pack,
+          sticker: ready,
+        );
+      }
       media = await MediaImport.fromImageBytes(bytes);
     }
   } catch (_) {
@@ -356,6 +375,46 @@ Future<String?> createStickerFromShared(
     pack: pack,
     media: media,
   );
+}
+
+/// Ouvre dans le studio un sticker déjà fait, venu de WhatsApp : si seul le son
+/// change, son image reste intacte. Il n'entre dans [pack] que s'il est
+/// enregistré ; renvoie alors son id, sinon null et le pack est comme avant.
+Future<String?> openExistingSticker(
+  BuildContext context, {
+  required PackStore store,
+  required SoundLibrary sounds,
+  required StickerPack pack,
+  required PreparedSticker sticker,
+  String? origin,
+  PickedSound? sound,
+  EditorTool? startTool,
+}) async {
+  final navigator = Navigator.of(context);
+  final item = await store.addSticker(
+    pack,
+    webp: sticker.webp,
+    animated: sticker.animated,
+    emojis: sticker.emojis,
+    origin: origin,
+    persist: false,
+  );
+  final savedId = navigator.mounted
+      ? await navigator.push<String>(
+          MaterialPageRoute(
+            builder: (_) => EditorScreen(
+              store: store,
+              sounds: sounds,
+              pack: pack,
+              editingSticker: item,
+              initialSound: sound,
+              startTool: startTool,
+            ),
+          ),
+        )
+      : null;
+  if (savedId == null) await store.discardUnsaved(pack, item);
+  return savedId;
 }
 
 Future<String?> _openEditor(

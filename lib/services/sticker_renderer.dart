@@ -11,6 +11,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../models/sticker_draft.dart';
 import '../theme/stikio_theme.dart';
+import 'webp_animator.dart';
 import 'whatsapp_service.dart';
 
 /// Dessine le sticker complet (fond/forme, image + filtres + gomme, contour die-cut,
@@ -907,16 +908,28 @@ class StickerRenderer {
     );
     final total = codec.frameCount;
     final all = <ui.Image>[];
-    final durations = <int>[];
+    // Durées déjà connues (WebP) : seules les images utiles restent en mémoire
+    // (1 Mo chacune, et un sticker peut en avoir plusieurs centaines).
+    final keep = _sampledFrames(
+      WebpInfo.parse(bytes).frameDurationsMs,
+      total,
+      maxFrames,
+    );
     var elapsed = 0;
     for (var i = 0; i < total; i++) {
       final f = await codec.getNextFrame();
       final d = f.duration.inMilliseconds <= 0
           ? 100
           : f.duration.inMilliseconds;
-      if (total > 1 && elapsed + d > maxAnimationMs && all.isNotEmpty) break;
-      all.add(f.image);
-      durations.add(d);
+      if (total > 1 && elapsed + d > maxAnimationMs && all.isNotEmpty) {
+        f.image.dispose();
+        break;
+      }
+      if (keep == null || keep.contains(i)) {
+        all.add(f.image);
+      } else {
+        f.image.dispose();
+      }
       elapsed += d;
     }
     codec.dispose();
@@ -930,9 +943,33 @@ class StickerRenderer {
     if (all.length > maxFrames) {
       final step = all.length / maxFrames;
       frames = [for (var i = 0; i < maxFrames; i++) all[(i * step).floor()]];
+      for (final img in all) {
+        if (!frames.contains(img)) img.dispose();
+      }
     }
     final avg = (elapsed / frames.length).round().clamp(20, 1000);
     return (frames: frames, frameDurationMs: avg);
+  }
+
+  /// Rangs des images gardées d'une animation trop fournie, ou null s'il faut
+  /// toutes les garder (ou si les durées ne sont pas connues d'avance).
+  static Set<int>? _sampledFrames(
+    List<int> durations,
+    int total,
+    int maxFrames,
+  ) {
+    if (total <= maxFrames || durations.length != total) return null;
+    var count = 0;
+    var elapsed = 0;
+    for (final ms in durations) {
+      final d = ms <= 0 ? 100 : ms;
+      if (count > 0 && elapsed + d > maxAnimationMs) break;
+      elapsed += d;
+      count++;
+    }
+    if (count <= maxFrames) return null;
+    final step = count / maxFrames;
+    return {for (var i = 0; i < maxFrames; i++) (i * step).floor()};
   }
 
   /// Détourage IA (ML Kit, sur l'appareil). Renvoie null si indisponible.

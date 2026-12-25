@@ -83,3 +83,5 @@ Ce qu'il ne faut **pas** cocher, et pourquoi :
 | `WAKE_LOCK` | Lecteur vidéo (media3) | Lecture des aperçus vidéo |
 
 Aucune permission photo, vidéo, contacts ou localisation : la galerie passe par le sélecteur d'Android, sans permission.
+
+Les stickers déjà dans WhatsApp (« Synchroniser ») passent aussi par le sélecteur d'Android : l'utilisateur ouvre le dossier `WhatsApp Stickers`, Stikio garde un accès en lecture seule. Onglets : Récents (par date), Packs et Créés (étiquettes que WhatsApp écrit dans ses fichiers), Favoris (liste illisible hors de WhatsApp : la page explique comment partager un sticker à Stikio). Les stickers propres à WhatsApp sont masqués. Rien à déclarer dans la Play Console. La politique de confidentialité en parle : la republier (`firebase deploy`) avant la version qui contient cette fonction. Le code Android a changé, il faut donc une nouvelle version sur le Play Store, un patch Shorebird ne suffit pas.

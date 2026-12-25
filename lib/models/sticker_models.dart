@@ -9,6 +9,7 @@ class StickerItem {
     this.sound,
     this.animated = false,
     this.wrapped = false,
+    this.origin,
   }) : emojis = _normalizeEmojis(emojis);
 
   static const int maxEmojis = 3;
@@ -51,6 +52,9 @@ class StickerItem {
   /// uniquement pour cohabiter dans un pack animé. Réversible.
   bool wrapped;
 
+  /// Fichier de WhatsApp dont vient ce sticker (importé), ou null.
+  final String? origin;
+
   /// Vrai sticker animé (vidéo, GIF ou effet d'animation).
   bool get isTrulyAnimated => animated && !wrapped;
 
@@ -64,6 +68,7 @@ class StickerItem {
     sound: sound,
     animated: animated,
     wrapped: wrapped,
+    origin: origin,
   );
 
   Map<String, dynamic> toJson() => {
@@ -75,6 +80,7 @@ class StickerItem {
     if (sound != null) 'sound': sound,
     if (animated) 'animated': true,
     if (wrapped) 'wrapped': true,
+    if (origin != null) 'origin': origin,
   };
 
   factory StickerItem.fromJson(Map<String, dynamic> j) => StickerItem(
@@ -86,6 +92,7 @@ class StickerItem {
     sound: j['sound'] as String?,
     animated: (j['animated'] as bool?) ?? false,
     wrapped: (j['wrapped'] as bool?) ?? false,
+    origin: j['origin'] as String?,
   );
 }
 

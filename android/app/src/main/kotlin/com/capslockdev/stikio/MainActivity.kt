@@ -94,6 +94,9 @@ class MainActivity : FlutterActivity() {
     private val videoSessions = HashMap<Int, StickerVideoBuilder>()
     private var nextVideoSession = 1
 
+    /** Stickers déjà présents dans WhatsApp (dossier ouvert par l'utilisateur). */
+    private val waStickers by lazy { WaStickers(this) }
+
     /** Exécute [block] sur le thread son et renvoie son résultat à Flutter. */
     private fun onSoundThread(result: MethodChannel.Result, code: String, block: () -> Any?) {
         soundWorker.execute {
@@ -108,6 +111,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         soundWorker.shutdownNow()
+        waStickers.dispose()
         super.onDestroy()
     }
 
@@ -256,6 +260,8 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WaStickers.CHANNEL)
+            .setMethodCallHandler(waStickers)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -803,6 +809,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (waStickers.onActivityResult(requestCode, resultCode, data)) return
         if (requestCode != ADD_PACK_REQUEST) return
         val pending = pendingAddResult ?: return
         pendingAddResult = null

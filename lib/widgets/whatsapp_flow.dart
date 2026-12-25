@@ -511,7 +511,38 @@ Future<void> showOpenWhatsAppTip(
   );
 }
 
-IconData _targetIcon(WhatsAppTarget t) => t == WhatsAppTarget.business
+/// Un sticker animé arrive dans un pack fixe : les autres passent au format
+/// animé (sans bouger), car WhatsApp refuse les packs mixtes. Vrai : continuer.
+Future<bool> confirmAnimatedPack(
+  BuildContext context, {
+  required int staticCount,
+  required String packName,
+}) async {
+  final go = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(ctx.l.animatedPack, style: StikioTypography.title(ctx)),
+      content: Text(
+        ctx.l.animatedPackBody(staticCount, packName),
+        style: StikioTypography.body(ctx),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text(ctx.l.cancel),
+        ),
+        StickerButton(
+          label: ctx.l.continueLabel,
+          height: 44,
+          onPressed: () => Navigator.pop(ctx, true),
+        ),
+      ],
+    ),
+  );
+  return go == true;
+}
+
+IconData whatsAppIcon(WhatsAppTarget t) => t == WhatsAppTarget.business
     ? Icons.storefront_outlined
     : Icons.chat_bubble_outline_rounded;
 
@@ -708,7 +739,7 @@ class _AppTile extends StatelessWidget {
                       ),
                     ),
                     child: Icon(
-                      _targetIcon(target),
+                      whatsAppIcon(target),
                       color: StikioColors.white,
                       size: 28,
                     ),

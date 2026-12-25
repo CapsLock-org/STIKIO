@@ -2731,6 +2731,192 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Impossible d’envoyer le pack à WhatsApp : {error}'**
   String waIosFailed(String error);
+
+  /// No description provided for @waStickersPack.
+  ///
+  /// In fr, this message translates to:
+  /// **'WhatsApp'**
+  String get waStickersPack;
+
+  /// No description provided for @waStickersTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Stickers WhatsApp'**
+  String get waStickersTitle;
+
+  /// No description provided for @waStickersMine.
+  ///
+  /// In fr, this message translates to:
+  /// **'Mes stickers WhatsApp'**
+  String get waStickersMine;
+
+  /// No description provided for @waSync.
+  ///
+  /// In fr, this message translates to:
+  /// **'Synchroniser'**
+  String get waSync;
+
+  /// No description provided for @waSyncIntro.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retrouve ici tes anciens stickers.'**
+  String get waSyncIntro;
+
+  /// No description provided for @waSyncWhy.
+  ///
+  /// In fr, this message translates to:
+  /// **'Android demande ton accord, une seule fois'**
+  String get waSyncWhy;
+
+  /// No description provided for @waSyncHow.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le bon dossier s’ouvre tout seul. Touche ces deux boutons, et tu reviens ici.'**
+  String get waSyncHow;
+
+  /// No description provided for @waSyncPrivacy.
+  ///
+  /// In fr, this message translates to:
+  /// **'Stikio lit tes stickers, jamais tes messages.'**
+  String get waSyncPrivacy;
+
+  /// No description provided for @waSyncUseFolder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Utiliser ce dossier'**
+  String get waSyncUseFolder;
+
+  /// No description provided for @waSyncAllow.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autoriser'**
+  String get waSyncAllow;
+
+  /// No description provided for @waTabRecent.
+  ///
+  /// In fr, this message translates to:
+  /// **'Récents'**
+  String get waTabRecent;
+
+  /// No description provided for @waTabFavorites.
+  ///
+  /// In fr, this message translates to:
+  /// **'Favoris'**
+  String get waTabFavorites;
+
+  /// No description provided for @waTabPacks.
+  ///
+  /// In fr, this message translates to:
+  /// **'Packs'**
+  String get waTabPacks;
+
+  /// No description provided for @waCreated.
+  ///
+  /// In fr, this message translates to:
+  /// **'Créés'**
+  String get waCreated;
+
+  /// No description provided for @waFavoritesIntro.
+  ///
+  /// In fr, this message translates to:
+  /// **'WhatsApp garde ta liste de favoris pour lui. Partage-les à Stikio, un par un.'**
+  String get waFavoritesIntro;
+
+  /// No description provided for @waShareOne.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un seul sticker'**
+  String get waShareOne;
+
+  /// No description provided for @waShareTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Partager un sticker'**
+  String get waShareTitle;
+
+  /// No description provided for @waShareStep1.
+  ///
+  /// In fr, this message translates to:
+  /// **'Appui long sur le sticker, dans un chat'**
+  String get waShareStep1;
+
+  /// No description provided for @waShareStep2.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les 3 points, puis Partager'**
+  String get waShareStep2;
+
+  /// No description provided for @waShareStep3.
+  ///
+  /// In fr, this message translates to:
+  /// **'Stikio, parfois derrière « Plus »'**
+  String get waShareStep3;
+
+  /// No description provided for @waSelectAll.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout'**
+  String get waSelectAll;
+
+  /// No description provided for @waSyncWrongFolder.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun sticker dans ce dossier. Garde celui qui s’ouvre tout seul.'**
+  String get waSyncWrongFolder;
+
+  /// No description provided for @waSyncCancelled.
+  ///
+  /// In fr, this message translates to:
+  /// **'Reste sur le dossier qui s’ouvre et touche « Utiliser ce dossier ».'**
+  String get waSyncCancelled;
+
+  /// No description provided for @waSyncNone.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucun sticker ici pour l’instant.'**
+  String get waSyncNone;
+
+  /// No description provided for @waSyncUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ton téléphone ne permet pas d’ouvrir ce dossier.'**
+  String get waSyncUnavailable;
+
+  /// No description provided for @waSyncFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible de lire tes stickers : {error}'**
+  String waSyncFailed(String error);
+
+  /// No description provided for @waAddTo.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter à'**
+  String get waAddTo;
+
+  /// No description provided for @waAddCount.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajouter {count}'**
+  String waAddCount(int count);
+
+  /// No description provided for @waImporting.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ajout des stickers'**
+  String get waImporting;
+
+  /// No description provided for @waAlreadyHere.
+  ///
+  /// In fr, this message translates to:
+  /// **'Déjà dans Stikio'**
+  String get waAlreadyHere;
+
+  /// No description provided for @waClearSelection.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tout désélectionner'**
+  String get waClearSelection;
 }
 
 class _AppLocalizationsDelegate

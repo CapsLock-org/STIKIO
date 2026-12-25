@@ -11,6 +11,7 @@ import '../services/app_log.dart';
 import '../services/pack_store.dart';
 import '../services/share_inbox.dart';
 import '../services/sound_library.dart';
+import '../services/wa_stickers.dart';
 import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/create_flow.dart';
@@ -18,10 +19,12 @@ import '../widgets/home_nav_bar.dart';
 import '../widgets/language_sheet.dart';
 import '../l10n/locale_controller.dart';
 import '../widgets/link_guide_sheet.dart';
+import '../widgets/pack_picker.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/whatsapp_flow.dart';
 import 'pack_screen.dart';
 import 'sounds_screen.dart';
+import 'wa_stickers_screen.dart';
 
 /// Accueil : onglets « Stickers » et « Sons », bouton « Créer » au centre.
 class PacksScreen extends StatefulWidget {
@@ -293,6 +296,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
 
   /// Création depuis [source] dans le pack du moment ; enregistré, le pack s'ouvre.
   Future<void> _createFrom(CreateSource source, {PickedSound? sound}) async {
+    if (source == CreateSource.whatsapp) return _whatsAppStickers(sound: sound);
     final (pack, created) = await _targetPack();
     if (!mounted) return;
     if (source == CreateSource.express) {
@@ -314,6 +318,21 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _tab = 0);
     _openPack(pack, justSavedId: savedId);
+  }
+
+  /// Stickers déjà dans WhatsApp : en choisir pour un pack, ou en ouvrir un
+  /// dans le studio (avec [sound] s'il a été choisi avant).
+  Future<void> _whatsAppStickers({PickedSound? sound}) async {
+    final r = await Navigator.of(context).push<WaStickersOutcome>(
+      MaterialPageRoute(
+        builder: (_) =>
+            WaStickersScreen(store: store, sounds: widget.sounds, sound: sound),
+      ),
+    );
+    if (r == null || !mounted) return;
+    setState(() => _tab = 0);
+    if (r.savedId == null) _snack(r.message, isSuccess: true);
+    unawaited(_openPack(r.pack, justSavedId: r.savedId));
   }
 
   Future<void> _express(StickerPack pack, bool created) async {
@@ -461,7 +480,9 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                 hasScrollBody: false,
                 child: _buildEmpty(bottom),
               )
-            else
+            else ...[
+              if (WaStickers.supported)
+                SliverToBoxAdapter(child: _buildWhatsAppCard()),
               SliverPadding(
                 padding: EdgeInsets.only(bottom: 16 + bottom),
                 sliver: SliverList.builder(
@@ -469,6 +490,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
                   itemBuilder: (_, i) => _buildPackCard(packs[i]),
                 ),
               ),
+            ],
           ],
         );
       },
@@ -490,7 +512,52 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
             icon: Icons.add_rounded,
             onPressed: () => _create(),
           ),
+          if (WaStickers.supported) ...[
+            const SizedBox(height: 12),
+            StickerButton(
+              label: context.l.waStickersMine,
+              icon: Icons.sync_rounded,
+              variant: StickerButtonVariant.secondary,
+              onPressed: _whatsAppStickers,
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  /// Entrée vers les stickers que l'utilisateur a déjà dans WhatsApp.
+  Widget _buildWhatsAppCard() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Material(
+        color: StikioColors.lavande,
+        borderRadius: BorderRadius.circular(StikioRadius.lg),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(StikioRadius.lg),
+          onTap: _whatsAppStickers,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            child: Row(
+              children: [
+                const Icon(Icons.sync_rounded, color: StikioColors.violet),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    context.l.waStickersMine,
+                    style: StikioTypography.bodyBold(context),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: StikioColors.encreDouce,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -1549,4 +1549,106 @@ class AppLocalizationsEn extends AppLocalizations {
   String waIosFailed(String error) {
     return 'Can’t send the pack to WhatsApp: $error';
   }
+
+  @override
+  String get waStickersPack => 'WhatsApp';
+
+  @override
+  String get waStickersTitle => 'WhatsApp stickers';
+
+  @override
+  String get waStickersMine => 'My WhatsApp stickers';
+
+  @override
+  String get waSync => 'Sync';
+
+  @override
+  String get waSyncIntro => 'Find your old stickers here.';
+
+  @override
+  String get waSyncWhy => 'Android asks for your permission, only once';
+
+  @override
+  String get waSyncHow =>
+      'The right folder opens by itself. Tap these two buttons, and you’re back here.';
+
+  @override
+  String get waSyncPrivacy =>
+      'Stikio reads your stickers, never your messages.';
+
+  @override
+  String get waSyncUseFolder => 'Use this folder';
+
+  @override
+  String get waSyncAllow => 'Allow';
+
+  @override
+  String get waTabRecent => 'Recent';
+
+  @override
+  String get waTabFavorites => 'Favorites';
+
+  @override
+  String get waTabPacks => 'Packs';
+
+  @override
+  String get waCreated => 'Created';
+
+  @override
+  String get waFavoritesIntro =>
+      'WhatsApp keeps your favorites list to itself. Share them to Stikio, one by one.';
+
+  @override
+  String get waShareOne => 'Just one sticker';
+
+  @override
+  String get waShareTitle => 'Share a sticker';
+
+  @override
+  String get waShareStep1 => 'Long-press the sticker, in a chat';
+
+  @override
+  String get waShareStep2 => 'The 3 dots, then Share';
+
+  @override
+  String get waShareStep3 => 'Stikio, sometimes behind “More”';
+
+  @override
+  String get waSelectAll => 'All';
+
+  @override
+  String get waSyncWrongFolder =>
+      'No stickers in this folder. Keep the one that opens by itself.';
+
+  @override
+  String get waSyncCancelled =>
+      'Stay on the folder that opens and tap “Use this folder”.';
+
+  @override
+  String get waSyncNone => 'No stickers here yet.';
+
+  @override
+  String get waSyncUnavailable => 'Your phone can’t open this folder.';
+
+  @override
+  String waSyncFailed(String error) {
+    return 'Can’t read your stickers: $error';
+  }
+
+  @override
+  String get waAddTo => 'Add to';
+
+  @override
+  String waAddCount(int count) {
+    return 'Add $count';
+  }
+
+  @override
+  String get waImporting => 'Adding stickers';
+
+  @override
+  String get waAlreadyHere => 'Already in Stikio';
+
+  @override
+  String get waClearSelection => 'Clear selection';
 }

@@ -86,6 +86,12 @@ class PackStore extends ChangeNotifier {
   StickerPack? get lastPack =>
       packById(lastPackId) ?? (packs.isEmpty ? null : packs.first);
 
+  /// Fichiers de WhatsApp déjà importés dans un pack.
+  Set<String> get importedOrigins => {
+    for (final p in packs)
+      for (final s in p.stickers) ?s.origin,
+  };
+
   int get totalStickers => packs.fold(0, (a, p) => a + p.stickers.length);
 
   String get defaultPublisher {
@@ -259,6 +265,7 @@ class PackStore extends ChangeNotifier {
     String? audioSourcePath,
     bool animated = false,
     bool persist = true,
+    String? origin,
   }) async {
     if (pack.isFull) {
       throw StateError(tr.packAlreadyFull(StickerPack.maxStickers));
@@ -283,6 +290,7 @@ class PackStore extends ChangeNotifier {
       audio: audioRel,
       sound: sound,
       animated: animated,
+      origin: origin,
     );
     pack.stickers.add(item);
     lastPackId = pack.identifier;
@@ -452,6 +460,7 @@ class PackStore extends ChangeNotifier {
       animated: newAnimated,
       // Un nouveau rendu remplace le fichier : il n'est plus « emballé ».
       wrapped: webp != null ? false : existing.wrapped,
+      origin: existing.origin,
     );
     await save(pack);
   }
@@ -503,6 +512,7 @@ class PackStore extends ChangeNotifier {
         sound: sound,
         animated: s.animated,
         wrapped: s.wrapped,
+        origin: s.origin,
       ),
     );
     if (persist) await save(to);
@@ -530,6 +540,16 @@ class PackStore extends ChangeNotifier {
     final item = pack.stickers.removeAt(oldIndex);
     pack.stickers.insert(newIndex.clamp(0, pack.stickers.length), item);
     await save(pack);
+  }
+
+  /// Retire un sticker ajouté sans avoir été enregistré (`persist: false`) :
+  /// pour WhatsApp le pack n'a pas changé, sa version d'images reste la même.
+  Future<void> discardUnsaved(StickerPack pack, StickerItem s) async {
+    pack.stickers.removeWhere((e) => e.id == s.id);
+    final img = fileOf(pack, s);
+    if (await img.exists()) await img.delete();
+    await _persist(); // une autre sauvegarde a pu l'écrire entre-temps
+    notifyListeners();
   }
 
   Future<void> removeSticker(StickerPack pack, StickerItem s) async {

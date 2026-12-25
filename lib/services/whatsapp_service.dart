@@ -2,6 +2,7 @@ import '../l10n/locale_controller.dart';
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -175,7 +176,11 @@ class WhatsAppService {
     'com.sonsticker/whatsapp',
   );
 
-  static bool get supported => Platform.isAndroid;
+  /// Tests : force la présence du canal Android.
+  @visibleForTesting
+  static bool? debugSupported;
+
+  static bool get supported => debugSupported ?? Platform.isAndroid;
 
   /// Dossier lu par le ContentProvider Android que WhatsApp interroge.
   static Future<String> stickerDirPath() async {

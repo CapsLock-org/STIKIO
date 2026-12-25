@@ -1557,4 +1557,106 @@ class AppLocalizationsFr extends AppLocalizations {
   String waIosFailed(String error) {
     return 'Impossible d’envoyer le pack à WhatsApp : $error';
   }
+
+  @override
+  String get waStickersPack => 'WhatsApp';
+
+  @override
+  String get waStickersTitle => 'Stickers WhatsApp';
+
+  @override
+  String get waStickersMine => 'Mes stickers WhatsApp';
+
+  @override
+  String get waSync => 'Synchroniser';
+
+  @override
+  String get waSyncIntro => 'Retrouve ici tes anciens stickers.';
+
+  @override
+  String get waSyncWhy => 'Android demande ton accord, une seule fois';
+
+  @override
+  String get waSyncHow =>
+      'Le bon dossier s’ouvre tout seul. Touche ces deux boutons, et tu reviens ici.';
+
+  @override
+  String get waSyncPrivacy => 'Stikio lit tes stickers, jamais tes messages.';
+
+  @override
+  String get waSyncUseFolder => 'Utiliser ce dossier';
+
+  @override
+  String get waSyncAllow => 'Autoriser';
+
+  @override
+  String get waTabRecent => 'Récents';
+
+  @override
+  String get waTabFavorites => 'Favoris';
+
+  @override
+  String get waTabPacks => 'Packs';
+
+  @override
+  String get waCreated => 'Créés';
+
+  @override
+  String get waFavoritesIntro =>
+      'WhatsApp garde ta liste de favoris pour lui. Partage-les à Stikio, un par un.';
+
+  @override
+  String get waShareOne => 'Un seul sticker';
+
+  @override
+  String get waShareTitle => 'Partager un sticker';
+
+  @override
+  String get waShareStep1 => 'Appui long sur le sticker, dans un chat';
+
+  @override
+  String get waShareStep2 => 'Les 3 points, puis Partager';
+
+  @override
+  String get waShareStep3 => 'Stikio, parfois derrière « Plus »';
+
+  @override
+  String get waSelectAll => 'Tout';
+
+  @override
+  String get waSyncWrongFolder =>
+      'Aucun sticker dans ce dossier. Garde celui qui s’ouvre tout seul.';
+
+  @override
+  String get waSyncCancelled =>
+      'Reste sur le dossier qui s’ouvre et touche « Utiliser ce dossier ».';
+
+  @override
+  String get waSyncNone => 'Aucun sticker ici pour l’instant.';
+
+  @override
+  String get waSyncUnavailable =>
+      'Ton téléphone ne permet pas d’ouvrir ce dossier.';
+
+  @override
+  String waSyncFailed(String error) {
+    return 'Impossible de lire tes stickers : $error';
+  }
+
+  @override
+  String get waAddTo => 'Ajouter à';
+
+  @override
+  String waAddCount(int count) {
+    return 'Ajouter $count';
+  }
+
+  @override
+  String get waImporting => 'Ajout des stickers';
+
+  @override
+  String get waAlreadyHere => 'Déjà dans Stikio';
+
+  @override
+  String get waClearSelection => 'Tout désélectionner';
 }

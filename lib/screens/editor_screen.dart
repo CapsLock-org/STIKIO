@@ -29,6 +29,7 @@ import '../widgets/emoji_picker_sheet.dart';
 import '../widgets/sound_browser.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/tool_ui.dart';
+import '../widgets/whatsapp_flow.dart';
 import '../onboarding/onboarding.dart';
 import '../onboarding/showcase_plan.dart';
 import '../onboarding/stikio_showcase.dart';
@@ -300,6 +301,13 @@ class _EditorScreenState extends State<EditorScreen>
 
   // Historique
   final List<_EditorSnapshot> _undoStack = [];
+
+  /// L'image a été touchée depuis l'ouverture (même annulé ensuite). Sinon, un
+  /// sticker existant garde son fichier : ajouter un son ne l'abîme pas.
+  bool _imageTouched = false;
+
+  /// Le fichier du sticker existant est accepté tel quel par WhatsApp.
+  bool _fileFits = false;
   final List<_EditorSnapshot> _redoStack = [];
 
   // Interface
@@ -347,6 +355,7 @@ class _EditorScreenState extends State<EditorScreen>
       final file = widget.store.fileOf(widget.pack, existing);
       if (await file.exists()) {
         final bytes = await file.readAsBytes();
+        _fileFits = PackValidator.imageFits(bytes);
         // Un sticker animé garde toutes ses images (sinon l'édition le figerait).
         final decoded = await StickerRenderer.decodeFrames(
           bytes,
@@ -367,20 +376,12 @@ class _EditorScreenState extends State<EditorScreen>
         });
         if (keepAnimation) _startVideoLoop();
       }
+      await _applyInitialSound();
       return;
     }
 
     // Le son choisi dans « Sons » passe avant celui de la vidéo.
-    final sound = widget.initialSound;
-    if (sound != null) {
-      await _setAudioSource(
-        sound.path,
-        label: sound.label,
-        kind: sound.kind,
-        savedId: sound.savedId,
-        keepAll: true,
-      );
-    }
+    await _applyInitialSound();
     final src = widget.source;
     if (src != null) await _applySource(src, record: false);
     if (!mounted) return;
@@ -392,6 +393,18 @@ class _EditorScreenState extends State<EditorScreen>
     }
     if (src != null && src.isPhoto) await _toggleAiCutout(auto: true);
     _startGuide();
+  }
+
+  Future<void> _applyInitialSound() async {
+    final sound = widget.initialSound;
+    if (sound == null) return;
+    await _setAudioSource(
+      sound.path,
+      label: sound.label,
+      kind: sound.kind,
+      savedId: sound.savedId,
+      keepAll: true,
+    );
   }
 
   /// Premier passage dans le studio : Image, Texte, Son, puis Ajouter.
@@ -472,6 +485,7 @@ class _EditorScreenState extends State<EditorScreen>
   );
 
   void _pushHistory() {
+    _imageTouched = true;
     _undoStack.add(_captureSnapshot());
     if (_undoStack.length > 25) _undoStack.removeAt(0);
     _redoStack.clear();
@@ -893,6 +907,7 @@ class _EditorScreenState extends State<EditorScreen>
   Future<void> _toggleMagicBgRemoval() async {
     final orig = _originalImage;
     if (orig == null) return;
+    _imageTouched = true;
     if (_bgRemoved) {
       setState(() {
         _image = orig;
@@ -1444,28 +1459,12 @@ class _EditorScreenState extends State<EditorScreen>
     );
     if (isAnimated && staticOthers > 0 && !othersAnimated) {
       if (!mounted) return;
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(ctx.l.animatedPack, style: StikioTypography.title(ctx)),
-          content: Text(
-            ctx.l.animatedPackBody(staticOthers, widget.pack.name),
-            style: StikioTypography.body(ctx),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.l.cancel),
-            ),
-            StickerButton(
-              label: ctx.l.continueLabel,
-              height: 44,
-              onPressed: () => Navigator.pop(ctx, true),
-            ),
-          ],
-        ),
+      final go = await confirmAnimatedPack(
+        context,
+        staticCount: staticOthers,
+        packName: widget.pack.name,
       );
-      if (go != true) return;
+      if (!go) return;
     }
 
     await _stopPreview();
@@ -1480,11 +1479,16 @@ class _EditorScreenState extends State<EditorScreen>
           ? null
           : (await _renderAudio() ?? _audioSrc);
 
-      // Polices des textes chargées avant le rendu (sinon police de secours).
-      await GoogleFonts.pendingFonts();
+      final existing = widget.editingSticker;
+      final keepFile = existing != null && _fileFits && !_imageTouched;
 
-      late final Uint8List webp;
-      if (isAnimated) {
+      // Polices des textes chargées avant le rendu (sinon police de secours).
+      if (!keepFile) await GoogleFonts.pendingFonts();
+
+      final Uint8List? webp;
+      if (keepFile) {
+        webp = null; // seul le son ou les emojis changent
+      } else if (isAnimated) {
         final frameCount = hasVideo ? _videoFrames.length : _motionFrames;
         final frameMs = hasVideo ? _videoFrameMs : _motionFrameMs;
         final pngFrames = <Uint8List>[];
@@ -1517,7 +1521,6 @@ class _EditorScreenState extends State<EditorScreen>
           ? const ['✨']
           : List<String>.from(_emojis);
 
-      final existing = widget.editingSticker;
       final String savedId;
       if (existing != null) {
         await widget.store.updateSticker(
@@ -1525,16 +1528,16 @@ class _EditorScreenState extends State<EditorScreen>
           existing,
           webp: webp,
           emojis: emojisToSave,
-          label: label,
+          label: keepFile ? null : label,
           audioSourcePath: audioToSave,
           removeAudio: audioToSave == null,
-          animated: isAnimated,
+          animated: keepFile ? null : isAnimated,
         );
         savedId = existing.id;
       } else {
         final added = await widget.store.addSticker(
           widget.pack,
-          webp: webp,
+          webp: webp!,
           emojis: emojisToSave,
           label: label,
           audioSourcePath: audioToSave,
@@ -2758,10 +2761,10 @@ class _EditorScreenState extends State<EditorScreen>
             min: -1,
             max: 1,
             valueText: formatSpeed(_videoSpeed),
-            onChanged: (v) => setState(
-              () =>
-                  _videoSpeed = v.abs() < 0.08 ? 1 : math.pow(2, v).toDouble(),
-            ),
+            onChanged: (v) => setState(() {
+              _imageTouched = true;
+              _videoSpeed = v.abs() < 0.08 ? 1 : math.pow(2, v).toDouble();
+            }),
             onChangeEnd: (_) {
               _startVideoLoop();
               _restartMotionPreview();

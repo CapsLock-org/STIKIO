@@ -22,11 +22,14 @@ import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/create_flow.dart';
 import '../widgets/emoji_picker_sheet.dart';
+import '../widgets/pack_picker.dart';
+import '../widgets/progress_dialog.dart';
 import '../widgets/sound_sticker_flow.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/tool_ui.dart';
 import '../widgets/whatsapp_flow.dart';
 import 'editor_screen.dart';
+import 'wa_stickers_screen.dart';
 
 enum _PackMenu { rename, reorder, addOther, share, check, delete }
 
@@ -186,6 +189,10 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
       await _batchCreate();
       return;
     }
+    if (source == CreateSource.whatsapp) {
+      await _fromWhatsApp();
+      return;
+    }
     final savedId = await createSticker(
       context,
       store: store,
@@ -195,6 +202,21 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
     );
     if (savedId == null || !mounted) return;
     await _afterSave(savedId);
+  }
+
+  /// Ajoute ici des stickers que l'utilisateur a déjà dans WhatsApp.
+  Future<void> _fromWhatsApp() async {
+    final r = await Navigator.of(context).push<WaStickersOutcome>(
+      MaterialPageRoute(
+        builder: (_) =>
+            WaStickersScreen(store: store, sounds: widget.sounds, pack: pack),
+      ),
+    );
+    if (r == null || !mounted) return;
+    if (r.savedId != null) return _afterSave(r.savedId);
+    // Pas d'envoi tout de suite : on leur ajoute souvent un son d'abord.
+    _snack(r.message, isSuccess: true);
+    await _refreshStatus();
   }
 
   Future<void> _edit(StickerItem s, {EditorTool? tool}) async {
@@ -571,7 +593,12 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _transfer(StickerItem s, {required bool move}) async {
-    final target = await _pickOtherPack(title: move ? tr.moveTo : tr.copyTo);
+    final target = await showPackPicker(
+      context,
+      store: store,
+      title: move ? tr.moveTo : tr.copyTo,
+      except: pack,
+    );
     if (target == null) return;
     final ok = move
         ? await store.moveSticker(s, from: pack, to: target)
@@ -582,71 +609,6 @@ class _PackScreenState extends State<PackScreen> with WidgetsBindingObserver {
           : tr.packIsFull(target.name),
       isSuccess: ok,
       isError: !ok,
-    );
-  }
-
-  Future<StickerPack?> _pickOtherPack({required String title}) {
-    final others = store.packs
-        .where((p) => p.identifier != pack.identifier)
-        .toList();
-    return showModalBottomSheet<StickerPack>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(ctx).height * 0.6,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Text(title, style: StikioTypography.subtitle(ctx)),
-              ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  children: [
-                    ListTile(
-                      leading: const Icon(
-                        Icons.create_new_folder_outlined,
-                        color: StikioColors.violet,
-                      ),
-                      title: Text(context.l.newPack),
-                      onTap: () async {
-                        final p = await store.createPack();
-                        if (ctx.mounted) Navigator.pop(ctx, p);
-                      },
-                    ),
-                    for (final p in others)
-                      ListTile(
-                        enabled: !p.isFull,
-                        leading: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: PackTrayThumb(store: store, pack: p),
-                        ),
-                        title: Text(
-                          p.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          p.isFull
-                              ? tr.full
-                              : '${p.stickers.length}/${StickerPack.maxStickers}',
-                        ),
-                        onTap: () => Navigator.pop(ctx, p),
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -1435,33 +1397,6 @@ class StickerTile extends StatelessWidget {
   }
 }
 
-/// Aperçu de l'icône d'un pack (icône générée ou 1er sticker).
-class PackTrayThumb extends StatelessWidget {
-  const PackTrayThumb({super.key, required this.store, required this.pack});
-  final PackStore store;
-  final StickerPack pack;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = pack.traySticker;
-    return Container(
-      decoration: BoxDecoration(
-        color: StikioColors.lavande,
-        borderRadius: BorderRadius.circular(StikioRadius.md),
-      ),
-      padding: const EdgeInsets.all(4),
-      child: s == null
-          ? const Center(child: StikioMark(size: 24))
-          : Image.file(
-              store.fileOf(pack, s),
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            ),
-    );
-  }
-}
-
 /// Options de « Plusieurs photos » avant de les choisir.
 Future<BatchOptions?> showBatchOptionsSheet(
   BuildContext context, {
@@ -1542,53 +1477,16 @@ Future<BatchResult?> runBatchWithProgress(
   required List<XFile> files,
   required BatchOptions options,
 }) async {
-  final progress = ValueNotifier<int>(0);
-  unawaited(
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          content: ValueListenableBuilder<int>(
-            valueListenable: progress,
-            builder: (_, done, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const StikioMark(size: 48),
-                const SizedBox(height: 16),
-                Text(
-                  ctx.l.creatingStickers,
-                  style: StikioTypography.bodyBold(ctx),
-                ),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: files.isEmpty ? null : done / files.length,
-                  color: StikioColors.violet,
-                  backgroundColor: StikioColors.lavande,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '$done / ${files.length}',
-                  style: StikioTypography.caption(ctx),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  try {
-    return await BatchCreator.createFromImages(
+  return runWithProgress(
+    context,
+    label: tr.creatingStickers,
+    total: files.length,
+    task: (progress) => BatchCreator.createFromImages(
       store: store,
       pack: pack,
       sources: [for (final f in files) f.readAsBytes],
       options: options,
       onProgress: (d, _) => progress.value = d,
-    );
-  } finally {
-    if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
-    progress.dispose();
-  }
+    ),
+  );
 }
