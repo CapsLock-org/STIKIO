@@ -147,7 +147,7 @@ class WhatsAppSoundInfo {
   final bool confirmed;
 
   bool get versionSupportsSounds =>
-      WhatsAppService.versionSupportsSounds(version);
+      confirmed || WhatsAppService.versionSupportsSounds(version, target);
 
   /// Les stickers sonores des packs Stikio y gardent leur son.
   bool get playsPackSounds => versionSupportsSounds && !blocked;
@@ -155,10 +155,14 @@ class WhatsAppSoundInfo {
 
 /// État d'un pack dans chaque WhatsApp installé.
 class PackWhatsAppStatus {
-  const PackWhatsAppStatus(this.addedIn);
+  const PackWhatsAppStatus(this.addedIn, {this.unknown = const {}});
 
   /// Clé = appli installée, valeur = pack déjà ajouté dans cette appli.
   final Map<WhatsAppTarget, bool> addedIn;
+
+  /// Applis installées qui n'ont pas répondu (mise à jour en cours…) : le pack
+  /// y est peut-être déjà.
+  final Set<WhatsAppTarget> unknown;
 
   static const empty = PackWhatsAppStatus({});
 
@@ -243,11 +247,17 @@ class WhatsAppService {
         {'id': identifier},
       );
       final map = <WhatsAppTarget, bool>{};
+      final unknown = <WhatsAppTarget>{};
       res?.forEach((k, v) {
         final t = WhatsAppTarget.fromPackage(k);
-        if (t != null) map[t] = v == true;
+        if (t == null) return;
+        if (v is bool) {
+          map[t] = v;
+        } else {
+          unknown.add(t);
+        }
       });
-      return PackWhatsAppStatus(map);
+      return PackWhatsAppStatus(map, unknown: unknown);
     } on PlatformException {
       return PackWhatsAppStatus.empty;
     }
@@ -278,10 +288,21 @@ class WhatsAppService {
   /// Première version de WhatsApp Android qui lit les sons des packs.
   static const String minSoundVersion = '2.26.48.10';
 
-  /// [version] (ex. « 2.26.47.82 ») lit-elle les sons des packs ?
-  static bool versionSupportsSounds(String? version) {
+  /// Avant elle, Business refuse les packs avec sons (WhatsApp/stickers#1185).
+  /// Même valeur dans WaSound.kt.
+  static const String minBusinessSoundVersion = '2.26.49.71';
+
+  /// [version] (ex. « 2.26.47.82 ») de [target] lit-elle les sons des packs ?
+  static bool versionSupportsSounds(
+    String? version, [
+    WhatsAppTarget target = WhatsAppTarget.consumer,
+  ]) {
     final a = _versionParts(version);
-    final b = _versionParts(minSoundVersion)!;
+    final b = _versionParts(
+      target == WhatsAppTarget.business
+          ? minBusinessSoundVersion
+          : minSoundVersion,
+    )!;
     if (a == null) return false;
     for (var i = 0; i < b.length; i++) {
       if (a[i] != b[i]) return a[i] > b[i];

@@ -499,17 +499,22 @@ object WaSound {
  * À qui le provider déclare les sons.
  *
  * WhatsApp 2.26.48.10+ les lit, les versions plus anciennes les ignorent.
- * Mais WhatsApp Business 2.26.48.77 refuse tout pack qui en contient
- * (WhatsApp/stickers#1163, 10 déc. 2026). Pour Business, les sons ne sont donc
+ * WhatsApp Business refusait tout pack qui en contient, corrigé en 2.26.49.71
+ * (WhatsApp/stickers#1185). Avant cette version, les sons ne lui sont donc
  * déclarés que pendant un ajout lancé depuis Stikio, ou après un ajout réussi
- * avec sons sur la même version. Un refus constaté coupe les sons pour cette
- * version de l'appli, et l'ajout est refait sans eux (voir whatsapp_flow.dart).
+ * avec sons sur la même version. À partir d'elle, toujours : sinon Business
+ * relirait le pack sans ses sons après chacune de ses mises à jour. Un refus
+ * constaté coupe les sons pour cette version de l'appli, et l'ajout est refait
+ * sans eux (voir whatsapp_flow.dart).
  */
 object WaSoundPolicy {
     const val WHATSAPP = "com.whatsapp"
     const val BUSINESS = "com.whatsapp.w4b"
     private const val PREFS = "wa_sound_policy"
     private const val PROBE_MS = 3 * 60_000L
+
+    /** Première version de Business qui accepte les sons (même valeur dans whatsapp_service.dart). */
+    private val BUSINESS_SOUNDS = intArrayOf(2, 26, 49, 71)
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -537,9 +542,18 @@ object WaSoundPolicy {
     fun allows(ctx: Context, caller: String?): Boolean {
         if (caller != WHATSAPP && caller != BUSINESS) return true
         if (isBlocked(ctx, caller)) return false
-        if (caller == WHATSAPP) return true
+        if (caller == WHATSAPP || businessReadsSounds(versionName(ctx, caller))) return true
         val since = System.currentTimeMillis() - prefs(ctx).getLong("probe_$caller", 0L)
         return isConfirmed(ctx, caller) || since in 0..PROBE_MS
+    }
+
+    private fun businessReadsSounds(version: String?): Boolean {
+        val v = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\.(\\d+))?").find(version?.trim().orEmpty()) ?: return false
+        for ((i, min) in BUSINESS_SOUNDS.withIndex()) {
+            val n = v.groupValues[i + 1].toIntOrNull() ?: 0
+            if (n != min) return n > min
+        }
+        return true
     }
 
     fun markServed(ctx: Context, caller: String) {

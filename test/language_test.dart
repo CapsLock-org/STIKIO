@@ -10,6 +10,7 @@ void main() {
     final en = lookupAppLocalizations(const Locale('en'));
     expect(fr.createSticker, 'Créer un sticker');
     expect(en.createSticker, 'Create a sticker');
+    expect(fr.stickerCount(0), '0 sticker');
     expect(fr.stickerCount(2), '2 stickers');
     expect(en.stickerCount(1), '1 sticker');
   });

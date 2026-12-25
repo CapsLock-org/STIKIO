@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:stikio/models/sticker_models.dart';
+import 'package:stikio/services/pack_store.dart';
 import 'package:stikio/services/whatsapp_service.dart';
 
 void main() {
@@ -25,6 +29,30 @@ void main() {
       expect(WhatsAppService.versionSupportsSounds(null), isFalse);
       expect(WhatsAppService.versionSupportsSounds(''), isFalse);
       expect(WhatsAppService.versionSupportsSounds('inconnue'), isFalse);
+    });
+
+    test('Business : seulement à partir de 2.26.49.71', () {
+      bool ok(String v) =>
+          WhatsAppService.versionSupportsSounds(v, WhatsAppTarget.business);
+      expect(ok('2.26.48.77'), isFalse);
+      expect(ok('2.26.49.70'), isFalse);
+      expect(ok('2.26.49.71'), isTrue);
+      expect(ok('2.26.49.78'), isTrue);
+      expect(ok('2.27.1.3'), isTrue);
+      expect(ok(''), isFalse);
+    });
+
+    test('Business plus ancien : seulement si un ajout avec sons a réussi', () {
+      WhatsAppSoundInfo info({bool confirmed = false, bool blocked = false}) =>
+          WhatsAppSoundInfo(
+            target: WhatsAppTarget.business,
+            version: '2.26.48.77',
+            confirmed: confirmed,
+            blocked: blocked,
+          );
+      expect(info().playsPackSounds, isFalse);
+      expect(info(confirmed: true).playsPackSounds, isTrue);
+      expect(info(confirmed: true, blocked: true).playsPackSounds, isFalse);
     });
 
     test('une version bloquée ne joue pas les sons', () {
@@ -115,5 +143,71 @@ void main() {
       expect(t.audio, 'audio/x.m4a');
       expect(t.withSound(null).sound, isNull);
     });
+  });
+
+  group('relecture des packs par WhatsApp', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('com.sonsticker/whatsapp');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    late Directory tmp;
+    var business = '2.26.49.78';
+
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('stikio_wa');
+      business = '2.26.49.78';
+      WhatsAppService.debugSupported = true;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        return switch (call.method) {
+          'getStickerDir' => tmp.path,
+          'whatsAppSoundInfo' => {
+            'com.whatsapp.w4b': {'version': business},
+          },
+          _ => null,
+        };
+      });
+    });
+    tearDown(() {
+      WhatsAppService.debugSupported = null;
+      messenger.setMockMethodCallHandler(channel, null);
+      tmp.deleteSync(recursive: true);
+    });
+
+    /// Stikio 1.0.0 : Business déjà vu à cette version, pas de `soundRules`.
+    void
+    writeOldContents() => File('${tmp.path}/contents.json').writeAsStringSync(
+      '{"version":2,"seenWhatsApp":{"com.whatsapp.w4b":"$business"},"packs":['
+      '{"identifier":"son","name":"A","publisher":"S","imageDataVersion":"4",'
+      '"stickers":[{"id":"a","file":"a.webp","sound":"a.opus"}]},'
+      '{"identifier":"muet","name":"B","publisher":"S","imageDataVersion":"7",'
+      '"stickers":[{"id":"b","file":"b.webp"}]}]}',
+    );
+
+    Future<List<int>> launch() async {
+      final store = PackStore();
+      await store.init();
+      await store.syncWhatsAppVersions();
+      return [for (final p in store.packs) p.imageDataVersion];
+    }
+
+    test('mise à jour de Stikio : une seule fois, packs sonores', () async {
+      writeOldContents();
+      expect(await launch(), [5, 7]);
+      expect(await launch(), [5, 7]);
+      business = '2.26.50.3'; // Business se met à jour.
+      expect(await launch(), [6, 7]);
+      expect(await launch(), [6, 7]);
+    });
+
+    test(
+      'Business trop ancien : relu seulement quand il lit les sons',
+      () async {
+        business = '2.26.48.77';
+        writeOldContents();
+        expect(await launch(), [4, 7]);
+        business = '2.26.49.71';
+        expect(await launch(), [5, 7]);
+      },
+    );
   });
 }

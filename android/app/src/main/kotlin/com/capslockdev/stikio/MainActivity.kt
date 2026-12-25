@@ -653,7 +653,7 @@ class MainActivity : FlutterActivity() {
         val launch: Intent = when {
             pkg != null -> intent.setPackage(pkg)
             else -> {
-                val missing = installed.filter { !isWhitelistedIn(it, id) }
+                val missing = installed.filter { isWhitelistedIn(it, id) != true }
                 when (missing.size) {
                     0 -> {
                         result.success(mapOf("added" to false, "error" to "already_added"))
@@ -855,8 +855,9 @@ class MainActivity : FlutterActivity() {
      * Le pack est-il déjà ajouté dans [whatsappPackage] ?
      * WhatsApp attend authority / identifier en paramètres de requête
      * (cf. WhitelistCheck.java de l'exemple officiel), pas en selectionArgs.
+     * null : WhatsApp n'a pas répondu (en cours de mise à jour par exemple).
      */
-    private fun isWhitelistedIn(whatsappPackage: String, identifier: String): Boolean {
+    private fun isWhitelistedIn(whatsappPackage: String, identifier: String): Boolean? {
         val providerAuthority = "$whatsappPackage.provider.sticker_whitelist_check"
         return try {
             packageManager.resolveContentProvider(providerAuthority, PackageManager.GET_META_DATA)
@@ -871,9 +872,9 @@ class MainActivity : FlutterActivity() {
             contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 cursor.moveToFirst() &&
                     cursor.getInt(cursor.getColumnIndexOrThrow("result")) == 1
-            } ?: false
+            }
         } catch (_: Exception) {
-            false
+            null
         }
     }
 

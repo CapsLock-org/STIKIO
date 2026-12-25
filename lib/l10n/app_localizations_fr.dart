@@ -66,6 +66,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$count stickers',
       one: '1 sticker',
+      zero: '0 sticker',
     );
     return '$_temp0';
   }
@@ -758,6 +759,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$count stickers',
       one: '1 sticker',
+      zero: '0 sticker',
     );
     return '$_temp0';
   }
@@ -769,6 +771,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other: '$count stickers',
       one: '1 sticker',
+      zero: '0 sticker',
     );
     return '$_temp0, ici et dans WhatsApp.';
   }

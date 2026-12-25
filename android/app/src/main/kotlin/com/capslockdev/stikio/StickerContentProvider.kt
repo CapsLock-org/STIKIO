@@ -20,6 +20,7 @@ import java.io.File
  *
  * Disque (écrit par PackStore côté Dart) :
  *   filesDir/sticker_data/contents.json             → { "packs": [ … ] }
+ *   filesDir/sticker_data/contents.bak.json         → copie, lue si l'autre est illisible
  *   filesDir/sticker_data/<identifier>/tray.png     → icône
  *   filesDir/sticker_data/<identifier>/s_*.webp     → stickers
  *   filesDir/sticker_data/<identifier>/snd_*.opus   → sons au format WhatsApp
@@ -62,6 +63,7 @@ class StickerContentProvider : ContentProvider() {
 
         private const val TAG = "StickerContentProvider"
         private const val CONTENTS_JSON = "contents.json"
+        private const val BACKUP_JSON = "contents.bak.json"
         private const val LEGACY_PACK_JSON = "pack.json"
         const val STICKER_DIR_NAME = "sticker_data"
 
@@ -170,30 +172,31 @@ class StickerContentProvider : ContentProvider() {
 
     private fun loadPacks(): List<Pack> {
         val root = stickerDir(requireNotNull(context))
-        val contents = File(root, CONTENTS_JSON)
-        return try {
-            when {
-                contents.exists() -> {
-                    val arr = JSONObject(contents.readText()).optJSONArray("packs")
-                    val out = mutableListOf<Pack>()
-                    if (arr != null) {
-                        for (i in 0 until arr.length()) {
-                            val o = arr.getJSONObject(i)
-                            val id = o.getString("identifier")
-                            parsePack(o, File(root, id))?.let { out.add(it) }
-                        }
-                    }
-                    out
-                }
-                File(root, LEGACY_PACK_JSON).exists() -> {
-                    val o = JSONObject(File(root, LEGACY_PACK_JSON).readText())
-                    listOfNotNull(parsePack(o, root))
-                }
-                else -> emptyList()
+        // Une liste vide ferait croire à WhatsApp que ses packs n'existent plus.
+        for (name in arrayOf(CONTENTS_JSON, BACKUP_JSON)) {
+            val file = File(root, name)
+            if (!file.exists()) continue
+            try {
+                return parseContents(file, root)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to read $name", e)
             }
+        }
+        val legacy = File(root, LEGACY_PACK_JSON)
+        if (!legacy.exists()) return emptyList()
+        return try {
+            listOfNotNull(parsePack(JSONObject(legacy.readText()), root))
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to read sticker packs", e)
+            Log.e(TAG, "Failed to read $LEGACY_PACK_JSON", e)
             emptyList()
+        }
+    }
+
+    private fun parseContents(file: File, root: File): List<Pack> {
+        val arr = JSONObject(file.readText()).optJSONArray("packs") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.getJSONObject(i)
+            parsePack(o, File(root, o.getString("identifier")))
         }
     }
 
@@ -286,6 +289,11 @@ class StickerContentProvider : ContentProvider() {
         var served = false
         loadPacks().firstOrNull { it.identifier == identifier }?.let { pack ->
             for (sticker in pack.stickers) {
+                // Un seul fichier manquant et WhatsApp refuse toute la mise à jour.
+                if (!File(pack.dir, sticker.file).exists()) {
+                    Log.e(TAG, "Missing sticker file: ${sticker.file}")
+                    continue
+                }
                 val sound = sticker.sound?.takeIf { withSounds && WaSound.isServable(File(pack.dir, it)) }
                 if (sound != null) served = true
                 cursor.addRow(

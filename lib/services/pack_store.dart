@@ -3,6 +3,7 @@ import '../l10n/locale_controller.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 
@@ -51,7 +52,21 @@ class PackStore extends ChangeNotifier {
   /// Version de chaque WhatsApp vue au dernier lancement (paquet → version).
   Map<String, String> _seenWhatsApp = {};
 
+  /// À augmenter quand Stikio change les WhatsApp à qui il donne les sons : les
+  /// packs sonores sont alors relus une fois.
+  /// 2 : Business 2.26.49.71+, qui avait perdu les sons en se mettant à jour.
+  static const int _soundRules = 2;
+  int _seenSoundRules = 0;
+
+  /// Plus grand N des packs « Mon pack N » supprimés : WhatsApp garde sa copie,
+  /// un nouveau pack du même nom y passerait pour un doublon.
+  int _retiredNumber = 0;
+
   File get _contentsFile => File('${root.path}/contents.json');
+
+  /// Copie de la dernière sauvegarde, aussi lue par le ContentProvider. Sans
+  /// elle, une liste illisible ferait oublier à Stikio les packs de WhatsApp.
+  File get _backupFile => File('${root.path}/contents.bak.json');
 
   Directory dirOf(StickerPack p) => Directory('${root.path}/${p.identifier}');
 
@@ -114,30 +129,38 @@ class PackStore extends ChangeNotifier {
     root = Directory(await WhatsAppService.stickerDirPath());
     await root.create(recursive: true);
 
-    if (await _contentsFile.exists()) {
-      try {
-        final j = Map<String, dynamic>.from(
-          jsonDecode(await _contentsFile.readAsString()) as Map,
-        );
-        packs
-          ..clear()
-          ..addAll(
-            ((j['packs'] as List?) ?? const []).map(
-              (e) => StickerPack.fromJson(Map<String, dynamic>.from(e as Map)),
-            ),
-          );
-        lastPackId = j['lastPackId'] as String?;
-        _preferredWhatsApp = j['preferredWhatsApp'] as String?;
-        final seen = j['seenWhatsApp'];
-        if (seen is Map) {
-          _seenWhatsApp = seen.map((k, v) => MapEntry('$k', '$v'));
-        }
-      } catch (_) {
-        // Fichier illisible : on garde une liste vide sans écraser le disque
-        // tant que l'utilisateur ne modifie rien.
-      }
-    }
+    // Rien de lisible : on garde une liste vide sans écraser le disque tant que
+    // l'utilisateur ne modifie rien.
+    if (!await _load(_contentsFile)) await _load(_backupFile);
     await _migrateLegacySinglePack();
+  }
+
+  Future<bool> _load(File file) async {
+    if (!await file.exists()) return false;
+    try {
+      final j = Map<String, dynamic>.from(
+        jsonDecode(await file.readAsString()) as Map,
+      );
+      final loaded = [
+        for (final e in (j['packs'] as List?) ?? const [])
+          StickerPack.fromJson(Map<String, dynamic>.from(e as Map)),
+      ];
+      packs
+        ..clear()
+        ..addAll(loaded);
+      lastPackId = j['lastPackId'] as String?;
+      _preferredWhatsApp = j['preferredWhatsApp'] as String?;
+      _seenSoundRules = (j['soundRules'] as num?)?.toInt() ?? 0;
+      _retiredNumber = (j['retiredNumber'] as num?)?.toInt() ?? 0;
+      final seen = j['seenWhatsApp'];
+      if (seen is Map) {
+        _seenWhatsApp = seen.map((k, v) => MapEntry('$k', '$v'));
+      }
+      return true;
+    } catch (e) {
+      debugPrint('${file.path} illisible : $e');
+      return false;
+    }
   }
 
   /// Version 1 de Stikio : un seul pack, fichiers à la racine + pack.json.
@@ -198,8 +221,8 @@ class PackStore extends ChangeNotifier {
     final p = StickerPack(
       identifier: 'pack_${_newId()}',
       name: (name == null || name.trim().isEmpty)
-          ? 'Mon pack ${packs.length + 1}'
-          : name.trim(),
+          ? _autoName()
+          : freeName(name.trim()),
       publisher: (publisher == null || publisher.trim().isEmpty)
           ? defaultPublisher
           : publisher.trim(),
@@ -212,12 +235,46 @@ class PackStore extends ChangeNotifier {
     return p;
   }
 
+  static final RegExp _numbered = RegExp(r'^(.*\S) (\d{1,6})$');
+  static final RegExp _auto = RegExp(r'^Mon pack (\d{1,6})$');
+
+  static int _autoNumber(String name) =>
+      int.parse(_auto.firstMatch(name)?.group(1) ?? '0');
+
+  String _autoName() {
+    var n = _retiredNumber;
+    for (final p in packs) {
+      n = max(n, _autoNumber(p.name));
+    }
+    return 'Mon pack ${n + 1}';
+  }
+
+  /// [name] s'il est libre, sinon le numéro suivant : « Amis 2 », « Amis 3 »…
+  /// Deux packs du même nom sont impossibles à distinguer dans WhatsApp.
+  String freeName(String name) {
+    final taken = {for (final p in packs) p.name};
+    if (!taken.contains(name)) return name;
+    final numbered = _numbered.firstMatch(name);
+    final base = numbered?.group(1) ?? name;
+    var n = int.parse(numbered?.group(2) ?? '1') + 1;
+    while (taken.contains('$base $n')) {
+      n++;
+    }
+    return '$base $n';
+  }
+
   /// Pack de destination pour un nouveau sticker : le dernier utilisé s'il a
-  /// encore de la place, sinon un nouveau pack.
+  /// encore de la place, sinon sa suite (« Amis » plein → « Amis 2 »).
   Future<StickerPack> packForNewSticker() async {
     final last = lastPack;
-    if (last != null && !last.isFull) return last;
-    return createPack();
+    if (last == null) return createPack();
+    if (!last.isFull) return last;
+    String base(StickerPack p) =>
+        _numbered.firstMatch(p.name)?.group(1) ?? p.name;
+    for (final p in packs) {
+      if (!p.isFull && base(p) == base(last)) return p;
+    }
+    return createPack(name: last.name, publisher: last.publisher);
   }
 
   Future<void> updatePackInfo(
@@ -235,9 +292,12 @@ class PackStore extends ChangeNotifier {
     if (lastPackId == p.identifier) {
       lastPackId = packs.isEmpty ? null : packs.first.identifier;
     }
+    if (p.stickers.isNotEmpty) {
+      _retiredNumber = max(_retiredNumber, _autoNumber(p.name));
+    }
+    await _persist();
     final d = dirOf(p);
     if (await d.exists()) await d.delete(recursive: true);
-    await _persist();
     notifyListeners();
     unawaited(WhatsAppService.notifyPacksChanged());
   }
@@ -273,7 +333,7 @@ class PackStore extends ChangeNotifier {
     final id = _newId();
     final fileName = 's_$id.webp';
     await dirOf(pack).create(recursive: true);
-    await File('${dirOf(pack).path}/$fileName').writeAsBytes(webp, flush: true);
+    await _writeFile(File('${dirOf(pack).path}/$fileName'), webp);
 
     final audioRel = audioSourcePath == null
         ? null
@@ -334,11 +394,6 @@ class PackStore extends ChangeNotifier {
     }
   }
 
-  Future<void> _deleteWaSound(StickerPack pack, StickerItem s) async {
-    final f = waSoundOf(pack, s);
-    if (f != null) await f.delete();
-  }
-
   /// Prépare le son WhatsApp des stickers qui n'en ont pas encore (packs
   /// créés avant l'API des sons, fichier perdu). Renvoie vrai si un son a
   /// été ajouté.
@@ -381,13 +436,16 @@ class PackStore extends ChangeNotifier {
     final now = {
       for (final e in infos.entries) e.key.packageName: e.value.version ?? '',
     };
-    if (mapEquals(now, _seenWhatsApp)) return;
+    final newRules = _seenSoundRules != _soundRules;
+    if (mapEquals(now, _seenWhatsApp) && !newRules) return;
     final upgraded = infos.entries.any(
       (e) =>
           e.value.versionSupportsSounds &&
-          _seenWhatsApp[e.key.packageName] != now[e.key.packageName],
+          (newRules ||
+              _seenWhatsApp[e.key.packageName] != now[e.key.packageName]),
     );
     _seenWhatsApp = now;
+    _seenSoundRules = _soundRules;
     if (upgraded) {
       for (final p in packs) {
         if (p.stickers.any((s) => s.sound != null)) p.imageDataVersion++;
@@ -430,21 +488,20 @@ class PackStore extends ChangeNotifier {
     if (idx == -1) return;
 
     if (webp != null) {
-      await fileOf(pack, existing).writeAsBytes(webp, flush: true);
+      await _writeFile(fileOf(pack, existing), webp);
     }
 
     String? audioRel = existing.audio;
     String? sound = existing.sound;
     final currentAudio = audioOf(pack, existing);
+    final replaced = <File?>[];
     if (removeAudio) {
-      if (currentAudio != null) await currentAudio.delete();
-      await _deleteWaSound(pack, existing);
+      replaced.addAll([currentAudio, waSoundOf(pack, existing)]);
       audioRel = null;
       sound = null;
     } else if (audioSourcePath != null &&
         audioSourcePath != currentAudio?.path) {
-      if (currentAudio != null) await currentAudio.delete();
-      await _deleteWaSound(pack, existing);
+      replaced.addAll([currentAudio, waSoundOf(pack, existing)]);
       audioRel = await _importAudio(pack, existing.id, audioSourcePath);
       sound = await _prepareWaSound(pack, existing.id, audioRel);
     }
@@ -463,6 +520,7 @@ class PackStore extends ChangeNotifier {
       origin: existing.origin,
     );
     await save(pack);
+    await _deleteFiles(replaced);
   }
 
   Future<void> setEmojis(
@@ -546,21 +604,24 @@ class PackStore extends ChangeNotifier {
   /// pour WhatsApp le pack n'a pas changé, sa version d'images reste la même.
   Future<void> discardUnsaved(StickerPack pack, StickerItem s) async {
     pack.stickers.removeWhere((e) => e.id == s.id);
-    final img = fileOf(pack, s);
-    if (await img.exists()) await img.delete();
     await _persist(); // une autre sauvegarde a pu l'écrire entre-temps
+    await _deleteFiles([fileOf(pack, s)]);
     notifyListeners();
   }
 
   Future<void> removeSticker(StickerPack pack, StickerItem s) async {
     pack.stickers.removeWhere((e) => e.id == s.id);
     if (pack.trayStickerId == s.id) pack.trayStickerId = null;
-    final img = fileOf(pack, s);
-    if (await img.exists()) await img.delete();
-    final audio = audioOf(pack, s);
-    if (audio != null) await audio.delete();
-    await _deleteWaSound(pack, s);
     await save(pack);
+    await _deleteFiles([fileOf(pack, s), audioOf(pack, s), waSoundOf(pack, s)]);
+  }
+
+  /// À appeler après la sauvegarde : WhatsApp refuse tout le pack s'il y manque
+  /// un fichier encore déclaré.
+  Future<void> _deleteFiles(Iterable<File?> files) async {
+    for (final f in files) {
+      if (f != null && await f.exists()) await f.delete();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -568,16 +629,18 @@ class PackStore extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Normalise le pack pour WhatsApp, régénère l'icône et écrit contents.json.
-  /// La version d'images est incrémentée pour que WhatsApp recharge les fichiers.
-  Future<void> save(StickerPack pack) async {
-    pack.imageDataVersion++;
+  /// La version d'images est incrémentée pour que WhatsApp recharge les fichiers,
+  /// en dernier : une autre sauvegarde ne doit pas l'annoncer avant que tout
+  /// soit prêt, WhatsApp ne relirait plus la suite.
+  Future<void> save(StickerPack pack) => _saves.run(() async {
     await ensureWhatsAppSounds(pack);
     await _normalizeAnimation(pack);
     await _writeTray(pack);
+    pack.imageDataVersion++;
     await _persist();
     notifyListeners();
     unawaited(WhatsAppService.notifyPacksChanged());
-  }
+  });
 
   /// WhatsApp refuse un pack qui mélange statique et animé :
   /// - s'il contient au moins un vrai sticker animé, les statiques sont
@@ -585,23 +648,20 @@ class PackStore extends ChangeNotifier {
   /// - sinon, les stickers emballés redeviennent statiques (≤ 100 Ko).
   Future<void> _normalizeAnimation(StickerPack pack) async {
     final needsAnimated = pack.stickers.any((s) => s.isTrulyAnimated);
-    for (final s in pack.stickers) {
+    for (final s in List<StickerItem>.from(pack.stickers)) {
       final f = fileOf(pack, s);
       if (!await f.exists()) continue;
       if (needsAnimated && !s.animated) {
         final bytes = await f.readAsBytes();
         if (!WebpAnimator.isAnimatedWebp(bytes)) {
-          await f.writeAsBytes(
-            WebpAnimator.wrapStaticAsAnimated(bytes),
-            flush: true,
-          );
+          await _writeFile(f, WebpAnimator.wrapStaticAsAnimated(bytes));
         }
         s
           ..animated = true
           ..wrapped = true;
       } else if (!needsAnimated && s.wrapped) {
         final bytes = await f.readAsBytes();
-        await f.writeAsBytes(WebpAnimator.unwrapFirstFrame(bytes), flush: true);
+        await _writeFile(f, WebpAnimator.unwrapFirstFrame(bytes));
         s
           ..animated = false
           ..wrapped = false;
@@ -621,28 +681,64 @@ class PackStore extends ChangeNotifier {
     if (!await src.exists()) return;
     try {
       final png = await StickerRenderer.trayPng(await src.readAsBytes());
-      await tray.writeAsBytes(png, flush: true);
+      await _writeFile(tray, png);
     } catch (e) {
       debugPrint('Icône du pack impossible : $e');
     }
   }
 
-  /// Écriture atomique : le ContentProvider ne lit jamais un JSON à moitié écrit.
-  Future<void> _persist() async {
-    final tmp = File('${_contentsFile.path}.tmp');
-    await tmp.writeAsString(
+  /// Écriture atomique : le ContentProvider ne lit jamais un fichier à moitié
+  /// écrit.
+  static Future<void> _writeFile(File file, List<int> bytes) async {
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    await tmp.rename(file.path);
+  }
+
+  /// Les sauvegardes passent par les mêmes fichiers temporaires : une à la fois.
+  final _saves = _Queue();
+  final _writes = _Queue();
+
+  Future<void> _persist() => _writes.run(_writeContents);
+
+  Future<void> _writeContents() async {
+    final bytes = utf8.encode(
       jsonEncode({
         'version': 2,
         'lastPackId': lastPackId,
         'preferredWhatsApp': _preferredWhatsApp,
         if (_seenWhatsApp.isNotEmpty) 'seenWhatsApp': _seenWhatsApp,
+        if (_seenSoundRules > 0) 'soundRules': _seenSoundRules,
+        if (_retiredNumber > 0) 'retiredNumber': _retiredNumber,
         'packs': packs.map((p) => p.toJson()).toList(),
       }),
-      flush: true,
     );
-    await tmp.rename(_contentsFile.path);
+    await _writeFile(_contentsFile, bytes);
+    try {
+      await _writeFile(_backupFile, bytes);
+    } catch (e) {
+      debugPrint('Copie de secours impossible : $e');
+    }
   }
 
   /// Sauvegarde groupée après un import en lot (une seule réécriture).
   Future<void> commitBatch(StickerPack pack) => save(pack);
+}
+
+/// Lance les tâches l'une après l'autre. Une tâche ratée ne bloque pas la suite.
+class _Queue {
+  Future<void>? _last;
+
+  Future<void> run(Future<void> Function() job) async {
+    final before = _last;
+    final done = Completer<void>();
+    _last = done.future;
+    try {
+      if (before != null) await before;
+      await job();
+    } finally {
+      if (identical(_last, done.future)) _last = null;
+      done.complete();
+    }
+  }
 }

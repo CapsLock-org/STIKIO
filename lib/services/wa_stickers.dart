@@ -389,16 +389,6 @@ class WaStickerImport {
   }
 
   /// [base] s'il est libre, sinon le numéro suivant : « WhatsApp 2 », « WhatsApp 3 »…
-  static String nextPackName(PackStore store, [String? base]) {
-    final name = base ?? tr.waStickersPack;
-    final taken = {for (final p in store.packs) p.name};
-    if (!taken.contains(name)) return name;
-    final numbered = RegExp(r'^(.*\S) (\d{1,6})$').firstMatch(name);
-    final root = numbered?.group(1) ?? name;
-    var n = int.parse(numbered?.group(2) ?? '1') + 1;
-    while (taken.contains('$root $n')) {
-      n++;
-    }
-    return '$root $n';
-  }
+  static String nextPackName(PackStore store, [String? base]) =>
+      store.freeName(base ?? tr.waStickersPack);
 }

@@ -197,7 +197,7 @@ abstract class AppLocalizations {
   /// No description provided for @stickerCount.
   ///
   /// In fr, this message translates to:
-  /// **'{count, plural, =1{1 sticker} other{{count} stickers}}'**
+  /// **'{count, plural, =0{0 sticker} =1{1 sticker} other{{count} stickers}}'**
   String stickerCount(int count);
 
   /// No description provided for @stickerCountAnimated.
@@ -1331,13 +1331,13 @@ abstract class AppLocalizations {
   /// No description provided for @deletePackDetail.
   ///
   /// In fr, this message translates to:
-  /// **'{count, plural, =1{1 sticker} other{{count} stickers}}'**
+  /// **'{count, plural, =0{0 sticker} =1{1 sticker} other{{count} stickers}}'**
   String deletePackDetail(int count);
 
   /// No description provided for @deletePackDetailWa.
   ///
   /// In fr, this message translates to:
-  /// **'{count, plural, =1{1 sticker} other{{count} stickers}}, ici et dans WhatsApp.'**
+  /// **'{count, plural, =0{0 sticker} =1{1 sticker} other{{count} stickers}}, ici et dans WhatsApp.'**
   String deletePackDetailWa(int count);
 
   /// No description provided for @stickerAnimated.

@@ -38,7 +38,7 @@ Le fichier à envoyer est `build/app/outputs/bundle/release/app-release.aab`.
    - un Android 14 ou 15 ;
    - un petit écran ;
    - un téléphone sans WhatsApp Business.
-9. **WhatsApp Business 2.26.48.77 refuse les sons** des packs (WhatsApp classique les accepte). Stikio le signale déjà à l'utilisateur. Il faut revérifier avec la prochaine version de Business.
+9. **WhatsApp Business refuse les sons avant 2.26.49.71** ([WhatsApp/stickers#1185](https://github.com/WhatsApp/stickers/issues/1185)). Stikio 1.0.0 (2) ne redonne pas les sons à Business après une mise à jour de Business : le pack relu devient muet. Corrigé dans le code Android (`WaSoundPolicy`), donc à livrer par une nouvelle version du Play Store. Pas par un patch Shorebird : il ne change que le Dart, et la relecture unique des packs serait consommée sans le correctif.
 10. **Commiter le travail en cours** avant de construire la version envoyée.
 
 ## Fiche « Sécurité des données » : réponses

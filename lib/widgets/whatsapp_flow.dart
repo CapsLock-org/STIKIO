@@ -292,7 +292,8 @@ Future<void> syncPackAfterSave(
     return;
   }
 
-  if (_autoAddDeclined.contains(pack.identifier)) {
+  // Sans réponse de WhatsApp, on ne propose pas un pack qu'il a peut-être déjà.
+  if (status.unknown.isNotEmpty || _autoAddDeclined.contains(pack.identifier)) {
     if (!quietIfSynced) snack(tr.saved);
     return;
   }

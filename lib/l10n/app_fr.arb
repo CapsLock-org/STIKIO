@@ -26,7 +26,7 @@
   "createSticker": "Créer un sticker",
   "open": "Ouvrir",
   "add": "Ajouter",
-  "stickerCount": "{count, plural, =1{1 sticker} other{{count} stickers}}",
+  "stickerCount": "{count, plural, =0{0 sticker} =1{1 sticker} other{{count} stickers}}",
   "@stickerCount": {
     "placeholders": {
       "count": {
@@ -501,7 +501,7 @@
       }
     }
   },
-  "deletePackDetail": "{count, plural, =1{1 sticker} other{{count} stickers}}",
+  "deletePackDetail": "{count, plural, =0{0 sticker} =1{1 sticker} other{{count} stickers}}",
   "@deletePackDetail": {
     "placeholders": {
       "count": {
@@ -509,7 +509,7 @@
       }
     }
   },
-  "deletePackDetailWa": "{count, plural, =1{1 sticker} other{{count} stickers}}, ici et dans WhatsApp.",
+  "deletePackDetailWa": "{count, plural, =0{0 sticker} =1{1 sticker} other{{count} stickers}}, ici et dans WhatsApp.",
   "@deletePackDetailWa": {
     "placeholders": {
       "count": {
