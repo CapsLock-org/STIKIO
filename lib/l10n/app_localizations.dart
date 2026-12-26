@@ -2822,12 +2822,6 @@ abstract class AppLocalizations {
   /// **'Récents'**
   String get waTabRecent;
 
-  /// No description provided for @waTabFavorites.
-  ///
-  /// In fr, this message translates to:
-  /// **'Favoris'**
-  String get waTabFavorites;
-
   /// No description provided for @waTabPacks.
   ///
   /// In fr, this message translates to:
@@ -2840,11 +2834,29 @@ abstract class AppLocalizations {
   /// **'Créés'**
   String get waCreated;
 
-  /// No description provided for @waFavoritesIntro.
+  /// No description provided for @waPage.
   ///
   /// In fr, this message translates to:
-  /// **'WhatsApp garde ta liste de favoris pour lui. Partage-les à Stikio, un par un.'**
-  String get waFavoritesIntro;
+  /// **'Page {count}'**
+  String waPage(int count);
+
+  /// No description provided for @waPagePrevious.
+  ///
+  /// In fr, this message translates to:
+  /// **'Page précédente'**
+  String get waPagePrevious;
+
+  /// No description provided for @waPageNext.
+  ///
+  /// In fr, this message translates to:
+  /// **'Page suivante'**
+  String get waPageNext;
+
+  /// No description provided for @waSoundsLeft.
+  ///
+  /// In fr, this message translates to:
+  /// **'{count, plural, =1{1 son resté dans WhatsApp} other{{count} sons restés dans WhatsApp}}'**
+  String waSoundsLeft(int count);
 
   /// No description provided for @waShareOne.
   ///

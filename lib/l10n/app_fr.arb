@@ -1063,10 +1063,26 @@
   "waSyncUseFolder": "Utiliser ce dossier",
   "waSyncAllow": "Autoriser",
   "waTabRecent": "Récents",
-  "waTabFavorites": "Favoris",
   "waTabPacks": "Packs",
   "waCreated": "Créés",
-  "waFavoritesIntro": "WhatsApp garde ta liste de favoris pour lui. Partage-les à Stikio, un par un.",
+  "waPage": "Page {count}",
+  "@waPage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "waPagePrevious": "Page précédente",
+  "waPageNext": "Page suivante",
+  "waSoundsLeft": "{count, plural, =1{1 son resté dans WhatsApp} other{{count} sons restés dans WhatsApp}}",
+  "@waSoundsLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "waShareOne": "Un seul sticker",
   "waShareTitle": "Partager un sticker",
   "waShareStep1": "Appui long sur le sticker, dans un chat",

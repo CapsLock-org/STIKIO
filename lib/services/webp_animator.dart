@@ -287,6 +287,22 @@ class WebpAnimator {
 
   /// Emojis associés au sticker, que WhatsApp inscrit en JSON dans l'EXIF.
   static List<String> emojisOf(Uint8List bytes) {
+    final list = _whatsAppTags(bytes)['emojis'];
+    return [
+      if (list is List)
+        for (final e in list)
+          if (e is String && e.trim().isNotEmpty) e.trim(),
+    ];
+  }
+
+  /// Le sticker a un son dans WhatsApp. Le fichier n'en porte que l'empreinte.
+  static bool hasWhatsAppSound(Uint8List bytes) {
+    final hash = _whatsAppTags(bytes)['sound-sha256'];
+    return hash is String && hash.isNotEmpty;
+  }
+
+  /// JSON que WhatsApp range dans l'EXIF, vide s'il n'y en a pas.
+  static Map<String, Object?> _whatsAppTags(Uint8List bytes) {
     var offset = 12;
     while (offset + 8 <= bytes.length) {
       final tag = String.fromCharCodes(bytes, offset, offset + 4);
@@ -301,19 +317,14 @@ class WebpAnimator {
           final json = jsonDecode(
             text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1),
           );
-          final list = json is Map ? json['emojis'] : null;
-          return [
-            if (list is List)
-              for (final e in list)
-                if (e is String && e.trim().isNotEmpty) e.trim(),
-          ];
+          return json is Map<String, Object?> ? json : const {};
         } catch (_) {
-          return const []; // EXIF d'une photo, pas de WhatsApp
+          return const {}; // EXIF d'une photo, pas de WhatsApp
         }
       }
       offset = start + size + (size.isOdd ? 1 : 0);
     }
-    return const [];
+    return const {};
   }
 
   static void _writeChunk(BytesBuilder out, String tag, Uint8List payload) {

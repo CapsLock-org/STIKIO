@@ -26,6 +26,7 @@ class WaStickersOutcome {
     this.savedId,
     this.added = 1,
     this.failed = 0,
+    this.silent = 0,
   });
 
   /// Pack qui les a reçus (le premier s'il en a fallu plusieurs).
@@ -36,8 +37,12 @@ class WaStickersOutcome {
   final int added;
   final int failed;
 
+  /// Stickers qui avaient un son dans WhatsApp.
+  final int silent;
+
   String get message => [
     tr.batchAdded(added),
+    if (silent > 0) tr.waSoundsLeft(silent),
     if (failed > 0) tr.batchFailed(failed),
   ].join(' · ');
 }
@@ -45,15 +50,14 @@ class WaStickersOutcome {
 enum _Phase { loading, noApp, unlinked, ready }
 
 /// Onglets de la page.
-enum _View { recent, favorites, packs, created }
+enum _View { recent, packs, created }
 
 /// Les stickers déjà dans WhatsApp : la première fois, l'utilisateur ouvre le
 /// dossier de WhatsApp à Stikio ; ensuite ils s'affichent tout de suite.
 /// Ceux que WhatsApp propose lui-même ne sont pas montrés.
 ///
 /// Récents : par date. Packs : regroupés par pack d'origine. Créés : faits avec
-/// WhatsApp. Favoris : la liste est illisible hors de WhatsApp, la page montre
-/// comment les partager à Stikio.
+/// WhatsApp. Au-delà de [perPage] stickers, l'onglet est coupé en pages.
 ///
 /// Un sticker choisi : Son, Modifier ou Ajouter. Plusieurs : Ajouter.
 /// [pack] : ils vont dans ce pack ; sinon l'utilisateur choisit. [sound] : un
@@ -72,6 +76,8 @@ class WaStickersScreen extends StatefulWidget {
   final StickerPack? pack;
   final PickedSound? sound;
 
+  static const int perPage = 60;
+
   @override
   State<WaStickersScreen> createState() => _WaStickersScreenState();
 }
@@ -88,11 +94,15 @@ class _WaStickersScreenState extends State<WaStickersScreen>
   WaKinds _kinds = const WaKinds();
 
   _View _view = _View.recent;
+  int _page = 0;
 
   /// Tous sauf ceux de WhatsApp, puis les mêmes par onglet.
   List<WaSticker> _own = const [];
   List<WaSticker> _created = const [];
   List<WaPackGroup> _packs = const [];
+
+  /// Les packs de chaque page : un pack n'est jamais coupé en deux.
+  List<List<WaPackGroup>> _packPages = const [];
 
   /// Dans l'ordre des touches : c'est aussi l'ordre dans le pack.
   final List<WaSticker> _selected = [];
@@ -152,13 +162,43 @@ class _WaStickersScreenState extends State<WaStickersScreen>
         if (_kinds.created.contains(s.name)) s,
     ];
     _packs = WaPackGroup.of(_own, _kinds);
-    if (!_views.contains(_view)) _view = _View.recent;
+    _packPages = [];
+    var room = 0;
+    for (final g in _packs) {
+      if (_packPages.isEmpty || g.stickers.length > room) {
+        _packPages.add([]);
+        room = WaStickersScreen.perPage;
+      }
+      _packPages.last.add(g);
+      room -= g.stickers.length;
+    }
+    if (!_views.contains(_view)) {
+      _view = _View.recent;
+      _page = 0;
+    }
+    if (_page >= _pageCount) _page = _pageCount - 1;
+  }
+
+  /// Stickers de l'onglet ouvert (hors Packs).
+  List<WaSticker> get _flat => _view == _View.created ? _created : _own;
+
+  int get _pageCount {
+    final n = _view == _View.packs
+        ? _packPages.length
+        : (_flat.length / WaStickersScreen.perPage).ceil();
+    return n < 1 ? 1 : n;
+  }
+
+  void _goTo(int page) {
+    if (page == _page || page < 0 || page >= _pageCount) return;
+    HapticFeedback.selectionClick();
+    setState(() => _page = page);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   /// Un onglet vide n'est pas montré.
   List<_View> get _views => [
     _View.recent,
-    _View.favorites,
     if (_packs.isNotEmpty) _View.packs,
     if (_created.isNotEmpty) _View.created,
   ];
@@ -209,6 +249,7 @@ class _WaStickersScreenState extends State<WaStickersScreen>
       _items = const [];
       _kinds = const WaKinds();
       _view = _View.recent;
+      _page = 0;
       _sort();
       _selected.clear();
       _phase = _Phase.loading;
@@ -527,6 +568,7 @@ class _WaStickersScreenState extends State<WaStickersScreen>
             pack: r.packs.first,
             added: r.added,
             failed: r.failed,
+            silent: r.silent,
           ),
         );
       }
@@ -552,8 +594,10 @@ class _WaStickersScreenState extends State<WaStickersScreen>
           children: [
             _buildHeader(),
             if (_apps.length > 1) _buildApps(),
-            if (_phase == _Phase.ready && _own.isNotEmpty) _buildViews(),
+            if (_phase == _Phase.ready && _views.length > 1) _buildViews(),
             Expanded(child: _buildBody()),
+            if (_phase == _Phase.ready && _pageCount > 1)
+              _Pager(page: _page, count: _pageCount, onPage: _goTo),
             if (_selected.isNotEmpty) _buildActions(),
           ],
         ),
@@ -657,14 +701,16 @@ class _WaStickersScreenState extends State<WaStickersScreen>
         child: StickerChip(
           label: switch (v) {
             _View.recent => context.l.waTabRecent,
-            _View.favorites => context.l.waTabFavorites,
             _View.packs => context.l.waTabPacks,
             _View.created => context.l.waCreated,
           },
           selected: v == _view,
           onTap: () {
             if (v == _view) return;
-            setState(() => _view = v);
+            setState(() {
+              _view = v;
+              _page = 0;
+            });
             if (_scroll.hasClients) _scroll.jumpTo(0);
           },
         ),
@@ -686,10 +732,6 @@ class _WaStickersScreenState extends State<WaStickersScreen>
       action: context.l.waSync,
       onAction: _askConsent,
     ),
-    _Phase.ready when _view == _View.favorites => SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
-      child: _ShareGuide(app: _app, intro: context.l.waFavoritesIntro),
-    ),
     _Phase.ready => _buildGrid(),
   };
 
@@ -710,22 +752,35 @@ class _WaStickersScreenState extends State<WaStickersScreen>
   Widget _buildGrid() {
     final here = store.importedOrigins;
     final ranks = {for (final (i, s) in _selected.indexed) s.id: i + 1};
-    return Scrollbar(
-      controller: _scroll,
-      interactive: true,
-      thickness: 8,
-      radius: const Radius.circular(4),
-      child: CustomScrollView(
+    final from = _page * WaStickersScreen.perPage;
+    // Glisser à gauche ou à droite change de page, comme les flèches.
+    return GestureDetector(
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v.abs() > 300) _goTo(_page + (v < 0 ? 1 : -1));
+      },
+      child: Scrollbar(
         controller: _scroll,
-        slivers: [
-          if (_view == _View.packs)
-            for (final g in _packs) ...[
-              SliverToBoxAdapter(child: _buildPackHeader(g, ranks)),
-              _buildTiles(g.stickers, here, ranks),
-            ]
-          else
-            _buildTiles(_view == _View.created ? _created : _own, here, ranks),
-        ],
+        interactive: true,
+        thickness: 8,
+        radius: const Radius.circular(4),
+        child: CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            if (_view == _View.packs)
+              for (final g in _packPages[_page]) ...[
+                SliverToBoxAdapter(child: _buildPackHeader(g, ranks)),
+                _buildTiles(g.stickers, here, ranks),
+              ]
+            else
+              _buildTiles(
+                _flat.skip(from).take(WaStickersScreen.perPage).toList(),
+                here,
+                ranks,
+                from: from,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -771,8 +826,9 @@ class _WaStickersScreenState extends State<WaStickersScreen>
   Widget _buildTiles(
     List<WaSticker> stickers,
     Set<String> here,
-    Map<String, int> ranks,
-  ) {
+    Map<String, int> ranks, {
+    int from = 0,
+  }) {
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
       sliver: SliverGrid.builder(
@@ -788,7 +844,7 @@ class _WaStickersScreenState extends State<WaStickersScreen>
             key: ValueKey('${_app.name}/${s.id}'),
             sticker: s,
             loader: _thumbs,
-            label: tr.pvSticker(i + 1),
+            label: tr.pvSticker(from + i + 1),
             rank: ranks[s.id],
             alreadyHere: here.contains(s.name),
             onTap: () => _tap(s),
@@ -856,6 +912,149 @@ class _WaStickersScreenState extends State<WaStickersScreen>
   }
 }
 
+/// Pages de l'onglet : flèches, première, dernière et voisines de la page
+/// ouverte. « … » saute au milieu des pages cachées.
+class _Pager extends StatelessWidget {
+  const _Pager({required this.page, required this.count, required this.onPage});
+
+  final int page;
+  final int count;
+  final ValueChanged<int> onPage;
+
+  static const double _arrow = 44;
+  static const double _slot = 40;
+
+  /// Pages montrées dans [slots] cases (impair, 5 au moins).
+  List<({int page, bool gap})> _slots(int slots) {
+    if (count <= slots) {
+      return [for (var i = 0; i < count; i++) (page: i, gap: false)];
+    }
+    final inner = slots - 2;
+    final first = (page - inner ~/ 2).clamp(1, count - 1 - inner);
+    final last = first + inner - 1;
+    return [
+      (page: 0, gap: false),
+      for (var i = first; i <= last; i++)
+        if (i == first && i > 1)
+          (page: (i + 1) ~/ 2, gap: true)
+        else if (i == last && i < count - 2)
+          (page: (i + count - 2) ~/ 2, gap: true)
+        else
+          (page: i, gap: false),
+      (page: count - 1, gap: false),
+    ];
+  }
+
+  Widget _step(BuildContext context, IconData icon, String tip, int to) =>
+      SizedBox(
+        width: _arrow,
+        height: 48,
+        child: IconButton(
+          tooltip: tip,
+          padding: EdgeInsets.zero,
+          icon: Icon(icon, size: 28),
+          color: StikioColors.violet,
+          disabledColor: StikioColors.textDisabled,
+          onPressed: to < 0 || to >= count ? null : () => onPage(to),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: const BoxDecoration(
+        color: StikioColors.white,
+        border: Border(top: BorderSide(color: StikioColors.lavande)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          var slots = ((c.maxWidth - 2 * _arrow) / _slot).floor().clamp(5, 9);
+          if (slots.isEven) slots--;
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _step(
+                context,
+                Icons.chevron_left_rounded,
+                context.l.waPagePrevious,
+                page - 1,
+              ),
+              for (final s in _slots(slots))
+                _PageNumber(
+                  page: s.page,
+                  gap: s.gap,
+                  selected: !s.gap && s.page == page,
+                  onTap: () => onPage(s.page),
+                ),
+              _step(
+                context,
+                Icons.chevron_right_rounded,
+                context.l.waPageNext,
+                page + 1,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PageNumber extends StatelessWidget {
+  const _PageNumber({
+    required this.page,
+    required this.gap,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int page;
+  final bool gap;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: context.l.waPage(page + 1),
+    onTap: onTap,
+    excludeSemantics: true,
+    child: InkResponse(
+      onTap: onTap,
+      radius: 24,
+      child: SizedBox(
+        width: _Pager._slot,
+        height: 48,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 36,
+            padding: const EdgeInsets.all(6),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? StikioColors.violet : null,
+              shape: BoxShape.circle,
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                gap ? '…' : '${page + 1}',
+                style: GoogleFonts.dmSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? StikioColors.white : StikioColors.encre,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Un état de la page : une phrase et au besoin des boutons.
 class _Message extends StatelessWidget {
   const _Message({
@@ -915,11 +1114,10 @@ class _Message extends StatelessWidget {
 
 /// Comment envoyer un sticker de WhatsApp à Stikio sans rien synchroniser.
 class _ShareGuide extends StatelessWidget {
-  const _ShareGuide({required this.app, this.title, this.intro});
+  const _ShareGuide({required this.app, this.title});
 
   final WhatsAppTarget app;
   final String? title;
-  final String? intro;
 
   @override
   Widget build(BuildContext context) {
@@ -941,10 +1139,6 @@ class _ShareGuide extends StatelessWidget {
         if (title != null) ...[
           Text(title!, style: StikioTypography.subtitle(context)),
           const SizedBox(height: 14),
-        ],
-        if (intro != null) ...[
-          Text(intro!, style: StikioTypography.body(context)),
-          const SizedBox(height: 16),
         ],
         for (final (i, (icon, text)) in steps.indexed)
           Container(

@@ -183,6 +183,14 @@ void main() {
       expect(WebpAnimator.emojisOf(Uint8List(3)), isEmpty);
     });
 
+    test('le son : seule son empreinte est dans le fichier', () async {
+      final loud = withWhatsAppExif(red, const {'sound-sha256': 'qO5alRg='});
+      expect((await WaStickerImport.prepare(loud)).hadSound, isTrue);
+      final mute = withWhatsAppExif(red, const {'sticker-pack-name': 'A'});
+      expect((await WaStickerImport.prepare(mute)).hadSound, isFalse);
+      expect((await WaStickerImport.prepare(red)).hadSound, isFalse);
+    });
+
     test('un fichier mal formé est rendu tel quel', () {
       final bad = Uint8List.fromList([
         ...riff([('VP8X', Uint8List(10)), ('VP8L', List.filled(20, 1))]),
@@ -477,6 +485,7 @@ void main() {
       List<String> created = const [],
       List<String> official = const [],
       Map<String, String> packs = const {},
+      Uint8List Function(int i)? read,
       Size size = const Size(360, 720),
       String lang = 'fr',
       Widget Function(PackStore store, SoundLibrary sounds)? home,
@@ -516,7 +525,8 @@ void main() {
           ],
           'thumb' => {'bytes': i == 2 ? moving : red, 'animated': i == 2},
           'kinds' => {'created': created, 'official': official, 'packs': packs},
-          'read' => i == 2 ? moving : (i.isEven ? red : blue),
+          'read' =>
+            read?.call(i) ?? (i == 2 ? moving : (i.isEven ? red : blue)),
           _ => null,
         };
       });
@@ -716,17 +726,116 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('Favoris explique le partage ; onglets vides cachés', (
+    testWidgets('un seul onglet : aucun n’est montré', (tester) async {
+      await phone(tester);
+      for (final tab in const ['Récents', 'Favoris', 'Packs', 'Créés']) {
+        expect(find.text(tab), findsNothing);
+      }
+      expect(find.byTooltip('Page suivante'), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('pages : 60 stickers à la fois, le choix est gardé', (
       tester,
     ) async {
-      final p = await phone(tester);
-      expect(find.text('Packs'), findsNothing);
-      expect(find.text('Créés'), findsNothing);
-      await tester.tap(find.text('Favoris'));
+      final p = await phone(tester, count: 200);
+      await tester.tap(tile(2));
+      await tester.pump();
+      expect(tile(61), findsNothing);
+
+      await tester.tap(find.bySemanticsLabel('Page 2'));
       await p.settle();
-      expect(find.textContaining('un par un'), findsOneWidget);
-      expect(find.text('Les 3 points, puis Partager'), findsOneWidget);
-      expect(find.text('Ouvrir WhatsApp'), findsOneWidget);
+      expect(tile(61), findsOneWidget);
+      expect(tile(2), findsNothing);
+      await tester.tap(tile(62));
+      await tester.pump();
+      expect(find.text('Ajouter 2'), findsOneWidget);
+
+      // En glissant, puis avec la flèche.
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(-200, 0),
+        900,
+      );
+      await p.settle();
+      expect(tile(121), findsOneWidget);
+      await tester.tap(find.byTooltip('Page suivante'));
+      await p.settle();
+      expect(tile(181), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.chevron_right_rounded),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Page 1'));
+      await p.settle();
+      expect(tile(1), findsOneWidget);
+      expect(find.text('Ajouter 2'), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('beaucoup de pages : « … » saute au milieu', (tester) async {
+      final p = await phone(tester, count: 2000);
+      expect(find.text('34'), findsOneWidget);
+      expect(find.text('5'), findsNothing);
+      await tester.tap(find.text('…'));
+      await p.settle();
+      // Pages 4 à 33 cachées : la 18.
+      expect(find.text('18'), findsOneWidget);
+      expect(tile(17 * 60 + 1), findsOneWidget);
+      await tester.tap(find.text('34'));
+      await p.settle();
+      expect(tile(1981), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+    });
+
+    testWidgets('Packs : une page ne coupe jamais un pack', (tester) async {
+      final p = await phone(
+        tester,
+        count: 100,
+        packs: {for (var i = 0; i < 100; i++) 'STK-$i.webp': 'Pack ${i ~/ 25}'},
+      );
+      await tester.tap(find.text('Packs'));
+      await p.settle();
+      expect(find.text('Pack 0 · 25'), findsOneWidget);
+      // 25 + 25, le troisième ne tient plus : page 2.
+      expect(find.bySemanticsLabel('Page 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Page 3'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Page 2'));
+      await p.settle();
+      expect(find.text('Pack 2 · 25'), findsOneWidget);
+      await tester.tap(find.text('Récents'));
+      await p.settle();
+      expect(tile(1), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('un son resté dans WhatsApp est annoncé', (tester) async {
+      final loud = withWhatsAppExif(red, const {'sound-sha256': 'qO5alRg='});
+      final p = await phone(
+        tester,
+        read: (i) => i < 2 ? loud : blue,
+        home: (store, sounds) =>
+            PacksScreen(store: store, sounds: sounds, tourReady: false),
+      );
+      await tester.tap(find.text('Mes stickers WhatsApp'));
+      await p.settle();
+      for (final n in [1, 2, 4]) {
+        await tester.tap(tile(n));
+        await tester.pump();
+      }
+      await tester.tap(find.text('Ajouter 3'));
+      await until(tester, find.byType(PackScreen));
+      await p.settle();
+      expect(
+        find.text('3 stickers ajoutés · 2 sons restés dans WhatsApp'),
+        findsOneWidget,
+      );
       await close(tester);
     });
 
@@ -1000,8 +1109,8 @@ void main() {
           await p.settle();
           for (final tab
               in lang == 'fr'
-                  ? const ['Favoris', 'Packs', 'Créés']
-                  : const ['Favorites', 'Packs', 'Created']) {
+                  ? const ['Packs', 'Créés', 'Récents']
+                  : const ['Packs', 'Created', 'Recent']) {
             await tester.ensureVisible(find.text(tab));
             await tester.tap(find.text(tab));
             await p.settle();

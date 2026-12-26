@@ -1608,17 +1608,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String get waTabRecent => 'Récents';
 
   @override
-  String get waTabFavorites => 'Favoris';
-
-  @override
   String get waTabPacks => 'Packs';
 
   @override
   String get waCreated => 'Créés';
 
   @override
-  String get waFavoritesIntro =>
-      'WhatsApp garde ta liste de favoris pour lui. Partage-les à Stikio, un par un.';
+  String waPage(int count) {
+    return 'Page $count';
+  }
+
+  @override
+  String get waPagePrevious => 'Page précédente';
+
+  @override
+  String get waPageNext => 'Page suivante';
+
+  @override
+  String waSoundsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sons restés dans WhatsApp',
+      one: '1 son resté dans WhatsApp',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get waShareOne => 'Un seul sticker';

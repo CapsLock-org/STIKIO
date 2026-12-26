@@ -251,10 +251,15 @@ class PreparedSticker {
     this.webp, {
     this.animated = false,
     this.emojis = const [],
+    this.hadSound = false,
   });
   final Uint8List webp;
   final bool animated;
   final List<String> emojis;
+
+  /// Il a un son dans WhatsApp, qui le garde dans son espace privé : le fichier
+  /// du sticker n'en contient que l'empreinte.
+  final bool hadSound;
 }
 
 class WaImportResult {
@@ -262,9 +267,13 @@ class WaImportResult {
     required this.added,
     required this.failed,
     required this.packs,
+    this.silent = 0,
   });
   final int added;
   final int failed;
+
+  /// Parmi [added], ceux dont le son est resté dans WhatsApp.
+  final int silent;
 
   /// Packs qui ont reçu des stickers, dans l'ordre.
   final List<StickerPack> packs;
@@ -280,11 +289,17 @@ class WaStickerImport {
     final info = WebpInfo.parse(bytes);
     if (!info.valid) throw const FormatException('not_webp');
     final emojis = WebpAnimator.emojisOf(bytes);
+    final hadSound = WebpAnimator.hasWhatsAppSound(bytes);
     final clean = WebpAnimator.stripMetadata(bytes);
     if (PackValidator.imageFits(clean)) {
       // Une image abîmée ferait refuser tout le pack par WhatsApp.
       (await StickerRenderer.decode(clean)).dispose();
-      return PreparedSticker(clean, animated: info.animated, emojis: emojis);
+      return PreparedSticker(
+        clean,
+        animated: info.animated,
+        emojis: emojis,
+        hadSound: hadSound,
+      );
     }
 
     final decoded = await StickerRenderer.decodeFrames(bytes);
@@ -300,11 +315,13 @@ class WaStickerImport {
           ),
           animated: true,
           emojis: emojis,
+          hadSound: hadSound,
         );
       }
       return PreparedSticker(
         await StickerRenderer.encodeStaticWebp(pngs.first),
         emojis: emojis,
+        hadSound: hadSound,
       );
     } finally {
       for (final f in decoded.frames) {
@@ -346,6 +363,7 @@ class WaStickerImport {
   }) async {
     var added = 0;
     var failed = 0;
+    var silent = 0;
     var target = pack;
     var pending = false; // des stickers de [target] restent à enregistrer
     final packs = <StickerPack>[];
@@ -373,6 +391,7 @@ class WaStickerImport {
           );
           pending = true;
           added++;
+          if (ready.hadSound) silent++;
           if (!packs.contains(target)) packs.add(target);
         } on WaAccessLost {
           rethrow;
@@ -385,7 +404,12 @@ class WaStickerImport {
     } finally {
       if (pending) await store.commitBatch(target);
     }
-    return WaImportResult(added: added, failed: failed, packs: packs);
+    return WaImportResult(
+      added: added,
+      failed: failed,
+      silent: silent,
+      packs: packs,
+    );
   }
 
   /// [base] s'il est libre, sinon le numéro suivant : « WhatsApp 2 », « WhatsApp 3 »…
