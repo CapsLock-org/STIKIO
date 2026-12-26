@@ -762,10 +762,18 @@ void main() {
       await tester.tap(find.byTooltip('Page suivante'));
       await p.settle();
       expect(tile(181), findsOneWidget);
+      await tester.tap(find.byTooltip('Page précédente'));
+      await p.settle();
+      expect(tile(121), findsOneWidget);
+      await tester.tap(find.byTooltip('Page suivante'));
+      await p.settle();
       expect(
         tester
             .widget<IconButton>(
-              find.widgetWithIcon(IconButton, Icons.chevron_right_rounded),
+              find.ancestor(
+                of: find.byTooltip('Page suivante'),
+                matching: find.byType(IconButton),
+              ),
             )
             .onPressed,
         isNull,

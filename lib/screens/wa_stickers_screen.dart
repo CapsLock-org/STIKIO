@@ -945,19 +945,24 @@ class _Pager extends StatelessWidget {
     ];
   }
 
-  Widget _step(BuildContext context, IconData icon, String tip, int to) =>
-      SizedBox(
-        width: _arrow,
-        height: 48,
-        child: IconButton(
-          tooltip: tip,
-          padding: EdgeInsets.zero,
-          icon: Icon(icon, size: 28),
-          color: StikioColors.violet,
-          disabledColor: StikioColors.textDisabled,
-          onPressed: to < 0 || to >= count ? null : () => onPage(to),
-        ),
-      );
+  /// Flèche vers la page [to]. Celle de gauche est celle de droite retournée :
+  /// un patch Shorebird n'apporte pas de nouvelle icône, et chevron_left n'est
+  /// pas dans la police de la version 2.0.0.
+  Widget _step(String tip, int to) => SizedBox(
+    width: _arrow,
+    height: 48,
+    child: IconButton(
+      tooltip: tip,
+      padding: EdgeInsets.zero,
+      icon: Transform.flip(
+        flipX: to < page,
+        child: const Icon(Icons.chevron_right_rounded, size: 28),
+      ),
+      color: StikioColors.violet,
+      disabledColor: StikioColors.textDisabled,
+      onPressed: to < 0 || to >= count ? null : () => onPage(to),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -974,12 +979,7 @@ class _Pager extends StatelessWidget {
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _step(
-                context,
-                Icons.chevron_left_rounded,
-                context.l.waPagePrevious,
-                page - 1,
-              ),
+              _step(context.l.waPagePrevious, page - 1),
               for (final s in _slots(slots))
                 _PageNumber(
                   page: s.page,
@@ -987,12 +987,7 @@ class _Pager extends StatelessWidget {
                   selected: !s.gap && s.page == page,
                   onTap: () => onPage(s.page),
                 ),
-              _step(
-                context,
-                Icons.chevron_right_rounded,
-                context.l.waPageNext,
-                page + 1,
-              ),
+              _step(context.l.waPageNext, page + 1),
             ],
           );
         },
