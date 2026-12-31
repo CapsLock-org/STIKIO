@@ -154,7 +154,7 @@ Future<_ImportFrom?> _chooseSource(BuildContext context) =>
                   Expanded(
                     child: SourceTile(
                       label: ctx.l.kindSound,
-                      icon: Icons.audio_file_rounded,
+                      icon: Icons.graphic_eq_rounded,
                       primary: true,
                       height: 92,
                       onTap: () => Navigator.pop(ctx, _ImportFrom.sound),
