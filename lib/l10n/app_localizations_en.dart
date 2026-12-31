@@ -22,6 +22,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageEnglish => 'English';
 
   @override
+  String get privacy => 'Privacy';
+
+  @override
+  String get linkCopied => 'Link copied';
+
+  @override
   String get startupError => 'Startup error:';
 
   @override
@@ -109,7 +115,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get yourTurn => 'Your turn';
 
   @override
-  String get videoAndroidOnly => 'Video is available on Android.';
+  String get videoAndroidOnly => 'Video is not available on this phone.';
 
   @override
   String cannotOpenFileWith(String error) {
@@ -173,6 +179,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cut out, erase, crop or change the background.';
 
   @override
+  String get scEditorImageBodyNoCutout =>
+      'Erase, crop or change the background.';
+
+  @override
   String get scEditorTextTitle => 'Text';
 
   @override
@@ -184,7 +194,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scEditorSoundBody =>
-      'Add your voice or a sound effect: the sticker plays in WhatsApp.';
+      'Add your voice, a sound or a sound effect to your sticker.';
 
   @override
   String get scEditorSaveTitle => 'Add';
@@ -204,7 +214,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scPackWhatsAppBody =>
-      'Send your pack to WhatsApp. The sounds come along.';
+      'Send your pack to WhatsApp. Sounds come along if WhatsApp is up to date.';
 
   @override
   String get scSoundsSegmentsTitle => 'My sounds and effects';
@@ -439,7 +449,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get later => 'Later';
 
   @override
-  String get ssAndroidOnly => 'Sound stickers are available on Android.';
+  String get ssAndroidOnly => 'Sound stickers are not available on this phone.';
 
   @override
   String get ssAddSoundFirst => 'Add a sound first: Edit › Sound.';
@@ -587,7 +597,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get waAndroidOnlyAdd =>
-      'Adding directly to WhatsApp is only available on Android.';
+      'Adding directly to WhatsApp is not available on this phone.';
 
   @override
   String get waAlreadyIn =>
@@ -677,7 +687,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get waSendAndroidOnly =>
-      'Sending to WhatsApp is available on Android.';
+      'Sending to WhatsApp is not available on this phone.';
 
   @override
   String waReadyIn(String app) {
@@ -1559,7 +1569,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trayCreateFailed => 'Can’t create the pack icon.';
 
   @override
-  String get videoAndroidOnlyShort => 'Video is available on Android';
+  String get videoAndroidOnlyShort => 'Video is not available on this phone';
 
   @override
   String get stickerUnreadable => 'Unreadable sticker';
@@ -1594,7 +1604,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waSyncIntro => 'Find your old stickers here.';
 
   @override
-  String get waSyncWhy => 'Android asks for your permission, only once';
+  String get waSyncWhy => 'Your phone asks for your permission, only once';
 
   @override
   String get waSyncHow =>

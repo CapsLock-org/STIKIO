@@ -176,6 +176,19 @@ void main() {
           problems.add('fiche : l’éditeur ne s’ouvre pas');
         }
         check('éditeur, son');
+        // Pas de fonction morte (détourage) ni d'emoji d'Apple dans l'image.
+        if (find.byIcon(Icons.emoji_emotions_outlined).evaluate().isNotEmpty) {
+          problems.add('éditeur : outil Emoji visible');
+        }
+        await tester.tap(find.byIcon(Icons.image_outlined));
+        await settle();
+        check('éditeur, image');
+        if (find.byIcon(Icons.auto_awesome_rounded).evaluate().isNotEmpty) {
+          problems.add('éditeur : « Détourer » visible');
+        }
+        await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+        await settle();
+        check('éditeur, effets');
 
         await tester.pumpWidget(const SizedBox());
         await tester.pump(const Duration(seconds: 5));

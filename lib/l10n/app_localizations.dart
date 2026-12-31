@@ -122,6 +122,18 @@ abstract class AppLocalizations {
   /// **'English'**
   String get languageEnglish;
 
+  /// No description provided for @privacy.
+  ///
+  /// In fr, this message translates to:
+  /// **'Confidentialité'**
+  String get privacy;
+
+  /// No description provided for @linkCopied.
+  ///
+  /// In fr, this message translates to:
+  /// **'Lien copié'**
+  String get linkCopied;
+
   /// No description provided for @startupError.
   ///
   /// In fr, this message translates to:
@@ -263,7 +275,7 @@ abstract class AppLocalizations {
   /// No description provided for @videoAndroidOnly.
   ///
   /// In fr, this message translates to:
-  /// **'La vidéo est disponible sur Android.'**
+  /// **'La vidéo n’est pas disponible sur ce téléphone.'**
   String get videoAndroidOnly;
 
   /// No description provided for @cannotOpenFileWith.
@@ -374,6 +386,12 @@ abstract class AppLocalizations {
   /// **'Détoure, gomme, recadre ou change le fond.'**
   String get scEditorImageBody;
 
+  /// No description provided for @scEditorImageBodyNoCutout.
+  ///
+  /// In fr, this message translates to:
+  /// **'Gomme, recadre ou change le fond.'**
+  String get scEditorImageBodyNoCutout;
+
   /// No description provided for @scEditorTextTitle.
   ///
   /// In fr, this message translates to:
@@ -395,7 +413,7 @@ abstract class AppLocalizations {
   /// No description provided for @scEditorSoundBody.
   ///
   /// In fr, this message translates to:
-  /// **'Ajoute ta voix ou un bruitage : le sticker se joue dans WhatsApp.'**
+  /// **'Ajoute ta voix, un son ou un bruitage à ton sticker.'**
   String get scEditorSoundBody;
 
   /// No description provided for @scEditorSaveTitle.
@@ -431,7 +449,7 @@ abstract class AppLocalizations {
   /// No description provided for @scPackWhatsAppBody.
   ///
   /// In fr, this message translates to:
-  /// **'Envoie ton pack dans WhatsApp. Les sons suivent.'**
+  /// **'Envoie ton pack dans WhatsApp. Les sons suivent si WhatsApp est à jour.'**
   String get scPackWhatsAppBody;
 
   /// No description provided for @scSoundsSegmentsTitle.
@@ -863,7 +881,7 @@ abstract class AppLocalizations {
   /// No description provided for @ssAndroidOnly.
   ///
   /// In fr, this message translates to:
-  /// **'Les stickers sonores sont disponibles sur Android.'**
+  /// **'Les stickers sonores ne sont pas disponibles sur ce téléphone.'**
   String get ssAndroidOnly;
 
   /// No description provided for @ssAddSoundFirst.
@@ -1121,7 +1139,7 @@ abstract class AppLocalizations {
   /// No description provided for @waAndroidOnlyAdd.
   ///
   /// In fr, this message translates to:
-  /// **'L’ajout direct à WhatsApp n’est disponible que sur Android.'**
+  /// **'L’ajout direct à WhatsApp n’est pas disponible sur ce téléphone.'**
   String get waAndroidOnlyAdd;
 
   /// No description provided for @waAlreadyIn.
@@ -1253,7 +1271,7 @@ abstract class AppLocalizations {
   /// No description provided for @waSendAndroidOnly.
   ///
   /// In fr, this message translates to:
-  /// **'L’envoi vers WhatsApp est disponible sur Android.'**
+  /// **'L’envoi vers WhatsApp n’est pas disponible sur ce téléphone.'**
   String get waSendAndroidOnly;
 
   /// No description provided for @waReadyIn.
@@ -2753,7 +2771,7 @@ abstract class AppLocalizations {
   /// No description provided for @videoAndroidOnlyShort.
   ///
   /// In fr, this message translates to:
-  /// **'Vidéo disponible sur Android'**
+  /// **'Vidéo indisponible sur ce téléphone'**
   String get videoAndroidOnlyShort;
 
   /// No description provided for @stickerUnreadable.
@@ -2819,7 +2837,7 @@ abstract class AppLocalizations {
   /// No description provided for @waSyncWhy.
   ///
   /// In fr, this message translates to:
-  /// **'Android demande ton accord, une seule fois'**
+  /// **'Ton téléphone demande ton accord, une seule fois'**
   String get waSyncWhy;
 
   /// No description provided for @waSyncHow.

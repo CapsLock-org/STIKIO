@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stikio/l10n/app_localizations.dart';
 import 'package:stikio/l10n/locale_controller.dart';
+import 'package:stikio/services/ios_whatsapp.dart';
 import 'package:stikio/widgets/language_sheet.dart';
 
 void main() {
@@ -48,5 +50,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No stickers'), findsOneWidget);
     expect(ctrl.choice, const Locale('en'));
+
+    // Lien de confidentialité : ouvert sur iPhone, copié ailleurs.
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const ios = MethodChannel('com.capslockdev.stikio/ios_whatsapp');
+    final opened = <Object?>[], copied = <Object?>[];
+    messenger.setMockMethodCallHandler(ios, (call) async {
+      opened.add(call.arguments);
+      return true;
+    });
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied.add((call.arguments as Map)['text']);
+      }
+      return null;
+    });
+    addTearDown(() {
+      IosWhatsApp.debugSupported = null;
+      messenger.setMockMethodCallHandler(ios, null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    Future<void> tapPrivacy() async {
+      await tester.tap(find.text('lang'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Privacy'));
+      await tester.pumpAndSettle();
+    }
+
+    IosWhatsApp.debugSupported = true;
+    await tapPrivacy();
+    expect(
+      [opened, copied],
+      [
+        ['https://paisible-cf0fa.web.app/#en'],
+        <Object?>[],
+      ],
+    );
+    expect(find.text('Link copied'), findsNothing);
+
+    IosWhatsApp.debugSupported = false;
+    await tapPrivacy();
+    expect(opened, hasLength(1));
+    expect(copied, ['https://paisible-cf0fa.web.app/#en']);
+    expect(find.text('Link copied'), findsOneWidget);
   });
 }

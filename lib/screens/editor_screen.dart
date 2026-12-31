@@ -14,6 +14,7 @@ import 'package:record/record.dart';
 
 import '../models/sticker_draft.dart';
 import '../models/sticker_models.dart';
+import '../services/ios_whatsapp.dart';
 import '../services/media_import.dart';
 import '../services/pack_store.dart';
 import '../services/pack_validator.dart';
@@ -22,6 +23,7 @@ import '../services/sound_library.dart';
 import '../services/sound_waveform.dart';
 import '../services/sticker_renderer.dart';
 import '../services/webp_animator.dart';
+import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import '../widgets/audio_trimmer.dart';
 import '../widgets/crop_cut_dialog.dart';
@@ -48,6 +50,13 @@ enum EditorTool {
 
   const EditorTool(this.icon);
   final IconData icon;
+
+  /// Outils proposés. Pas d'emojis sur iPhone : ils seraient dessinés dans le
+  /// sticker avec la police d'Apple, ce que l'App Store refuse (règle 5.2.5).
+  static List<EditorTool> get available => [
+    for (final t in values)
+      if (t != emoji || !IosWhatsApp.supported) t,
+  ];
 
   String get label => switch (this) {
     image => tr.toolImage,
@@ -426,7 +435,7 @@ class _EditorScreenState extends State<EditorScreen>
 
   /// Bulle du guide sur un outil de la barre (Image, Texte, Son).
   Widget _guidedTool(int index, Widget button) {
-    final (key, copy) = switch (EditorTool.values[index]) {
+    final (key, copy) = switch (EditorTool.available[index]) {
       EditorTool.image => (ShowcasePlan.editorImage, ShowcaseCopy.editorImage),
       EditorTool.text => (ShowcasePlan.editorText, ShowcaseCopy.editorText),
       EditorTool.sound => (ShowcasePlan.editorSound, ShowcaseCopy.editorSound),
@@ -838,7 +847,7 @@ class _EditorScreenState extends State<EditorScreen>
   /// message si l'appareil ne sait pas faire.
   Future<void> _toggleAiCutout({bool auto = false, bool fit = true}) async {
     final orig = _originalImage;
-    if (orig == null || _processingBg) return;
+    if (orig == null || _processingBg || !WhatsAppService.canCutOut) return;
     _stopVideoLoop();
     if (_aiCut) {
       _pushHistory();
@@ -1958,7 +1967,7 @@ class _EditorScreenState extends State<EditorScreen>
         top: false,
         child: EditorToolBar(
           items: [
-            for (final t in EditorTool.values)
+            for (final t in EditorTool.available)
               ToolBarItem(
                 icon: t.icon,
                 label: t.label,
@@ -1967,8 +1976,8 @@ class _EditorScreenState extends State<EditorScreen>
                     (t == EditorTool.effects && _motion != StickerMotion.none),
               ),
           ],
-          selected: _tool.index,
-          onSelect: (i) => _selectTool(EditorTool.values[i]),
+          selected: EditorTool.available.indexOf(_tool),
+          onSelect: (i) => _selectTool(EditorTool.available[i]),
           wrapItem: _guidedTool,
         ),
       ),
@@ -2012,13 +2021,14 @@ class _EditorScreenState extends State<EditorScreen>
                 tone: ToolTone.accent,
                 onTap: _processingBg ? null : _retrimVideo,
               ),
-            ToolTile(
-              label: context.l.toolCutout,
-              icon: Icons.auto_awesome_rounded,
-              active: _aiCut,
-              busy: aiBusy,
-              onTap: _processingBg ? null : _toggleAiCutout,
-            ),
+            if (WhatsAppService.canCutOut)
+              ToolTile(
+                label: context.l.toolCutout,
+                icon: Icons.auto_awesome_rounded,
+                active: _aiCut,
+                busy: aiBusy,
+                onTap: _processingBg ? null : _toggleAiCutout,
+              ),
             if (still) ...[
               ToolTile(
                 label: context.l.toolEraser,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/locale_controller.dart';
+import '../services/whatsapp_service.dart';
 
 /// Cibles des guides (une [GlobalKey] par élément montré).
 ///
@@ -72,8 +73,12 @@ abstract final class ShowcaseCopy {
       (title: tr.scCameraTitle, body: tr.scCameraBody);
 
   // Studio.
-  static ({String title, String body}) get editorImage =>
-      (title: tr.scEditorImageTitle, body: tr.scEditorImageBody);
+  static ({String title, String body}) get editorImage => (
+    title: tr.scEditorImageTitle,
+    body: WhatsAppService.canCutOut
+        ? tr.scEditorImageBody
+        : tr.scEditorImageBodyNoCutout,
+  );
   static ({String title, String body}) get editorText =>
       (title: tr.scEditorTextTitle, body: tr.scEditorTextBody);
   static ({String title, String body}) get editorSound =>

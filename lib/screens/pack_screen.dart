@@ -1402,7 +1402,7 @@ Future<BatchOptions?> showBatchOptionsSheet(
   BuildContext context, {
   required int remaining,
 }) {
-  var ai = true;
+  var ai = WhatsAppService.canCutOut;
   var outline = true;
   var shadow = true;
   return showModalBottomSheet<BatchOptions>(
@@ -1443,7 +1443,8 @@ Future<BatchOptions?> showBatchOptionsSheet(
                   ],
                 ),
                 const SizedBox(height: 4),
-                toggle(ctx.l.autoCutout, ai, (v) => ai = v),
+                if (WhatsAppService.canCutOut)
+                  toggle(ctx.l.autoCutout, ai, (v) => ai = v),
                 toggle(ctx.l.whiteOutline, outline, (v) => outline = v),
                 toggle(ctx.l.shadow, shadow, (v) => shadow = v),
                 const SizedBox(height: 12),

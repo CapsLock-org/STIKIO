@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../l10n/locale_controller.dart';
+import '../services/privacy_page.dart';
 import '../theme/stikio_theme.dart';
 
-/// Choix de la langue : téléphone, français ou anglais.
+/// Choix de la langue (téléphone, français ou anglais) et lien vers la page de
+/// confidentialité.
 Future<void> showLanguageSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -34,6 +36,24 @@ Future<void> showLanguageSheet(BuildContext context) {
             row(l.languageSystem, null, Icons.smartphone_rounded),
             row(l.languageFrench, const Locale('fr'), Icons.language_rounded),
             row(l.languageEnglish, const Locale('en'), Icons.language_rounded),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(
+                Icons.lock_outline_rounded,
+                color: StikioColors.encre,
+              ),
+              title: Text(l.privacy),
+              subtitle: const Text(PrivacyPage.host),
+              onTap: () async {
+                final messenger = ScaffoldMessenger.maybeOf(context);
+                Navigator.pop(ctx);
+                if (!await PrivacyPage.open(l.localeName)) {
+                  messenger?.showSnackBar(
+                    SnackBar(content: Text(l.linkCopied)),
+                  );
+                }
+              },
+            ),
             const SizedBox(height: 8),
           ],
         ),

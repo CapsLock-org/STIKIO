@@ -462,6 +462,9 @@ class WhatsAppService {
     }
   }
 
+  /// Le détourage automatique existe sur ce téléphone (absent de l'iPhone).
+  static bool get canCutOut => supported;
+
   /// Détourage IA (ML Kit Subject Segmentation) : renvoie un PNG au fond
   /// transparent, ou null si le modèle n'est pas disponible sur l'appareil.
   static Future<Uint8List?> segmentSubject(Uint8List png) async {

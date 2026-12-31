@@ -34,6 +34,16 @@ class IosWhatsApp {
     }
   }
 
+  /// Ouvre une page web dans le navigateur (iPhone seulement).
+  static Future<bool> openPage(String url) async {
+    if (!supported) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openPage', url) ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   /// Envoie [pack] à WhatsApp. Renvoie null si tout va bien, sinon un message.
   static Future<String?> send(PackStore store, StickerPack pack) async {
     final tray = await store.trayFileOf(pack).readAsBytes();

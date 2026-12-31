@@ -26,6 +26,8 @@ Future<void> main() async {
   // Bord à bord, comme Android 15 l'impose déjà : l'appli dessine aussi sous
   // la barre de gestes (StikioSystemBars la rend transparente).
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  // Tous les écrans sont dessinés pour le téléphone tenu debout.
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Galerie d'Android (grille de photos et vidéos, comme dans WhatsApp) au lieu
   // de l'explorateur de fichiers « Récents ».
   final picker = ImagePickerPlatform.instance;

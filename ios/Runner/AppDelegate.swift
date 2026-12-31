@@ -44,6 +44,14 @@ enum StikioWhatsApp {
           return
         }
         result(UIApplication.shared.canOpenURL(url))
+      case "openPage":
+        guard let text = call.arguments as? String, let url = URL(string: text),
+          url.scheme == "https"
+        else {
+          result(false)
+          return
+        }
+        UIApplication.shared.open(url, options: [:]) { result($0) }
       case "addStickerPack":
         guard let args = call.arguments as? [String: Any] else {
           result(FlutterError(code: "bad_args", message: "Arguments invalides", details: nil))
