@@ -90,7 +90,7 @@
   "scSoundsSegmentsTitle": "Mes sons et bruitages",
   "scSoundsSegmentsBody": "Tes enregistrements, et des bruitages prêts à l’emploi.",
   "scSoundsRecorderTitle": "Enregistrer",
-  "scSoundsRecorderBody": "Enregistre ta voix ou importe un son, puis crée un sticker avec.",
+  "scSoundsRecorderBody": "Enregistre ta voix, importe un son ou celui d’une vidéo, puis crée un sticker avec.",
   "linkVideoGeneric": "Vidéo d’un lien",
   "linkVideoFrom": "Vidéo {source}",
   "@linkVideoFrom": {
@@ -168,6 +168,11 @@
     }
   },
   "soundUnreadable": "Ce son est illisible sur cet appareil.",
+  "whatsNew": "Quoi de neuf",
+  "newsVideoSoundTitle": "Le son de tes vidéos",
+  "newsVideoSoundBody": "Dans Sons, touche Importer puis Vidéo. Stikio garde juste le son, prêt pour un sticker.",
+  "tryIt": "Essayer",
+  "videoWithoutSound": "Cette vidéo n’a pas de son.",
   "soundImporting": "Import du son…",
   "soundImported": "Son importé",
   "soundLoading": "Chargement du son…",

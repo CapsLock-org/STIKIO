@@ -455,7 +455,7 @@ abstract class AppLocalizations {
   /// No description provided for @scSoundsRecorderBody.
   ///
   /// In fr, this message translates to:
-  /// **'Enregistre ta voix ou importe un son, puis crée un sticker avec.'**
+  /// **'Enregistre ta voix, importe un son ou celui d’une vidéo, puis crée un sticker avec.'**
   String get scSoundsRecorderBody;
 
   /// No description provided for @linkVideoGeneric.
@@ -691,6 +691,36 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Ce son est illisible sur cet appareil.'**
   String get soundUnreadable;
+
+  /// No description provided for @whatsNew.
+  ///
+  /// In fr, this message translates to:
+  /// **'Quoi de neuf'**
+  String get whatsNew;
+
+  /// No description provided for @newsVideoSoundTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le son de tes vidéos'**
+  String get newsVideoSoundTitle;
+
+  /// No description provided for @newsVideoSoundBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'Dans Sons, touche Importer puis Vidéo. Stikio garde juste le son, prêt pour un sticker.'**
+  String get newsVideoSoundBody;
+
+  /// No description provided for @tryIt.
+  ///
+  /// In fr, this message translates to:
+  /// **'Essayer'**
+  String get tryIt;
+
+  /// No description provided for @videoWithoutSound.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette vidéo n’a pas de son.'**
+  String get videoWithoutSound;
 
   /// No description provided for @soundImporting.
   ///

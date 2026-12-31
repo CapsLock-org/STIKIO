@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
@@ -7,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/locale_controller.dart';
+import '../services/media_import.dart';
 import '../services/sound_engine.dart';
 import '../services/sound_library.dart';
 import '../services/sound_waveform.dart';
+import '../services/whatsapp_service.dart';
 import '../theme/stikio_theme.dart';
 import 'audio_trimmer.dart';
 import 'sound_browser.dart' show formatSoundMs;
@@ -28,15 +31,40 @@ class SoundSheetResult {
   final String? error;
 }
 
-/// Choisit un fichier son, puis montre l'import et, dès qu'il a marché, l'écran
-/// du son. Null si l'utilisateur n'a rien choisi ou a annulé.
+enum _ImportFrom { sound, video }
+
+/// Fichier son prêt à garder, ou ce qui a empêché de l'obtenir.
+class _Imported {
+  const _Imported(this.path, {this.name, this.temporary = false})
+    : error = null;
+  const _Imported.failed(this.error)
+    : path = '',
+      name = null,
+      temporary = false;
+
+  final String path;
+
+  /// Null : nom par défaut (« Son 1 »). La galerie ne donne pas le vrai nom
+  /// d'une vidéo.
+  final String? name;
+
+  /// Tiré d'une vidéo : à supprimer une fois copié dans « Mes sons ».
+  final bool temporary;
+  final String? error;
+}
+
+/// Choisit un fichier son ou une vidéo (dont seul le son est gardé), puis
+/// montre l'import et, dès qu'il a marché, l'écran du son. Null si
+/// l'utilisateur n'a rien choisi ou a annulé.
 Future<SoundSheetResult?> importSound(
   BuildContext context, {
   required SoundLibrary library,
   String? actionLabel,
   IconData? actionIcon,
 }) async {
-  final picked = Completer<String?>();
+  final from = await _chooseSource(context);
+  if (from == null || !context.mounted) return null;
+  final picked = Completer<_Imported?>();
   SavedSound? saved;
   Future<SoundSheetResult?>? sheet;
   void open() {
@@ -53,23 +81,114 @@ Future<SoundSheetResult?> importSound(
     );
   }
 
-  String? path;
+  _Imported? file;
   try {
-    final file = await FilePicker.pickFile(
-      type: FileType.audio,
-      // Fichier choisi, copie en cours (longue s'il vient de Drive).
-      onFileLoading: (s) {
-        if (s == FilePickerStatus.picking) open();
-      },
-    );
-    path = file?.path;
+    file = switch (from) {
+      _ImportFrom.sound => await _pickSound(open),
+      _ImportFrom.video => await _pickVideoSound(open),
+    };
   } finally {
-    if (path != null) open();
-    picked.complete(path);
+    if (file != null) open();
+    picked.complete(file);
   }
   final result = await sheet;
+  if (file != null && file.temporary) {
+    await MediaImport.discardPicked(file.path);
+  }
   // Feuille fermée en la glissant : le son importé est gardé quand même.
   return result ?? (saved == null ? null : SoundSheetResult(sound: saved));
+}
+
+Future<_Imported?> _pickSound(VoidCallback onCopying) async {
+  final file = await FilePicker.pickFile(
+    type: FileType.audio,
+    // Fichier choisi, copie en cours (longue s'il vient de Drive).
+    onFileLoading: (s) {
+      if (s == FilePickerStatus.picking) onCopying();
+    },
+  );
+  final path = file?.path;
+  return path == null
+      ? null
+      : _Imported(path, name: SoundLibrary.nameFromPath(path));
+}
+
+/// Au-delà, une vidéo dont le son ne s'extrait pas n'est pas gardée entière.
+const int _maxWholeBytes = 50 * 1024 * 1024;
+
+/// Vidéo de la galerie : on en tire le son, et sa copie disparaît aussitôt.
+Future<_Imported?> _pickVideoSound(VoidCallback onCopying) async {
+  final video = await MediaImport.pickVideoFile(onCopying: onCopying);
+  if (video == null) return null;
+  onCopying();
+  final sound = await WhatsAppService.extractVideoSound(video);
+  if (sound == null && await SoundEngine.probeDuration(video) != null) {
+    // Son lisible mais impossible à mettre dans un .m4a (WebM) : ce fichier
+    // servira de son.
+    if (await File(video).length() <= _maxWholeBytes) {
+      return _Imported(video, temporary: true);
+    }
+    await MediaImport.discardPicked(video);
+    return _Imported.failed(tr.soundUnreadable);
+  }
+  await MediaImport.discardPicked(video);
+  return sound == null
+      ? _Imported.failed(tr.videoWithoutSound)
+      : _Imported(sound, temporary: true);
+}
+
+/// « Son » (fichiers) ou « Vidéo » (galerie).
+Future<_ImportFrom?> _chooseSource(BuildContext context) =>
+    showModalBottomSheet<_ImportFrom>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const _SheetHandle(),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: SourceTile(
+                      label: ctx.l.kindSound,
+                      icon: Icons.audio_file_rounded,
+                      primary: true,
+                      height: 92,
+                      onTap: () => Navigator.pop(ctx, _ImportFrom.sound),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: SourceTile(
+                      label: ctx.l.kindVideo,
+                      icon: Icons.video_library_rounded,
+                      height: 92,
+                      onTap: () => Navigator.pop(ctx, _ImportFrom.video),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+class _SheetHandle extends StatelessWidget {
+  const _SheetHandle();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 4,
+    decoration: BoxDecoration(
+      color: StikioColors.lavande,
+      borderRadius: BorderRadius.circular(2),
+    ),
+  );
 }
 
 /// Rouvre l'écran d'un son de « Mes sons ».
@@ -114,7 +233,7 @@ class _SoundSheet extends StatefulWidget {
   final ValueChanged<SavedSound>? onSaved;
 
   /// Fichier en cours de copie (null à l'arrivée : rien n'a été choisi).
-  final Future<String?>? importing;
+  final Future<_Imported?>? importing;
   final String? actionLabel;
   final IconData? actionIcon;
 
@@ -173,18 +292,21 @@ class _SoundSheetState extends State<_SoundSheet> {
     try {
       final importing = widget.importing;
       if (importing != null) {
-        final path = await importing;
+        final file = await importing;
         if (!mounted) return;
-        if (path == null) return _close();
-        final wave = await SoundWaveform.open(path);
+        if (file == null) return _close();
+        final error = file.error;
+        if (error != null) return _close(SoundSheetResult(error: error));
+        final wave = await SoundWaveform.open(file.path);
         if (!mounted) return;
         if (wave == null && SoundEngine.supported) {
           return _close(SoundSheetResult(error: tr.soundUnreadable));
         }
         final s = await widget.library.add(
-          path,
+          file.path,
+          // Même tiré d'une vidéo, c'est un son comme les autres.
           kind: SoundKind.file,
-          name: SoundLibrary.nameFromPath(path),
+          name: file.name,
           durationMs: wave?.durationMs ?? 0,
         );
         widget.onSaved?.call(s);
@@ -286,16 +408,7 @@ class _SoundSheetState extends State<_SoundSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: StikioColors.lavande,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const Center(child: _SheetHandle()),
             const SizedBox(height: 16),
             ...ready ? _content(context) : _loading(context),
           ],

@@ -22,6 +22,7 @@ import '../widgets/link_guide_sheet.dart';
 import '../widgets/pack_picker.dart';
 import '../widgets/stikio_widgets.dart';
 import '../widgets/whatsapp_flow.dart';
+import '../widgets/whats_new_sheet.dart';
 import 'pack_screen.dart';
 import 'sounds_screen.dart';
 import 'wa_stickers_screen.dart';
@@ -95,6 +96,11 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
   Future<void> _startHomeGuide() async {
     if (!mounted || !widget.tourReady || _sharing) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
+    if (await Onboarding.takeNews()) {
+      if (!mounted) return;
+      if (await showWhatsNewSheet(context) && mounted) _openTab(1);
+      return;
+    }
     await Onboarding.start(
       Guide.home,
       ShowcasePlan.home(),
@@ -103,6 +109,11 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
         if (mounted) _create();
       },
     );
+  }
+
+  void _openTab(int tab) {
+    setState(() => _tab = tab);
+    if (tab == 1) _startSoundsGuide();
   }
 
   /// Première visite de l'onglet Sons.
@@ -404,10 +415,7 @@ class _PacksScreenState extends State<PacksScreen> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: HomeNavBar(
         selected: _tab,
-        onSelect: (i) {
-          setState(() => _tab = i);
-          if (i == 1) _startSoundsGuide();
-        },
+        onSelect: _openTab,
         onCreate: () => _create(),
         createShowcase: (child) => StikioShowcase(
           showcaseKey: ShowcasePlan.createButton,

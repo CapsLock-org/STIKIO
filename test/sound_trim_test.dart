@@ -313,7 +313,27 @@ void main() {
     late _Picker picker;
     PickedSound? used;
 
+    /// Vidéo choisie dans la galerie (null : annulé) et ce que l'iPhone en tire.
+    String? video;
+    Completer<void>? copy; // copie de la vidéo, tenue par le test
+    late bool hasSound;
+    late bool readableSound;
+
     setUp(() {
+      video = null;
+      copy = null;
+      hasSound = readableSound = true;
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (_) async => tmp.path,
+      );
+      messenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/image_picker'),
+        (call) async {
+          await copy?.future;
+          return call.method == 'pickVideo' ? video : null;
+        },
+      );
       tmp = Directory.systemTemp.createTempSync('stikio_import');
       library = SoundLibrary()
         ..dir = (Directory('${tmp.path}/sounds')..createSync());
@@ -351,12 +371,28 @@ void main() {
       }
     }
 
-    Future<void> open(WidgetTester tester, {bool readable = true}) async {
+    Future<void> open(
+      WidgetTester tester, {
+      bool readable = true,
+      String from = 'Son',
+    }) async {
       messenger.setMockMethodCallHandler(
         const MethodChannel('com.sonsticker/whatsapp'),
-        (call) async => readable
-            ? {'durationMs': 8000, 'peaks': List.filled(160, 0.5)}
-            : throw PlatformException(code: 'AUDIO_ANALYZE_ERROR'),
+        (call) async {
+          final a = call.arguments as Map<Object?, Object?>;
+          if (call.method == 'iosExtractAudio') {
+            if (!hasSound || !readableSound) {
+              throw PlatformException(code: 'IOS_SOUND_ERROR');
+            }
+            expect(a['path'], video);
+            File(a['output']! as String).writeAsBytesSync([4, 5]);
+            return true;
+          }
+          if (!readable || (a['path'] == video && !hasSound)) {
+            throw PlatformException(code: 'AUDIO_ANALYZE_ERROR');
+          }
+          return {'durationMs': 8000, 'peaks': List.filled(160, 0.5)};
+        },
       );
       // Canaux natifs absents des tests : seules erreurs ignorées.
       final previous = FlutterError.onError;
@@ -370,8 +406,22 @@ void main() {
         ),
       );
       await tester.tap(find.text('Importer'));
+      await settle(tester, find.text(from));
+      await tester.tap(find.text(from));
       await settle(tester);
     }
+
+    /// Copie faite par la galerie, à usage unique.
+    File clip(String name) =>
+        File([tmp.path, 'copie', name].join(Platform.pathSeparator))
+          ..createSync(recursive: true)
+          ..writeAsBytesSync([1, 2, 3]);
+
+    /// Sons extraits, encore dans le dossier temporaire.
+    Iterable<String> leftovers() => tmp
+        .listSync()
+        .map((f) => f.path)
+        .where((p) => p.contains('vid_audio_'));
 
     String source() =>
         (File('${tmp.path}/Mon rire.mp3')..writeAsBytesSync([1, 2, 3])).path;
@@ -431,6 +481,8 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
 
       await tester.tap(find.text('Importer'));
+      await settle(tester, find.text('Son'));
+      await tester.tap(find.text('Son'));
       await settle(tester);
       picker.copying();
       await settle(tester, find.text('Annuler'));
@@ -454,6 +506,95 @@ void main() {
         findsOneWidget,
       );
       expect(library.sounds, isEmpty);
+    });
+
+    testWidgets('vidéo : seul le son est gardé, comme un son ordinaire', (
+      tester,
+    ) async {
+      final file = clip('VID_20261231_101500.mp4');
+      video = file.path;
+      await open(tester, from: 'Vidéo');
+      await settle(tester, find.text('Son importé'));
+      final s = library.sounds.single;
+      expect([s.kind, s.name, s.durationMs], [SoundKind.file, 'Son 1', 8000]);
+      expect(library.fileOf(s).path, endsWith('.m4a'));
+      expect(library.fileOf(s).readAsBytesSync(), [4, 5]);
+      expect(file.existsSync(), isFalse); // la vidéo n'est pas gardée
+
+      await tester.tap(find.text('Utiliser').last);
+      await settle(tester);
+      expect([used!.savedId, used!.kind], [s.id, SoundKind.file]);
+      expect(leftovers(), isEmpty);
+      expect(find.textContaining('Vidéo'), findsNothing);
+      expect(find.byIcon(Icons.movie_rounded), findsNothing);
+    });
+
+    testWidgets('grosse vidéo : import visible dès la galerie refermée', (
+      tester,
+    ) async {
+      copy = Completer();
+      video = clip('Longue.mp4').path;
+      await open(tester, from: 'Vidéo');
+      for (final s in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Import du son…'), findsNothing); // peut-être annulé
+      await settle(tester, find.text('Import du son…'));
+      expect(find.text('Import du son…'), findsOneWidget);
+      copy!.complete();
+      await settle(tester, find.text('Son importé'));
+      expect(library.sounds.single.name, 'Son 1');
+    });
+
+    testWidgets('vidéo muette : on le dit, rien n’est gardé', (tester) async {
+      final file = clip('muette.mp4');
+      video = file.path;
+      hasSound = false;
+      await open(tester, from: 'Vidéo');
+      await settle(tester, find.text('Cette vidéo n’a pas de son.'));
+      expect(find.text('Cette vidéo n’a pas de son.'), findsOneWidget);
+      expect(library.sounds, isEmpty);
+      expect(file.existsSync(), isFalse);
+    });
+
+    testWidgets('son impossible à extraire (WebM) : le fichier sert de son', (
+      tester,
+    ) async {
+      final file = clip('a.webm');
+      video = file.path;
+      readableSound = false;
+      await open(tester, from: 'Vidéo');
+      await settle(tester, find.text('Son importé'));
+      final s = library.sounds.single;
+      expect([s.kind, s.name], [SoundKind.file, 'Son 1']);
+      expect(library.fileOf(s).readAsBytesSync(), [1, 2, 3]);
+      await tester.tap(find.text('Plus tard'));
+      await settle(tester);
+      expect(file.existsSync(), isFalse); // copie du sélecteur
+      expect(library.fileOf(s).existsSync(), isTrue);
+    });
+
+    testWidgets('galerie annulée, ou choix refermé : rien ne s’affiche', (
+      tester,
+    ) async {
+      await open(tester, from: 'Vidéo');
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(library.sounds, isEmpty);
+
+      await tester.tap(find.text('Importer'));
+      await settle(tester, find.text('Vidéo'));
+      await tester.tapAt(const Offset(20, 20)); // à côté de la feuille
+      await settle(tester);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Importer'), findsOneWidget); // bouton de nouveau libre
     });
   });
 }

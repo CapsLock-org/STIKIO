@@ -16,6 +16,7 @@ enum StikioSound {
 
   private static let methods: Set<String> = [
     "analyzeAudio", "iosDecodeAudio", "iosEncodeOpus", "iosEncodeAac",
+    "iosExtractAudio",
   ]
 
   /// Traite [call] s'il concerne le son ; sinon renvoie faux.
@@ -30,6 +31,7 @@ enum StikioSound {
         case "analyzeAudio": reply = try analyze(args)
         case "iosDecodeAudio": reply = try decodeClip(args)
         case "iosEncodeOpus": reply = try encodeOpus(args)
+        case "iosExtractAudio": reply = try extractAudio(args)
         default: reply = try encodeAac(args)
         }
       } catch {
@@ -126,6 +128,43 @@ enum StikioSound {
     let limit = Int(Double(durationMs) * rate / 1000)
     if samples.count > limit { samples.removeLast(samples.count - limit) }
     return FlutterStandardTypedData(float32: samples.withUnsafeBytes { Data($0) })
+  }
+
+  // MARK: - Son d'une vidéo
+
+  /// Écrit toute la piste son de la vidéo [path] dans [output] (.m4a), sans la
+  /// charger en mémoire : une longue vidéo passe aussi.
+  private static func extractAudio(_ args: [String: Any]) throws -> Any? {
+    guard let path = args["path"] as? String, let output = args["output"] as? String else {
+      throw SoundError(message: "missing_path")
+    }
+    let asset = AVURLAsset(url: URL(fileURLWithPath: path))
+    // La piste ne garde pas la vidéo ouverte : on la retient jusqu'au bout.
+    return try withExtendedLifetime(asset) { () throws -> Any? in
+      guard let track = asset.tracks(withMediaType: .audio).first else {
+        throw SoundError(message: "no_audio_track")
+      }
+      let sound = AVMutableComposition()
+      guard
+        let copy = sound.addMutableTrack(
+          withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+      else { throw SoundError(message: "unsupported_audio") }
+      try copy.insertTimeRange(track.timeRange, of: track, at: .zero)
+      guard
+        let export = AVAssetExportSession(
+          asset: sound, presetName: AVAssetExportPresetAppleM4A)
+      else { throw SoundError(message: "unsupported_audio") }
+      export.outputURL = URL(fileURLWithPath: output)
+      export.outputFileType = .m4a
+      // Déjà hors du fil principal (voir handle) : attendre ici ne bloque rien.
+      let done = DispatchSemaphore(value: 0)
+      export.exportAsynchronously { done.signal() }
+      done.wait()
+      guard export.status == .completed else {
+        throw export.error ?? SoundError(message: "export_failed")
+      }
+      return true
+    }
   }
 
   // MARK: - Analyse

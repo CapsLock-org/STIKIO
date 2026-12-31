@@ -1,8 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../l10n/locale_controller.dart';
 import '../models/sticker_models.dart';
@@ -203,8 +201,9 @@ class _CreateRow extends StatelessWidget {
           Expanded(
             child: _guided(
               sources[i],
-              _CreateTile(
-                source: sources[i],
+              SourceTile(
+                label: sources[i].label,
+                icon: sources[i].icon,
                 primary: sources[i] == CreateSource.gallery,
                 height: height,
                 onTap: () => onTap(sources[i]),
@@ -214,66 +213,6 @@ class _CreateRow extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _CreateTile extends StatelessWidget {
-  const _CreateTile({
-    required this.source,
-    required this.primary,
-    required this.height,
-    required this.onTap,
-  });
-  final CreateSource source;
-  final bool primary;
-  final double height;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    void tap() {
-      HapticFeedback.selectionClick();
-      onTap();
-    }
-
-    return Semantics(
-      button: true,
-      label: source.label,
-      onTap: tap,
-      excludeSemantics: true,
-      child: Material(
-        color: primary ? StikioColors.violet : StikioColors.lavande,
-        borderRadius: BorderRadius.circular(StikioRadius.lg),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(StikioRadius.lg),
-          onTap: tap,
-          child: SizedBox(
-            height: height,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  source.icon,
-                  size: height >= 90 ? 30 : 26,
-                  color: primary ? StikioColors.white : StikioColors.violet,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  source.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: primary ? StikioColors.white : StikioColors.encre,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -20,6 +20,10 @@ enum Guide { home, create, editor, pack, sounds }
 abstract final class Onboarding {
   static const _fileName = 'showcase_flags.txt';
   static const _skipAll = 'skip_all_v2';
+
+  /// Nouveauté annoncée en ce moment (« Quoi de neuf »). À renommer pour chaque
+  /// nouvelle annonce : un patch ne change pas le numéro de version de l'appli.
+  static const _news = 'news_video_sound';
   static String _flag(Guide g) => '${g.name}_v2';
 
   /// Tests : dossier des préférences (sinon le dossier support de l'appli).
@@ -94,6 +98,15 @@ abstract final class Onboarding {
   static Future<bool> isPending(Guide g) async {
     final flags = await _read();
     return !flags.contains(_skipAll) && !flags.contains(_flag(g));
+  }
+
+  /// La nouveauté est à annoncer : vrai une seule fois, après une mise à jour.
+  /// Jamais à la première installation, où les guides montrent déjà tout.
+  static Future<bool> takeNews() async {
+    if ((await _read()).contains(_news)) return false;
+    final updated = !await isPending(Guide.home);
+    await _add([_news]);
+    return updated;
   }
 
   /// Montre [g] sur les [keys] affichées, une seule fois dans la vie de l'appli.

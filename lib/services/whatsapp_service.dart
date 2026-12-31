@@ -514,6 +514,16 @@ class WhatsAppService {
     return res ?? <Uint8List>[];
   }
 
+  /// Tout le son d'une vidéo, en .m4a. Null si elle est muette (ou si sa piste
+  /// son ne peut pas aller dans un .m4a).
+  static Future<String?> extractVideoSound(String path) => IosSound.supported
+      ? IosSound.extractAll(path)
+      : extractVideoAudio(
+          path: path,
+          startMs: 0,
+          endMs: const Duration(days: 1).inMilliseconds,
+        );
+
   /// Extrait la piste audio d'une vidéo entre [startMs] et [endMs] en .m4a.
   static Future<String?> extractVideoAudio({
     required String path,

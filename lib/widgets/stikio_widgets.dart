@@ -642,3 +642,67 @@ class _RecordHaloButtonState extends State<RecordHaloButton>
     );
   }
 }
+
+/// Grande tuile « d'où ça vient » : icône et un mot.
+class SourceTile extends StatelessWidget {
+  const SourceTile({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.height,
+    required this.onTap,
+    this.primary = false,
+  });
+  final String label;
+  final IconData icon;
+  final bool primary;
+  final double height;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    void tap() {
+      HapticFeedback.selectionClick();
+      onTap();
+    }
+
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: tap,
+      excludeSemantics: true,
+      child: Material(
+        color: primary ? StikioColors.violet : StikioColors.lavande,
+        borderRadius: BorderRadius.circular(StikioRadius.lg),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(StikioRadius.lg),
+          onTap: tap,
+          child: SizedBox(
+            height: height,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: height >= 90 ? 30 : 26,
+                  color: primary ? StikioColors.white : StikioColors.violet,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: primary ? StikioColors.white : StikioColors.encre,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

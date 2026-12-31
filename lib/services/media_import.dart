@@ -1,5 +1,6 @@
 import '../l10n/locale_controller.dart';
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -95,6 +96,26 @@ class MediaImport {
     final x = await _picker.pickVideo(source: ImageSource.gallery);
     if (x == null || !context.mounted) return null;
     return fromVideo(context, x.path);
+  }
+
+  /// Vidéo de la galerie, copiée dans le cache (à supprimer ensuite avec
+  /// [discardPicked]). Null si l'utilisateur annule. [onCopying] : la galerie
+  /// est refermée, mais la copie d'une grosse vidéo n'est pas finie.
+  static Future<String?> pickVideoFile({VoidCallback? onCopying}) async {
+    Timer? copying;
+    final life = AppLifecycleListener(
+      // Une annulation répond avant ce délai : rien ne s'affiche.
+      onResume: () => copying ??= Timer(
+        const Duration(milliseconds: 300),
+        () => onCopying?.call(),
+      ),
+    );
+    try {
+      return (await _picker.pickVideo(source: ImageSource.gallery))?.path;
+    } finally {
+      copying?.cancel();
+      life.dispose();
+    }
   }
 
   static Future<StickerSource?> fromCamera() async {

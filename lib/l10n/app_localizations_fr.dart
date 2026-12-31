@@ -219,7 +219,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get scSoundsRecorderBody =>
-      'Enregistre ta voix ou importe un son, puis crée un sticker avec.';
+      'Enregistre ta voix, importe un son ou celui d’une vidéo, puis crée un sticker avec.';
 
   @override
   String get linkVideoGeneric => 'Vidéo d’un lien';
@@ -348,6 +348,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get soundUnreadable => 'Ce son est illisible sur cet appareil.';
+
+  @override
+  String get whatsNew => 'Quoi de neuf';
+
+  @override
+  String get newsVideoSoundTitle => 'Le son de tes vidéos';
+
+  @override
+  String get newsVideoSoundBody =>
+      'Dans Sons, touche Importer puis Vidéo. Stikio garde juste le son, prêt pour un sticker.';
+
+  @override
+  String get tryIt => 'Essayer';
+
+  @override
+  String get videoWithoutSound => 'Cette vidéo n’a pas de son.';
 
   @override
   String get soundImporting => 'Import du son…';

@@ -218,7 +218,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scSoundsRecorderBody =>
-      'Record your voice or import a sound, then make a sticker with it.';
+      'Record your voice, import a sound or take one from a video, then make a sticker with it.';
 
   @override
   String get linkVideoGeneric => 'Video from a link';
@@ -347,6 +347,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get soundUnreadable => 'This sound can’t be played on this device.';
+
+  @override
+  String get whatsNew => 'What’s new';
+
+  @override
+  String get newsVideoSoundTitle => 'The sound of your videos';
+
+  @override
+  String get newsVideoSoundBody =>
+      'In Sounds, tap Import, then Video. Stikio keeps just the sound, ready for a sticker.';
+
+  @override
+  String get tryIt => 'Try it';
+
+  @override
+  String get videoWithoutSound => 'This video has no sound.';
 
   @override
   String get soundImporting => 'Importing sound…';

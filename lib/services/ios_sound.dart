@@ -110,6 +110,25 @@ class IosSound {
     }
   }
 
+  /// Tout le son d'une vidéo, en .m4a, sans passer par la mémoire de l'appli
+  /// ([extractClip] ne lit qu'un court passage). Null si elle est muette.
+  static Future<String?> extractAll(String path) async {
+    final tmp = await getTemporaryDirectory();
+    final out =
+        '${tmp.path}${Platform.pathSeparator}'
+        'vid_audio_${DateTime.now().microsecondsSinceEpoch}.m4a';
+    try {
+      await _channel.invokeMethod<bool>('iosExtractAudio', {
+        'path': path,
+        'output': out,
+      });
+      return out;
+    } on PlatformException catch (e) {
+      AppLog.write('iOS son : vidéo sans son lisible (${e.message})');
+      return null;
+    }
+  }
+
   /// Convertit [input] en son de pack WhatsApp : `[outputBase].opus`, sinon
   /// `.m4a`. Lève une exception si aucun des deux n'est conforme.
   static Future<({String path, int durationMs, int bytes})> prepare({
